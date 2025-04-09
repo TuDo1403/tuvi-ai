@@ -1,0 +1,2456 @@
+1
+00:00:00,560 --> 00:00:04,640
+Ok xin chào các bạn trong khóa học tử vi
+
+2
+00:00:02,520 --> 00:00:07,439
+của mình thì bây giờ chúng ta sẽ đến cái
+
+3
+00:00:04,640 --> 00:00:09,440
+bài luận hạn mà tức nghĩa là cái này là
+
+4
+00:00:07,439 --> 00:00:11,080
+luận hạn mà mình phương pháp luận hạn
+
+5
+00:00:09,440 --> 00:00:13,440
+của các bạn các bạn mà khi mà xem một
+
+6
+00:00:11,080 --> 00:00:16,400
+cái lá số cụ thể đấy thì lý thuyết thì
+
+7
+00:00:13,440 --> 00:00:18,760
+tất nhiên là đã sơ bộ là ok rồi thì bây
+
+8
+00:00:16,400 --> 00:00:20,279
+giờ chúng ta sẽ gọi là đi sâu vào nhìn
+
+9
+00:00:18,760 --> 00:00:22,640
+cái hình thái lá số như thế nào để chúng
+
+10
+00:00:20,279 --> 00:00:25,840
+ta có tư duy quan thế thì khi mà chúng
+
+11
+00:00:22,640 --> 00:00:27,240
+ta luận hạn ấy thì các bạn phải hiểu
+
+12
+00:00:25,840 --> 00:00:29,199
+rằng là khi mà chúng ta nhìn vào cái lá
+
+13
+00:00:27,240 --> 00:00:31,439
+số này À thì chúng ta để ý coi là người
+
+14
+00:00:29,199 --> 00:00:33,559
+ta ôm cái vòng gì Ví dụ người ta là cái
+
+15
+00:00:31,439 --> 00:00:35,040
+thế này là cái thế cự môn thái dương
+
+16
+00:00:33,559 --> 00:00:37,480
+người ta ôm được cái vòng thái tuế đúng
+
+17
+00:00:35,040 --> 00:00:39,120
+không ạ Đấy ôm được cái vòng thái tuế th
+
+18
+00:00:37,480 --> 00:00:41,440
+như vậy là cái con người này là người ta
+
+19
+00:00:39,120 --> 00:00:44,120
+xu hướng của người ta là gì bền vững ăn
+
+20
+00:00:41,440 --> 00:00:46,719
+chắc mặc bền đây là như vậy thế còn nếu
+
+21
+00:00:44,120 --> 00:00:49,000
+như mà một cái lá số mà khi
+
+22
+00:00:46,719 --> 00:00:50,440
+mà khi mà chúng ta thấy là mệnh của
+
+23
+00:00:49,000 --> 00:00:51,600
+người ta tính động khá cao ví dụ cái
+
+24
+00:00:50,440 --> 00:00:52,840
+mệnh của người ta đóng lại Liêm Trinh
+
+25
+00:00:51,600 --> 00:00:55,160
+không kiếp đúng không Thì người ta tính
+
+26
+00:00:52,840 --> 00:00:57,079
+động cao thế như vậy là mình phải xác
+
+27
+00:00:55,160 --> 00:00:58,840
+định xem là à người này là cái người mẫu
+
+28
+00:00:57,079 --> 00:01:01,239
+người ăn chắc mặc bền hay là mẫu người
+
+29
+00:00:58,840 --> 00:01:03,800
+gọi là thích cái gì đó phiu lưu mạo hiểm
+
+30
+00:01:01,239 --> 00:01:05,439
+thì chúng ta phải phải phải phải chú tâm
+
+31
+00:01:03,800 --> 00:01:08,439
+vào đó trước đã bởi vì sao nguyên tắc
+
+32
+00:01:05,439 --> 00:01:10,400
+luận hạn là vạn sự mà mà Khởi đầu mà vạn
+
+33
+00:01:08,439 --> 00:01:12,240
+sự phải từ mệnh mà ra cơ mà Đây là cái
+
+34
+00:01:10,400 --> 00:01:15,119
+gốc cái góc hạn của mình nó là như vậy
+
+35
+00:01:12,240 --> 00:01:17,159
+đấy Thế thì kể cả thậm chí những người
+
+36
+00:01:15,119 --> 00:01:18,720
+ăn trắc mặc bền mà người ta vào cái vận
+
+37
+00:01:17,159 --> 00:01:20,400
+hạn ví dụ cái vận tham lang không kiếp
+
+38
+00:01:18,720 --> 00:01:21,720
+này đi thì người ta cũng chẳng bao giờ
+
+39
+00:01:20,400 --> 00:01:22,960
+có chuyện mà đùng một cái người ta thành
+
+40
+00:01:21,720 --> 00:01:25,079
+công ngay được đâu bởi vì cái mệnh của
+
+41
+00:01:22,960 --> 00:01:27,920
+người ta ăn chắc mặc bên thì đến đây nó
+
+42
+00:01:25,079 --> 00:01:29,479
+cũng không thể gọi là phát giã như lôi
+
+43
+00:01:27,920 --> 00:01:32,119
+được Nếu như mệnh của người vận của
+
+44
+00:01:29,479 --> 00:01:34,479
+người ta là vận mệnh có cái tổ của Không
+
+45
+00:01:32,119 --> 00:01:36,200
+kiếp cái gì đó a BC yz chẳng hạn thì vào
+
+46
+00:01:34,479 --> 00:01:38,399
+những cái Vận nó tính động mạnh ví dụ mà
+
+47
+00:01:36,200 --> 00:01:40,119
+vận có mã này vận Lộc mã này và hay là
+
+48
+00:01:38,399 --> 00:01:41,320
+vận không kiếp này Sa ph tham Không kiếp
+
+49
+00:01:40,119 --> 00:01:42,920
+này thường người ta sẽ phát lên rất là
+
+50
+00:01:41,320 --> 00:01:45,000
+nhanh Thế nhưng cái vận này là ăn chắc
+
+51
+00:01:42,920 --> 00:01:46,759
+mặc bền đấy Cái người cự môn Thái Dương
+
+52
+00:01:45,000 --> 00:01:48,360
+đây này có ôm vòng thái tuế đây người ta
+
+53
+00:01:46,759 --> 00:01:50,240
+ăn chắc mặc bền thế cho nên là người ta
+
+54
+00:01:48,360 --> 00:01:51,799
+sẽ chẳng bao giờ có thể là sao ạ chẳng
+
+55
+00:01:50,240 --> 00:01:53,479
+bao thể có thể là giàu nhanh được được
+
+56
+00:01:51,799 --> 00:01:55,159
+chưa Thế cho nên người ta vào cái vận
+
+57
+00:01:53,479 --> 00:01:57,079
+nào đi chă nữa thì mình vẫn phải dự đoán
+
+58
+00:01:55,159 --> 00:01:58,560
+rằng là người này chỉ là lên hay xuống
+
+59
+00:01:57,079 --> 00:02:00,200
+ngay là trong cái vận này người ta tiêu
+
+60
+00:01:58,560 --> 00:02:02,000
+cái gì thôi chứ còn không không thể nói
+
+61
+00:02:00,200 --> 00:02:03,680
+là người ta phá sản được đấy là cái
+
+62
+00:02:02,000 --> 00:02:05,840
+nguyên tắc nhá đầu tiên là số một là
+
+63
+00:02:03,680 --> 00:02:07,399
+hình thái Số một là như vậy tiếp theo
+
+64
+00:02:05,840 --> 00:02:10,319
+nữa là chúng ta để ý
+
+65
+00:02:07,399 --> 00:02:12,720
+này cái vận này á Cái mệnh của người này
+
+66
+00:02:10,319 --> 00:02:17,120
+thì là mệnh có cự môn thái dương trong
+
+67
+00:02:12,720 --> 00:02:18,800
+cái thế mà khi mà người có sao cự môn
+
+68
+00:02:17,120 --> 00:02:20,800
+Thái Tuế đấy thì người ta lại có cái xu
+
+69
+00:02:18,800 --> 00:02:22,560
+hướng là cô đơn thế cho nên là mình phải
+
+70
+00:02:20,800 --> 00:02:25,360
+chú ý này Tại sao người ta cô đơn như
+
+71
+00:02:22,560 --> 00:02:27,200
+vậy bởi vì thái tuế mà cự môn kình Dương
+
+72
+00:02:25,360 --> 00:02:29,200
+cư Ngọ mà thái tuế này người ta có cái
+
+73
+00:02:27,200 --> 00:02:31,800
+sự cô đơn đấy người ta sẽ là cái người
+
+74
+00:02:29,200 --> 00:02:33,400
+mà không thể gọi là gần cha gần mẹ hay
+
+75
+00:02:31,800 --> 00:02:35,440
+là người ta là cái xu hướng là gần anh
+
+76
+00:02:33,400 --> 00:02:38,160
+em được đấy Kể cả thậm chí cô quả đóng
+
+77
+00:02:35,440 --> 00:02:40,159
+đây Phu Thê nữa đấy cho nên là người ta
+
+78
+00:02:38,160 --> 00:02:42,400
+cũng rất là khó mà có thể là gần chồng
+
+79
+00:02:40,159 --> 00:02:44,200
+hay là cái cái cái cái tình cảm vợ chồng
+
+80
+00:02:42,400 --> 00:02:46,800
+nó khó có thể Khang gắn bó và Khang khít
+
+81
+00:02:44,200 --> 00:02:48,959
+được cô quảo đấy là cái Sự Cách Trở đấy
+
+82
+00:02:46,800 --> 00:02:50,760
+mà trong cái thế Các bạn nhìn này cái
+
+83
+00:02:48,959 --> 00:02:52,440
+cung mệnh của người ta ấy là cái mệnh là
+
+84
+00:02:50,760 --> 00:02:54,800
+Cự môn Thái Tuế là cái chủ về cái sự cô
+
+85
+00:02:52,440 --> 00:02:57,159
+đơn nha Thái Tuế đóng đây nha đấy kình
+
+86
+00:02:54,800 --> 00:02:58,680
+Dương nó đây nhớ là như thế mà mệnh
+
+87
+00:02:57,159 --> 00:03:00,319
+người ta lại ăn Đơi đất mộ nữa cho nên
+
+88
+00:02:58,680 --> 00:03:03,200
+người ta khá là cái kiểu là chiến đấu
+
+89
+00:03:00,319 --> 00:03:04,760
+đơn thủ một mình thế thì cái vận cái khi
+
+90
+00:03:03,200 --> 00:03:06,319
+mà người ta đã có cái số cô đơn thì có
+
+91
+00:03:04,760 --> 00:03:09,319
+hai Lý do Một là người ta không có gần
+
+92
+00:03:06,319 --> 00:03:10,920
+hai cái đối t đối trọng này tiếp theo
+
+93
+00:03:09,319 --> 00:03:13,159
+nữa là người ta sẽ không bao giờ có
+
+94
+00:03:10,920 --> 00:03:14,959
+chuyện là tiếp theo nữa là cái cung phụ
+
+95
+00:03:13,159 --> 00:03:16,760
+mẫu này yếu lắm này thiên tướng này
+
+96
+00:03:14,959 --> 00:03:19,440
+Thiên không Hình này phục binh này hỏa
+
+97
+00:03:16,760 --> 00:03:22,519
+này Đấy đơn giản mình nh nhìn Ngà Nhanh
+
+98
+00:03:19,440 --> 00:03:24,040
+cái cung phụ mẫu này yếu đấy yếu thế thì
+
+99
+00:03:22,519 --> 00:03:25,720
+mình phải đánh giá rằng là âm dương
+
+100
+00:03:24,040 --> 00:03:27,599
+người ta hãm địa lại còn phản bối như
+
+101
+00:03:25,720 --> 00:03:29,840
+vậy là mẹ cha khó Thọ thế cho nên là
+
+102
+00:03:27,599 --> 00:03:31,360
+mình phải xét cái vận thế thì khi mà mà
+
+103
+00:03:29,840 --> 00:03:34,040
+cái vận mà người ta đến cái vận từ 26
+
+104
+00:03:31,360 --> 00:03:36,640
+đến 35 này đây thì vận người ta nhìn
+
+105
+00:03:34,040 --> 00:03:39,319
+thấy đây là à thái âm này tang môn này
+
+106
+00:03:36,640 --> 00:03:41,159
+chết rồi âm dương mà ngộ tang môn Khóa
+
+107
+00:03:39,319 --> 00:03:43,720
+kỵ khốc hư tang hổ đến đây là sẽ có đại
+
+108
+00:03:41,159 --> 00:03:46,239
+tàng này một là tang anh tang em hai là
+
+109
+00:03:43,720 --> 00:03:48,599
+tang bố mẹ này ông bà này Âm Dương đây
+
+110
+00:03:46,239 --> 00:03:50,319
+này thấy chưa Thế cho nên là Xét ngay
+
+111
+00:03:48,599 --> 00:03:51,840
+cho nên là nếu như mà cung phụ mẫu nó
+
+112
+00:03:50,319 --> 00:03:54,439
+vững nha thì người ta sẽ không bao giờ
+
+113
+00:03:51,840 --> 00:03:57,040
+có cái tang ở đây đâu đấy không bao giờ
+
+114
+00:03:54,439 --> 00:03:57,920
+có cái tang ở đây đâu được chưa Ấy mà
+
+115
+00:03:57,040 --> 00:04:00,319
+người ta
+
+116
+00:03:57,920 --> 00:04:01,439
+sẽ Nhưng mà vấn đề là cung phụ mẫu nó
+
+117
+00:04:00,319 --> 00:04:04,760
+yếu thì như vậy chúng ta phải xét cái
+
+118
+00:04:01,439 --> 00:04:06,439
+vận hạn nó nó nhanh nó nhanh đến đấy là
+
+119
+00:04:04,760 --> 00:04:07,959
+được chưa tiếp theo N cho các bạn để ý
+
+120
+00:04:06,439 --> 00:04:09,599
+này cái cung phu thê người ta là C cô
+
+121
+00:04:07,959 --> 00:04:11,680
+quả thế cho nên là người ta sẽ lấy trồng
+
+122
+00:04:09,599 --> 00:04:14,200
+muộn thì nguyên tắc lấy nếu như mà cung
+
+123
+00:04:11,680 --> 00:04:16,079
+phu thê Mà không lấy trồng muộn nha mà
+
+124
+00:04:14,200 --> 00:04:18,560
+các bạn nhìn thấy cái vận từ 16 tuổi đến
+
+125
+00:04:16,079 --> 00:04:21,000
+25 của người ta là vẫn có Đào Hồng Đào
+
+126
+00:04:18,560 --> 00:04:23,040
+Hồng sớm chẳng hạn vận Liêm tham Đào
+
+127
+00:04:21,000 --> 00:04:24,360
+Hồng Thiên Hồng Loan này mà cái cung
+
+128
+00:04:23,040 --> 00:04:25,680
+cung phu thê người ta không lấy chồng
+
+129
+00:04:24,360 --> 00:04:27,560
+muộn thì người ta vậy như vậy ngườ mình
+
+130
+00:04:25,680 --> 00:04:29,800
+phải suy đoán là lấy trồng sớm và khi
+
+131
+00:04:27,560 --> 00:04:31,400
+suy đoán lấy trồng sớm thì sao thì cái v
+
+132
+00:04:29,800 --> 00:04:32,680
+16 25 người ta đã kết hôn rồi nhưng thực
+
+133
+00:04:31,400 --> 00:04:33,880
+tế ra là người ta cô quả đây người ta
+
+134
+00:04:32,680 --> 00:04:35,800
+lấy trồng muộn hoặc là tuần triệt đóng
+
+135
+00:04:33,880 --> 00:04:38,000
+đây người ta lấy trồng muộn đúng không
+
+136
+00:04:35,800 --> 00:04:42,320
+Thì chúng ta phải suy đoán là à cái cái
+
+137
+00:04:38,000 --> 00:04:43,720
+vận cách mà mệnh có từ 26 đến 35 này Đấy
+
+138
+00:04:42,320 --> 00:04:46,440
+người ta với lấy chồng trong đây thì
+
+139
+00:04:43,720 --> 00:04:49,320
+chúng ta mới xét được cái chính xác 100
+
+140
+00:04:46,440 --> 00:04:51,199
+ph đấy ví dụ có thể là khi mà đại vận từ
+
+141
+00:04:49,320 --> 00:04:54,520
+26 đến 35 thì người này lấy chồng trong
+
+142
+00:04:51,199 --> 00:04:56,680
+khoảng 26 27 tuổi tầm 27 28 tuổi là
+
+143
+00:04:54,520 --> 00:05:00,600
+người ta kết duyên Bởi vì khi 27 tuổi
+
+144
+00:04:56,680 --> 00:05:03,840
+hạn đến hoa cái có tổ hợp của khúc Sương
+
+145
+00:05:00,600 --> 00:05:06,320
+Thiên hỉ đây này Đấy mà năm 27 tuổi thì
+
+146
+00:05:03,840 --> 00:05:08,000
+26 27 năm 28 tuổi người ta có Nguyệt Đức
+
+147
+00:05:06,320 --> 00:05:09,880
+Thiên hỉ đào hồng thanh long Ân Quang
+
+148
+00:05:08,000 --> 00:05:12,160
+Thiên Quý như vậy là hai cái năm này là
+
+149
+00:05:09,880 --> 00:05:14,520
+cái năm mà hai cái năm này sẽ là hai cái
+
+150
+00:05:12,160 --> 00:05:16,400
+năm hỉ ví dụ có thể là để cưới xong rồi
+
+151
+00:05:14,520 --> 00:05:18,440
+đẻ con hoặc là yêu nhau này cưới này đẻ
+
+152
+00:05:16,400 --> 00:05:20,680
+con này Đấy là như thế được chưa Thế
+
+153
+00:05:18,440 --> 00:05:22,520
+chúng ta phải xét tường cho rõ nhưng nếu
+
+154
+00:05:20,680 --> 00:05:24,440
+như mà cái mệnh này là cái mệnh lấy
+
+155
+00:05:22,520 --> 00:05:26,160
+chồng sớm thì chúng ta phải xét đây đó
+
+156
+00:05:24,440 --> 00:05:27,919
+là một cái phương pháp để để ý tức nghĩa
+
+157
+00:05:26,160 --> 00:05:30,000
+là các bạn luận hạn trên trời dưới bể
+
+158
+00:05:27,919 --> 00:05:32,479
+mình không còn quan trọng Nhưng cái quan
+
+159
+00:05:30,000 --> 00:05:34,360
+trọng ở đây là các bạn phải xem cái mệnh
+
+160
+00:05:32,479 --> 00:05:36,160
+của mệnh gốc của người ta như thế nào
+
+161
+00:05:34,360 --> 00:05:38,520
+thì các bạn đối chiếu vào để xem auto
+
+162
+00:05:36,160 --> 00:05:41,080
+chính xác hay là cái Khả năng cao là 100
+
+163
+00:05:38,520 --> 00:05:43,880
+ph gần như là cái hoàn toàn là tuyệt đối
+
+164
+00:05:41,080 --> 00:05:45,919
+chứ nếu như mà các bạn chỉ cứ chăm chăm
+
+165
+00:05:43,880 --> 00:05:47,319
+chăm chăm là đại vận T hay đại vận này
+
+166
+00:05:45,919 --> 00:05:49,639
+người ta sẽ kết hôn mà trong khi người
+
+167
+00:05:47,319 --> 00:05:51,800
+ta lấy V cái cái hiện tượng báo là ví dụ
+
+168
+00:05:49,639 --> 00:05:53,919
+mệnh người ta quá đào hoa đấy cự môn nó
+
+169
+00:05:51,800 --> 00:05:55,520
+cũng là rất đào hoa thế mà trong cái thế
+
+170
+00:05:53,919 --> 00:05:56,720
+mà cung phu thê người ta có âm dương
+
+171
+00:05:55,520 --> 00:05:58,319
+xương khúc có giải thần long Vượng mà
+
+172
+00:05:56,720 --> 00:05:59,600
+không có cô quả đó đây không có sát tinh
+
+173
+00:05:58,319 --> 00:06:01,680
+như vậy là suy ra người ta phải lấy đấy
+
+174
+00:05:59,600 --> 00:06:03,440
+trồng sớm chứ Đúng không nào thì như vậy
+
+175
+00:06:01,680 --> 00:06:05,240
+là đâu có phải là vận từ 26 đến 35 đâu
+
+176
+00:06:03,440 --> 00:06:08,800
+mà có khi người ta cưới từ nă 23 24 rồi
+
+177
+00:06:05,240 --> 00:06:10,240
+đây này 16 17 18 19 20 có khi 20 21 tuổi
+
+178
+00:06:08,800 --> 00:06:13,120
+người ta đã cưới chồng rồi đấy là như
+
+179
+00:06:10,240 --> 00:06:15,039
+thế nó khác nhau nha Cái tiếp theo nữa
+
+180
+00:06:13,120 --> 00:06:18,000
+là chúng ta đánh giá tiếp Thế thì mình
+
+181
+00:06:15,039 --> 00:06:20,440
+đã nói rồi đấy trong một cái đ số thì
+
+182
+00:06:18,000 --> 00:06:23,560
+những cái hạn hỉ hay là những cái hạn
+
+183
+00:06:20,440 --> 00:06:25,319
+bữa sau Tiếp bài những cái bài sau nữa
+
+184
+00:06:23,560 --> 00:06:27,240
+thì mình sẽ có những cái bộ sao liên
+
+185
+00:06:25,319 --> 00:06:29,599
+quan đến hạn hỉ hay là những bộ sao liên
+
+186
+00:06:27,240 --> 00:06:31,160
+quan đến hình tù hay là những bộ sao
+
+187
+00:06:29,599 --> 00:06:33,120
+quan đến phá sản đi đấy là chỗ troll
+
+188
+00:06:31,160 --> 00:06:34,560
+chuyên sâu đi thế nhưng mà bài này thì
+
+189
+00:06:33,120 --> 00:06:37,039
+mình nhìn chung là mình sẽ mở cho các
+
+190
+00:06:34,560 --> 00:06:39,520
+bạn một cái tư duy quan về cách luận hạn
+
+191
+00:06:37,039 --> 00:06:42,479
+đấy Làm sao để luận hạn cho đúng Ví dụ
+
+192
+00:06:39,520 --> 00:06:44,080
+như trong một cái tiểu hạn năm chẳng hạn
+
+193
+00:06:42,479 --> 00:06:45,639
+như một cái tiểu hạn năm thì các bạn
+
+194
+00:06:44,080 --> 00:06:48,479
+phải hiểu là điều rằng là mình nói rồi
+
+195
+00:06:45,639 --> 00:06:50,680
+tiểu hạn nó là quá trình đấy lưu hạn một
+
+196
+00:06:48,479 --> 00:06:52,919
+gốc là nó là kết quả Ví dụ như năm nay
+
+197
+00:06:50,680 --> 00:06:55,360
+người ta 45 tuổi mình sẽ xem ngay ví dụ
+
+198
+00:06:52,919 --> 00:06:57,639
+cho các bạn năm nay 45 tuổi thì 45 tuổi
+
+199
+00:06:55,360 --> 00:07:00,000
+là năm Nhâm Dần đây cái cung dần đây cái
+
+200
+00:06:57,639 --> 00:07:01,759
+cái từ dần đây này năm nay là nhập vào
+
+201
+00:07:00,000 --> 00:07:03,840
+cung phúc này Có đồng lương cô quả tang
+
+202
+00:07:01,759 --> 00:07:05,680
+môn như vậy là rõ ràng cái quá trình Tức
+
+203
+00:07:03,840 --> 00:07:08,160
+kểu là cái hình thái cái quá trình là
+
+204
+00:07:05,680 --> 00:07:09,960
+sao à người này ví dụ người ta đi một
+
+205
+00:07:08,160 --> 00:07:11,319
+đến một con đường và đến đích thì cái
+
+206
+00:07:09,960 --> 00:07:12,800
+quá trình là trên cái con đường đi người
+
+207
+00:07:11,319 --> 00:07:14,680
+ta vất vả thế nào người ta khát nước thế
+
+208
+00:07:12,800 --> 00:07:17,240
+nào kệ người ta đó là cái cái quá trình
+
+209
+00:07:14,680 --> 00:07:19,240
+đấy sướng khổ hay là đi Nó thuận lợi đấy
+
+210
+00:07:17,240 --> 00:07:20,759
+là cái quá trình còn cái kết quả năm 45
+
+211
+00:07:19,240 --> 00:07:23,240
+tuổi là kết quả là người ta có đi đến đ
+
+212
+00:07:20,759 --> 00:07:26,000
+ha Thì là năm 45 là năm nhập vào C tử
+
+213
+00:07:23,240 --> 00:07:27,520
+tức Đây đúng năm 45 tuổi Thiên hỉ có đào
+
+214
+00:07:26,000 --> 00:07:30,120
+hồng thanh long Thiên Quan thên Phúc đây
+
+215
+00:07:27,520 --> 00:07:31,759
+Thế thứ nhất là người này nhá
+
+216
+00:07:30,120 --> 00:07:33,680
+thì người mình phải đánh giá là con cái
+
+217
+00:07:31,759 --> 00:07:35,639
+người ta lại học rất là giỏi đấy Thiên
+
+218
+00:07:33,680 --> 00:07:37,960
+Phủ Thiên hỉ đào hồng Người ta bảo là
+
+219
+00:07:35,639 --> 00:07:40,120
+sinh con khôi Việt mà cái Hồng Nam tận
+
+220
+00:07:37,960 --> 00:07:42,160
+cửu trùng mà nữ tắc cung phi cho nên là
+
+221
+00:07:40,120 --> 00:07:44,840
+con cái người ta Thiên Phủ mà thanh long
+
+222
+00:07:42,160 --> 00:07:47,080
+Thiên hỉ đào hồng rất là đẹp đấy cung tử
+
+223
+00:07:44,840 --> 00:07:48,840
+này rất là khá Vượng lắm thế mà ngay cái
+
+224
+00:07:47,080 --> 00:07:50,720
+tiểu hạn năm nay là tiểu hạn Thiên đồng
+
+225
+00:07:48,840 --> 00:07:52,280
+có Thiên Mã đóng đây thứ nhất là thiên
+
+226
+00:07:50,720 --> 00:07:54,440
+đồng nó chủ về dịch cái đã thì các bạn
+
+227
+00:07:52,280 --> 00:07:56,000
+phải chủ yếu là à nói rằng Cái người đi
+
+228
+00:07:54,440 --> 00:07:58,280
+xem tử vi á Người ta không cần là năm
+
+229
+00:07:56,000 --> 00:07:59,680
+nay đẹp hay xấu mà người ta cái cái xu
+
+230
+00:07:58,280 --> 00:08:01,960
+hướng người đi xem tử vi r là người ta
+
+231
+00:07:59,680 --> 00:08:03,680
+thích à Mình nói ra cho người ta Cái gì
+
+232
+00:08:01,960 --> 00:08:05,639
+Cái cái năm nay người ta gặp những cái
+
+233
+00:08:03,680 --> 00:08:07,039
+chuyện gì Ví dụ như thầy là à Anh năm
+
+234
+00:08:05,639 --> 00:08:08,960
+nay anh ra ngoài anh dễ gặp cái người
+
+235
+00:08:07,039 --> 00:08:10,800
+này người kia anh dễ có hình thái đi lại
+
+236
+00:08:08,960 --> 00:08:12,400
+này Nhưng mà thực tế ra cái đó chỉ là
+
+237
+00:08:10,800 --> 00:08:14,199
+cái quá trình còn cái kết quả một năm là
+
+238
+00:08:12,400 --> 00:08:16,280
+vui năm nay à năm nay anh vui lắm Anh
+
+239
+00:08:14,199 --> 00:08:17,960
+khỏe anh tốt đẹp chả có vấn đề gì cả Đó
+
+240
+00:08:16,280 --> 00:08:19,120
+cái kết quả cuối cùng nó chỉ vậy vậy
+
+241
+00:08:17,960 --> 00:08:20,520
+thôi nhưng mà người ta cần là cần cái
+
+242
+00:08:19,120 --> 00:08:23,360
+quá trình người ta đi Xem cái quá trình
+
+243
+00:08:20,520 --> 00:08:25,120
+đấy cho nên là chúng ta nếu như đi xem
+
+244
+00:08:23,360 --> 00:08:27,319
+tử vi cho bản thân mình thì hãy nhìn
+
+245
+00:08:25,120 --> 00:08:30,720
+mạnh về cái kết quả còn nếu đi xem tử vi
+
+246
+00:08:27,319 --> 00:08:32,599
+dịch vụ thì hãy nhìn mạnh về Lư à Sorry
+
+247
+00:08:30,720 --> 00:08:33,919
+cái tiểu hạn thế Thì cái tiểu hạn Hôm
+
+248
+00:08:32,599 --> 00:08:35,320
+nay có thiên đồng thiên đồng là chủ dịch
+
+249
+00:08:33,919 --> 00:08:37,519
+rồi học bài thiên đồng rồi đúng không
+
+250
+00:08:35,320 --> 00:08:39,640
+nào thiên đồng nó là đi lại nó là cái
+
+251
+00:08:37,519 --> 00:08:42,000
+dịch chuyển thế mà thiên đồng mà ngộ
+
+252
+00:08:39,640 --> 00:08:43,360
+Thiên Mã đóng đây đấy mà lưu mã năm nay
+
+253
+00:08:42,000 --> 00:08:45,480
+nhập về tiểu hạn nữa Năm nay cô này đi
+
+254
+00:08:43,360 --> 00:08:47,800
+nhiều lắm năm nay cô này đi Mỹ cơ đấy
+
+255
+00:08:45,480 --> 00:08:49,200
+năm nay cô này đi Mỹ cơ đấy đi Mỹ mà
+
+256
+00:08:47,800 --> 00:08:51,240
+ngay cái tháng năm âm là người ta đi Mỹ
+
+257
+00:08:49,200 --> 00:08:54,320
+rồi đây này thiên đồng cái mã đây này mà
+
+258
+00:08:51,240 --> 00:08:56,440
+đi Mỹ thì làm gì đi Mỹ thăm con con có
+
+259
+00:08:54,320 --> 00:08:58,640
+là học ở bên Mỹ Đấy được chưa Đấy là như
+
+260
+00:08:56,440 --> 00:09:00,200
+vậy đấy cho nên là cũng chẳng cần biết
+
+261
+00:08:58,640 --> 00:09:02,320
+là con có học lên Mỹ nhưng các bạn nhìn
+
+262
+00:09:00,200 --> 00:09:05,040
+đây thiên đồng mã ngộ lưu mã Đây là một
+
+263
+00:09:02,320 --> 00:09:07,360
+cái lá số mà mình xem rồi các bạn chỉ
+
+264
+00:09:05,040 --> 00:09:09,200
+cần nhìn ngay là gì ạ Các bạn nhìn ngay
+
+265
+00:09:07,360 --> 00:09:11,240
+là đồng lương thiên mã đóng đây này Đây
+
+266
+00:09:09,200 --> 00:09:13,399
+là các bạn biết là đi xa rồi đấy các bạn
+
+267
+00:09:11,240 --> 00:09:16,160
+có thể nói ngay tháng năm âm lịch đi xa
+
+268
+00:09:13,399 --> 00:09:17,920
+được chưa Chuẩn 100 ph chuẩn đét luôn có
+
+269
+00:09:16,160 --> 00:09:20,160
+mà người ta nể phục luôn đúng không Đấy
+
+270
+00:09:17,920 --> 00:09:22,800
+là cái hạn của người ta ví dụ như thể là
+
+271
+00:09:20,160 --> 00:09:24,839
+năm Bây giờ mình lại năm nay thì dễ quá
+
+272
+00:09:22,800 --> 00:09:26,959
+rồi Nhưng mà nếu như mà các bạn thấy cô
+
+273
+00:09:24,839 --> 00:09:29,240
+quả tang môn có song house thì song hao
+
+274
+00:09:26,959 --> 00:09:30,880
+đóng đây là người ta phải hao tài đấy
+
+275
+00:09:29,240 --> 00:09:32,839
+người ta hao tài đi thì phải hao tài rồi
+
+276
+00:09:30,880 --> 00:09:35,560
+thế mà cô quả tang môn nhập về cung phúc
+
+277
+00:09:32,839 --> 00:09:37,480
+đức như vậy ngay năm nay sẽ có đại tang
+
+278
+00:09:35,560 --> 00:09:39,440
+hoặc là có tang tóc trong gia đình đấy
+
+279
+00:09:37,480 --> 00:09:41,399
+là như vậy mà tang tóc trong gia đình
+
+280
+00:09:39,440 --> 00:09:44,040
+thì chúng ta phải nhìn coi là năm nay là
+
+281
+00:09:41,399 --> 00:09:47,519
+tang ai a chúng ta thấy cái tiểu hạ năm
+
+282
+00:09:44,040 --> 00:09:49,040
+nay đây năm Dần đây năm Dần đây mà cung
+
+283
+00:09:47,519 --> 00:09:50,640
+phúc Nhập tang Môn Đúng không nào cái
+
+284
+00:09:49,040 --> 00:09:52,399
+tiểu hạn này chúng ta phải xét cái tam
+
+285
+00:09:50,640 --> 00:09:54,200
+hợp nha Thế mà cái tam hợp của năm nay
+
+286
+00:09:52,399 --> 00:09:56,560
+đó là cái chính là đây Các bạn nhìn này
+
+287
+00:09:54,200 --> 00:09:59,399
+Đây là mình sẽ có thể gọi là cho các bạn
+
+288
+00:09:56,560 --> 00:10:00,880
+à đây cái cung này đây đúng không nào
+
+289
+00:09:59,399 --> 00:10:02,920
+thì như vậy là chúng ta phải xét hai
+
+290
+00:10:00,880 --> 00:10:05,839
+cung này chúng ta phải xét hai cung này
+
+291
+00:10:02,920 --> 00:10:08,040
+vào cung này với cung này vào đúng không
+
+292
+00:10:05,839 --> 00:10:11,079
+thì chúng ta sẽ xét cái cung này vào đây
+
+293
+00:10:08,040 --> 00:10:12,839
+đây khốc hư này lưu tang lưu tang ngộ
+
+294
+00:10:11,079 --> 00:10:14,600
+lưu Tang này khốc hư tang hổ đánh hết
+
+295
+00:10:12,839 --> 00:10:16,560
+vào năm này này Thế thì năm nay là có
+
+296
+00:10:14,600 --> 00:10:18,920
+cái tổ sao Thái Âm này này âm dương à
+
+297
+00:10:16,560 --> 00:10:22,600
+Hỏng rồi Như vậy âm dương nó tựa là cái
+
+298
+00:10:18,920 --> 00:10:24,839
+gì nó tựa là bố mẹ nó tựa là bố mẹ thế
+
+299
+00:10:22,600 --> 00:10:27,959
+nhưng năm nay là khả năng cao là năm nay
+
+300
+00:10:24,839 --> 00:10:30,079
+lại tiếp tục là sẽ có người ra đi đấy sẽ
+
+301
+00:10:27,959 --> 00:10:31,959
+có người ra đi nữa và ng ngay Mình nói
+
+302
+00:10:30,079 --> 00:10:34,640
+không sai đó chính là Tháng một âm lịch
+
+303
+00:10:31,959 --> 00:10:37,440
+ngay Tháng một âm lịch là mẹ cô ta đã mẹ
+
+304
+00:10:34,640 --> 00:10:40,200
+cô này đã ra đi rồi đấy mẹ cô này đã ra
+
+305
+00:10:37,440 --> 00:10:42,519
+đi rồi Đ như vậy là là là chuẩn số chưa
+
+306
+00:10:40,200 --> 00:10:46,560
+Đấy là như vậy chứ chúng ta phải xét đấy
+
+307
+00:10:42,519 --> 00:10:48,560
+ví dụ như tiểu hạn 1 năm nay Nhưng á Mà
+
+308
+00:10:46,560 --> 00:10:52,200
+thực ra Kể cả có những cái hạn nó như
+
+309
+00:10:48,560 --> 00:10:53,639
+thế này này đấy mà nó có lưu tang nhập
+
+310
+00:10:52,200 --> 00:10:54,959
+vào âm dương này cứ tang nhập vào âm
+
+311
+00:10:53,639 --> 00:10:56,920
+dương trong cái thế th hợp tiểu hạn hoặc
+
+312
+00:10:54,959 --> 00:10:58,480
+là chính tiểu hạn thì người ta rất dễ bố
+
+313
+00:10:56,920 --> 00:11:00,240
+mẹ ông bà người ta ra đi thế nhưng mà
+
+314
+00:10:58,480 --> 00:11:02,079
+cũng có năm là người ta hạn người ta ốm
+
+315
+00:11:00,240 --> 00:11:03,720
+đau quặt kẹo lắm thôi người ta shí chết
+
+316
+00:11:02,079 --> 00:11:05,480
+thôi Thế thì mình phải xét vào đâu để
+
+317
+00:11:03,720 --> 00:11:07,279
+chính xác được cái hạn người ta chết
+
+318
+00:11:05,480 --> 00:11:09,480
+đúng không nào chính xác xét vào đâu thì
+
+319
+00:11:07,279 --> 00:11:11,920
+đơn giản chúng ta phải xét vào cái gì ạ
+
+320
+00:11:09,480 --> 00:11:13,560
+Cái cái mệnh cái cái cái cái phụ mẫu gốc
+
+321
+00:11:11,920 --> 00:11:16,519
+thôi xem người ta Thọ hay là yểu hay thế
+
+322
+00:11:13,560 --> 00:11:18,600
+này thế kia đúng không đấy cô này thì 26
+
+323
+00:11:16,519 --> 00:11:21,320
+đến 35 là mất một người rồi và đến cái
+
+324
+00:11:18,600 --> 00:11:22,760
+đại vận này 36 đến 45 vận này có Hỏa
+
+325
+00:11:21,320 --> 00:11:24,600
+Linh Thiên không trong cái thế của cung
+
+326
+00:11:22,760 --> 00:11:26,680
+tử cung phụ mẫu và cung nô người ta mất
+
+327
+00:11:24,600 --> 00:11:29,320
+tiếp người thứ hai như vậy đúng 45 tuổi
+
+328
+00:11:26,680 --> 00:11:32,240
+đã các cụ không còn rồi đấy là như vậy
+
+329
+00:11:29,320 --> 00:11:33,959
+yếu mà Đấy là như thế yếu lắm Được chưa
+
+330
+00:11:32,240 --> 00:11:35,760
+cái cung phụ mẫu này nó phá cách lắm nó
+
+331
+00:11:33,959 --> 00:11:39,000
+yếu thế cho nên là xác định âm dương mà
+
+332
+00:11:35,760 --> 00:11:40,120
+phản Bối Mẹ cha đâu có thọ đâu đấy thế
+
+333
+00:11:39,000 --> 00:11:42,800
+cho nên là đây là một cái cách phương
+
+334
+00:11:40,120 --> 00:11:44,800
+pháp giải rất là hay đấy rất là hay đơn
+
+335
+00:11:42,800 --> 00:11:47,200
+giản mà rất dễ hiểu không cần phải Tứ
+
+336
+00:11:44,800 --> 00:11:49,959
+Hóa Tứ Hiếu cái gì cả là phái chúng ta
+
+337
+00:11:47,200 --> 00:11:52,639
+giải quyết những vấn đề cực kỳ sắc đáng
+
+338
+00:11:49,959 --> 00:11:55,519
+tiếp theo nữa này đấy Thì bây giờ mình
+
+339
+00:11:52,639 --> 00:11:57,800
+sẽ đánh giá này khi người ta bước chân
+
+340
+00:11:55,519 --> 00:11:59,680
+vào cái đại vận đây chúng ta sẽ nhìn Để
+
+341
+00:11:57,800 --> 00:12:02,680
+ý cái đại vận cho mình nh
+
+342
+00:11:59,680 --> 00:12:05,320
+đâu ta đây cái đại vận
+
+343
+00:12:02,680 --> 00:12:08,519
+này tiếp theo nha Cái đại vận này năm
+
+344
+00:12:05,320 --> 00:12:10,440
+sau cô này 45 tuổi rồi năm 2023 46 tuổi
+
+345
+00:12:08,519 --> 00:12:11,720
+đúng không 46 tuổi là cái đại vận của
+
+346
+00:12:10,440 --> 00:12:13,959
+người ta ở đây cái đại vận này có đẹp
+
+347
+00:12:11,720 --> 00:12:16,120
+không ạ quá đẹp Đúng không Đại vận vô
+
+348
+00:12:13,959 --> 00:12:18,160
+chính Diệu tả hữu cái bài khổ rác địa cự
+
+349
+00:12:16,120 --> 00:12:20,079
+môn thái dương ôm cái vòng thái tuế Như
+
+350
+00:12:18,160 --> 00:12:22,160
+vậy Đại vận đè đẹp tiếp tục là kiếm ra
+
+351
+00:12:20,079 --> 00:12:23,440
+của tiền đại vận này Thế thì khi mà đến
+
+352
+00:12:22,160 --> 00:12:24,959
+cái đại vận này người ta càng bền chắc
+
+353
+00:12:23,440 --> 00:12:27,279
+bởi vì vận đến Bạch khổ mà chả có sát
+
+354
+00:12:24,959 --> 00:12:29,320
+tinh quái gì cả yên tâm mà cô này cũng
+
+355
+00:12:27,279 --> 00:12:32,000
+chả hình tù được đâu mà lo không có tù
+
+356
+00:12:29,320 --> 00:12:34,279
+ngục gì cả đấy thế cho nên là trong cái
+
+357
+00:12:32,000 --> 00:12:36,680
+đại vận này thì cô này làm ăn được Nhưng
+
+358
+00:12:34,279 --> 00:12:38,279
+các bạn lại để ý này cái tiểu hạn năm
+
+359
+00:12:36,680 --> 00:12:40,160
+sau của cô này là nhập đến cung thiên
+
+360
+00:12:38,279 --> 00:12:42,639
+không nha đấy rất nhiều ông thầy bảo năm
+
+361
+00:12:40,160 --> 00:12:45,079
+nay chết này năm năm 2023 chết này nhưng
+
+362
+00:12:42,639 --> 00:12:46,639
+mà nhưng mà khổ lắm cái này nó chỉ là
+
+363
+00:12:45,079 --> 00:12:48,120
+cái hình thái thôi các bạn ạ Cho nên là
+
+364
+00:12:46,639 --> 00:12:49,600
+đi ngoài đường người ta giẫm phải đinh
+
+365
+00:12:48,120 --> 00:12:52,639
+Thôi đi ra ngoài đường người ta hơi mệt
+
+366
+00:12:49,600 --> 00:12:54,959
+một tí thôi Đây là cái hình thái là khát
+
+367
+00:12:52,639 --> 00:12:56,199
+nước Đây là cái hình thái người ta khát
+
+368
+00:12:54,959 --> 00:12:57,920
+nước nhưng mà người ta vẫn đi đến đích
+
+369
+00:12:56,199 --> 00:13:00,279
+được nha bởi vì nguyên tắc là cái lưu
+
+370
+00:12:57,920 --> 00:13:02,040
+hạn nó đ nhập về đây đây rồi nó lưu hạn
+
+371
+00:13:00,279 --> 00:13:04,560
+nó nhập về đây rồi đây cái lưu hạn đây
+
+372
+00:13:02,040 --> 00:13:06,800
+mà cái đại tiểu đại hạn này lưu hạn nó ở
+
+373
+00:13:04,560 --> 00:13:08,199
+đây nó đẹp lắm Được chưa Đây là chỉ là
+
+374
+00:13:06,800 --> 00:13:10,320
+người ta gi dẫm phải đinh thôi Đấy là
+
+375
+00:13:08,199 --> 00:13:12,519
+như vậy đấy giẫm phải đinh thôi giẫm
+
+376
+00:13:10,320 --> 00:13:14,079
+phải tí đinh không vấn đề gì lại đi tiếp
+
+377
+00:13:12,519 --> 00:13:16,560
+được chưa Đây chỉ là cái cách mà người
+
+378
+00:13:14,079 --> 00:13:20,639
+ta hơi bị stress hơi mệt mỏi một tí cho
+
+379
+00:13:16,560 --> 00:13:22,639
+nên là năm nay năm cái năm tới năm 46
+
+380
+00:13:20,639 --> 00:13:24,160
+tuổi đây vẫn đế bạch khổ tang môn bạch
+
+381
+00:13:22,639 --> 00:13:26,160
+khổ thì phải gánh vác rồi là phải gánh
+
+382
+00:13:24,160 --> 00:13:28,399
+vác rồi hơi mệt mỏi một chút thôi nhưng
+
+383
+00:13:26,160 --> 00:13:30,040
+nó vẫn ra công việc tốt đẹp thế cho nên
+
+384
+00:13:28,399 --> 00:13:31,880
+là chúng ta đi xem thì chúng ta phải kết
+
+385
+00:13:30,040 --> 00:13:34,040
+luận phải biết kết luận cho người ta chứ
+
+386
+00:13:31,880 --> 00:13:35,519
+Còn đây là dọa này nếu như mà chơi theo
+
+387
+00:13:34,040 --> 00:13:39,120
+cái kiểu thầy bà cúng bái là chúng ta
+
+388
+00:13:35,519 --> 00:13:41,639
+dọa này Đấy dọa này Lễ này Đấy được chưa
+
+389
+00:13:39,120 --> 00:13:42,639
+đấy Đây là lễ này đây là đây là di cung
+
+390
+00:13:41,639 --> 00:13:46,480
+hoán số
+
+391
+00:13:42,639 --> 00:13:49,680
+này di cung hoán số này đấy Đây là j
+
+392
+00:13:46,480 --> 00:13:52,000
+cung ngan số nha Còn đây là tử vi nguồn
+
+393
+00:13:49,680 --> 00:13:52,000
+cội
+
+394
+00:13:55,519 --> 00:13:59,480
+này
+
+395
+00:13:57,759 --> 00:14:01,440
+đấy
+
+396
+00:13:59,480 --> 00:14:03,399
+thì không có cái nào là sai cả đúng
+
+397
+00:14:01,440 --> 00:14:05,360
+không nào Mỗi nghề mỗi nghiệp khác nhau
+
+398
+00:14:03,399 --> 00:14:06,880
+ai cũng có thể là chúng ta nếu như mà
+
+399
+00:14:05,360 --> 00:14:09,040
+chúng ta học theo cái kiểu tử vi khoa
+
+400
+00:14:06,880 --> 00:14:10,880
+học thì chúng ta phải đánh giá được cái
+
+401
+00:14:09,040 --> 00:14:12,839
+này còn đây là cái tiểu hạn thôi Nếu mà
+
+402
+00:14:10,880 --> 00:14:15,279
+chúng ta chơi cái bài gọi là cung Bái lệ
+
+403
+00:14:12,839 --> 00:14:18,320
+Lạt thì chúng ta chơi cái này đấy thầy
+
+404
+00:14:15,279 --> 00:14:20,800
+bà cung Bái lễ Lạt Ai cũng có cái nhu
+
+405
+00:14:18,320 --> 00:14:24,480
+cầu được thực hiện cái nghề của mình
+
+406
+00:14:20,800 --> 00:14:26,480
+không có cá trách ai cả Đấy là như vậy à
+
+407
+00:14:24,480 --> 00:14:27,920
+Nếu như mà chúng ta có cái hạn Quang Quý
+
+408
+00:14:26,480 --> 00:14:29,639
+đóng đây thì nếu chúng ta muốn tránh cái
+
+409
+00:14:27,920 --> 00:14:31,720
+hạn này Thực ra là năm sau cô này rất là
+
+410
+00:14:29,639 --> 00:14:33,320
+dễ bị bị kiểu như thể là kiểu là mình
+
+411
+00:14:31,720 --> 00:14:35,240
+đang nói dẫm phải đinh là trê đù trêu
+
+412
+00:14:33,320 --> 00:14:37,160
+đùa thôi nhưng mà ý là năm sau kiểu gì
+
+413
+00:14:35,240 --> 00:14:39,079
+cô này cũng kiểu ốm đau hoặc là giống
+
+414
+00:14:37,160 --> 00:14:41,079
+kiểu là ngã nghẹo tay chân giật dẹo tí
+
+415
+00:14:39,079 --> 00:14:43,360
+bởi vì mệnh Cái Bạch khổ vận đế bạch khổ
+
+416
+00:14:41,079 --> 00:14:45,079
+của kình Dương đây này Đấy mà lưu hạn
+
+417
+00:14:43,360 --> 00:14:47,440
+tiểu hạn nó có thiên hình cho nên là cô
+
+418
+00:14:45,079 --> 00:14:48,959
+này sẽ bị sức khỏe thôi Kiểu kiểu vậy
+
+419
+00:14:47,440 --> 00:14:52,000
+nhưng mà tiền bạc các thứ thì tất cả đều
+
+420
+00:14:48,959 --> 00:14:53,519
+ổn chả vấn đề gì vẫn tốt và vẫn qua được
+
+421
+00:14:52,000 --> 00:14:54,880
+nhưng mà nếu như người ta muốn dụng cái
+
+422
+00:14:53,519 --> 00:14:57,839
+cúng bái thì các bạn phải nhìn thấy cái
+
+423
+00:14:54,880 --> 00:14:59,920
+bộ Quang Quý này Đấy và xin là xin gì
+
+424
+00:14:57,839 --> 00:15:01,839
+xin tổ tiên gia tiên tiền tổ được chưa
+
+425
+00:14:59,920 --> 00:15:06,680
+Đấy là như vậy cái cách giải hạn nó
+
+426
+00:15:01,839 --> 00:15:08,959
+nhanh ấ mà lễ đầu năm đi thả thả cái thả
+
+427
+00:15:06,680 --> 00:15:11,120
+cái gì nhờ thả cái cái cái thuyền đấy
+
+428
+00:15:08,959 --> 00:15:13,759
+Cái thuyền giải hạn đấy ra sông đấy lễ
+
+429
+00:15:11,120 --> 00:15:16,120
+đầu năm đi là ok đấy Chăm đi chùa đi lễ
+
+430
+00:15:13,759 --> 00:15:18,000
+một tí là xong ấ mà vận Quang Quý thì sẽ
+
+431
+00:15:16,120 --> 00:15:20,040
+có quý nhân người ta giúp thôi sẽ có
+
+432
+00:15:18,000 --> 00:15:22,279
+phật thánh người ta độ thôi Đấy là như
+
+433
+00:15:20,040 --> 00:15:25,800
+thế được
+
+434
+00:15:22,279 --> 00:15:27,440
+chưa có tư duy luận hạn ny là cứ gọi là
+
+435
+00:15:25,800 --> 00:15:30,440
+các bạn phải thực hành nhiều khi thực
+
+436
+00:15:27,440 --> 00:15:33,399
+hành nhiều thì mình sẽ giỏi lên thôi chứ
+
+437
+00:15:30,440 --> 00:15:35,399
+còn mình chỉ là cái người đưa ra cái gì
+
+438
+00:15:33,399 --> 00:15:37,480
+cái sự định hướng cái sự định hướng thôi
+
+439
+00:15:35,399 --> 00:15:40,959
+chứ còn không thể gọi là chuẩn gọi là
+
+440
+00:15:37,480 --> 00:15:43,519
+dạy các bạn hơn một mình không thể đưa
+
+441
+00:15:40,959 --> 00:15:45,079
+ra toàn bộ 5 tră năm mươi mấy nghìn 5
+
+442
+00:15:43,519 --> 00:15:47,160
+tră B M mấy nghìn dạng cách lá số khác
+
+443
+00:15:45,079 --> 00:15:48,639
+nhau được tức nĩa là nó quá nhiều cho
+
+444
+00:15:47,160 --> 00:15:49,839
+nên là nếu mà vào trường hợp Thực tế thì
+
+445
+00:15:48,639 --> 00:15:53,639
+chúng ta cần phải luận nhiều thì chúng
+
+446
+00:15:49,839 --> 00:15:55,279
+ta sẽ hiểu sâu À đây ví dụ có thể là cái
+
+447
+00:15:53,639 --> 00:15:56,800
+Lã số này thì các bạn chốt hạn chết ở
+
+448
+00:15:55,279 --> 00:15:58,160
+đâu thì ví dụ Các bạn nhìn thấy cái mệnh
+
+449
+00:15:56,800 --> 00:15:59,440
+của người ta có vững không ạ thứ nhất là
+
+450
+00:15:58,160 --> 00:16:01,120
+mệnh của ta người ta có cự môn miếu
+
+451
+00:15:59,440 --> 00:16:02,480
+Vượng mệnh thân nó đều đồng cung Mặc dù
+
+452
+00:16:01,120 --> 00:16:04,399
+có tí kình Dương thì cuộc đời người ta
+
+453
+00:16:02,480 --> 00:16:05,880
+hay [ __ ] dao kéo mổ sẻ thôi nhưng cũng
+
+454
+00:16:04,399 --> 00:16:07,959
+không phải là yểu không phải là gây cho
+
+455
+00:16:05,880 --> 00:16:09,440
+người ta yểu Thọ đâu Đấy thế mà cái cung
+
+456
+00:16:07,959 --> 00:16:11,079
+phúc người ta cũng được nha cung Phúc Có
+
+457
+00:16:09,440 --> 00:16:13,319
+đồng lương miếu Vượng nha có tam thai
+
+458
+00:16:11,079 --> 00:16:15,800
+bát tọa nha Có Xương khúc hóa quyền nha
+
+459
+00:16:13,319 --> 00:16:17,839
+đấy cung phúc người ta không kém đâu cô
+
+460
+00:16:15,800 --> 00:16:20,720
+quả ta mua Nóng Đây chỉ là cái m kiểu là
+
+461
+00:16:17,839 --> 00:16:22,959
+nhiều người mắt trẻ hay là cái dòng họ
+
+462
+00:16:20,720 --> 00:16:25,279
+này có người là quóa chồng cô đơn thôi
+
+463
+00:16:22,959 --> 00:16:27,279
+Đấy là như vậy nhưng mà cái Mệnh này thì
+
+464
+00:16:25,279 --> 00:16:29,040
+cái mệnh khá vững mệnh ô vòng thái tuế
+
+465
+00:16:27,279 --> 00:16:32,480
+trong cái thế là ô được cái vòng tràng
+
+466
+00:16:29,040 --> 00:16:34,600
+xh như này Đấy lại ngon rồi Thế mà người
+
+467
+00:16:32,480 --> 00:16:36,240
+ta Thọ đấy thì nếu như cái mệnh này nó
+
+468
+00:16:34,600 --> 00:16:37,600
+Thọ này thế cho nên là các bạn không thể
+
+469
+00:16:36,240 --> 00:16:39,800
+nói là cái vận của người ta chết ở cái
+
+470
+00:16:37,600 --> 00:16:42,000
+đại vận từ 56 đến 65 được mặc dù đến Tam
+
+471
+00:16:39,800 --> 00:16:43,079
+hạn trúc la không kiếp Linh hỏa tương ấn
+
+472
+00:16:42,000 --> 00:16:45,000
+gặp triệt nhưng người ta không chết ở
+
+473
+00:16:43,079 --> 00:16:46,560
+vận đây đâu bởi vì nguyên tắc CN bệnh
+
+474
+00:16:45,000 --> 00:16:48,920
+của người ta đã Thọ thế cho nên là các
+
+475
+00:16:46,560 --> 00:16:51,480
+bạn phải xét sang cái vận nào ạ Đây cái
+
+476
+00:16:48,920 --> 00:16:53,199
+vận từ 76 đây đây này 85 đây này bởi vì
+
+477
+00:16:51,480 --> 00:16:55,040
+cái vận này vô chính Diệu này Liêm tham
+
+478
+00:16:53,199 --> 00:16:57,399
+Không kiếp chiếu này Hỏa Thiên không
+
+479
+00:16:55,040 --> 00:16:58,880
+hình một đủ một cô này nó đánh vào này
+
+480
+00:16:57,399 --> 00:17:02,800
+như vậy là chúng ta phải x xét cái đại
+
+481
+00:16:58,880 --> 00:17:05,079
+vận này đúng không nào đây cho nên là
+
+482
+00:17:02,800 --> 00:17:06,720
+mình nói rồi là học à Mình nói rồi xem
+
+483
+00:17:05,079 --> 00:17:08,839
+bất kỳ một cái vận hạn nào để chúng ta
+
+484
+00:17:06,720 --> 00:17:10,240
+cứ lấy cái mệnh ra Ví dụ Xem về vấn đề
+
+485
+00:17:08,839 --> 00:17:12,280
+hôn nhân thì chúng ta phải xem cái hôn
+
+486
+00:17:10,240 --> 00:17:13,839
+nhân à xem có năm nào cưỡi trồng thì xem
+
+487
+00:17:12,280 --> 00:17:16,400
+cái hôn nhân coi có chậm muộn không đấy
+
+488
+00:17:13,839 --> 00:17:18,439
+để xét cho rõ xem cung phụ mẫu tuổi thọ
+
+489
+00:17:16,400 --> 00:17:21,000
+cung phụ mẫu chúng ta xem tí coi là cung
+
+490
+00:17:18,439 --> 00:17:23,360
+phụ mẫu có vững không Thế thì khi mà cái
+
+491
+00:17:21,000 --> 00:17:25,919
+vận này từ 76 đến 85 đúng không nào vận
+
+492
+00:17:23,360 --> 00:17:28,160
+này thì quá kém rồi đấy mệnh người ta
+
+493
+00:17:25,919 --> 00:17:29,799
+thọ mà đến 76 85 là Thọ lắm rồi không có
+
+494
+00:17:28,160 --> 00:17:32,919
+V vấn đề gì người ta chết ở cái năm này
+
+495
+00:17:29,799 --> 00:17:35,280
+này Đây này cái năm này này cái năm cơ
+
+496
+00:17:32,919 --> 00:17:38,200
+tuần triệt có hóa kỵ này khốc hư tang hổ
+
+497
+00:17:35,280 --> 00:17:39,919
+ránh này cơ hoa kỵ cái con Hoa kỵ này là
+
+498
+00:17:38,200 --> 00:17:43,240
+cái con rất là độc mình nói rất nhiều
+
+499
+00:17:39,919 --> 00:17:46,120
+rồi hoa kỵ này độc lắm hạn tù đầy này
+
+500
+00:17:43,240 --> 00:17:48,520
+hạn đi tù này hạn hình ngục này hạn chết
+
+501
+00:17:46,120 --> 00:17:50,440
+này hạn chết hạn trờ đ hỡi gì cũng vậy
+
+502
+00:17:48,520 --> 00:17:52,640
+có tí hóa kỵ vào nó xúc tác lên là chỉ
+
+503
+00:17:50,440 --> 00:17:55,480
+có đi thôi Đấy là như thế cho nên là sợ
+
+504
+00:17:52,640 --> 00:17:57,120
+lắm Sợ hóa kỵ lắm nhưng mà hóa kỵ tại
+
+505
+00:17:55,480 --> 00:17:58,960
+bản cung thì luận cái cung đó chưa chắc
+
+506
+00:17:57,120 --> 00:18:01,320
+đã là cái xấu thế nhưng mà hóa kỵ vào
+
+507
+00:17:58,960 --> 00:18:02,919
+hạn thì xấu vô cùng đấy là như vậy đừng
+
+508
+00:18:01,320 --> 00:18:05,159
+có bảo với mình hóa kỵ vào hạn là không
+
+509
+00:18:02,919 --> 00:18:06,799
+xấu nhưng mà nếu như hóa kỵ tại mệnh đây
+
+510
+00:18:05,159 --> 00:18:08,000
+chưa chắc đã xấu kể cả cự môn Hóa Kỵ Đó
+
+511
+00:18:06,799 --> 00:18:09,919
+ny chưa chắc đã xấu nếu như người ta
+
+512
+00:18:08,000 --> 00:18:12,000
+biết dụng cái hóa kỵ này ví dụ người có
+
+513
+00:18:09,919 --> 00:18:13,600
+cự sao sao cự môn Hóa kỵ thì người ta
+
+514
+00:18:12,000 --> 00:18:15,799
+kiểu sân si nhưng người ta để ý rất là
+
+515
+00:18:13,600 --> 00:18:17,880
+tinh mấy ông cự môn Hóa kỵ để ý tinh lắm
+
+516
+00:18:15,799 --> 00:18:20,120
+đấy là như thế Thế là để ý hay thích để
+
+517
+00:18:17,880 --> 00:18:23,039
+ý vặt đấy ví dụ con gái nhà người ta là
+
+518
+00:18:20,120 --> 00:18:24,919
+đi ra ngoài là thấy con gái này là để ý
+
+519
+00:18:23,039 --> 00:18:26,640
+coi là nó đã lấy trồng chưa à Người ta
+
+520
+00:18:24,919 --> 00:18:28,840
+để ý cái tay đúng không nào tay leo nhẫn
+
+521
+00:18:26,640 --> 00:18:30,559
+chưa hay là cái cách đi cách ứng cách ăn
+
+522
+00:18:28,840 --> 00:18:32,280
+cách mạc cách nói năng người ta sẽ để ý
+
+523
+00:18:30,559 --> 00:18:34,360
+cho nên là người có cự môn Hóa kỵ tinh
+
+524
+00:18:32,280 --> 00:18:36,559
+sâu như vậy là nếu như cự cự môn Hóa Kỵ
+
+525
+00:18:34,360 --> 00:18:38,280
+mà làm kiểu giám sát đấy giám sát này ví
+
+526
+00:18:36,559 --> 00:18:40,559
+dụ giám sát công trường đàn ông con trai
+
+527
+00:18:38,280 --> 00:18:42,400
+là giám sát công trình này hay là con
+
+528
+00:18:40,559 --> 00:18:44,720
+gái thì có thể làm kế toán kiểm toán này
+
+529
+00:18:42,400 --> 00:18:46,840
+thì bố không có ai mà có thể là qua mắt
+
+530
+00:18:44,720 --> 00:18:49,039
+được người ta đâu được chưa Thế cho nên
+
+531
+00:18:46,840 --> 00:18:50,559
+là cho nên là người có cựu sao cựu môn
+
+532
+00:18:49,039 --> 00:18:52,760
+Hóa kỵ nó cũng có cái điểm hay chứ vẫn
+
+533
+00:18:50,559 --> 00:18:54,880
+kiếm thu nhập nhiều chứ Nhưng mà nếu như
+
+534
+00:18:52,760 --> 00:18:57,280
+cái vận hạn mà có cự hóa kỵ thì xấu lắm
+
+535
+00:18:54,880 --> 00:18:59,320
+đấy là như vậy hóa kỵ xấu nhưng cái vận
+
+536
+00:18:57,280 --> 00:19:01,480
+từ 66 đến 75 người ta chưa chết được bởi
+
+537
+00:18:59,320 --> 00:19:03,080
+vì 66 đến 75 Cái bệnh người ta thọ lắm
+
+538
+00:19:01,480 --> 00:19:05,520
+thế cho nên là 66 đến 75 là không thể
+
+539
+00:19:03,080 --> 00:19:07,039
+kết luận được nha mình phải áng áng
+
+540
+00:19:05,520 --> 00:19:09,799
+chừng một tí người ta không thể hiểu
+
+541
+00:19:07,039 --> 00:19:11,559
+Ngoài 66 60 70 được mà người ta phải đến
+
+542
+00:19:09,799 --> 00:19:14,480
+ngoài 80 cái đá số này khả năng cao
+
+543
+00:19:11,559 --> 00:19:16,360
+ngoài 80 cứ cứ xem nhiều là chúng ta sẽ
+
+544
+00:19:14,480 --> 00:19:19,400
+hiểu được là à Nó tự động nó có một cái
+
+545
+00:19:16,360 --> 00:19:20,799
+gì đó Nó nó có sự cảm nhận đấy áng chừng
+
+546
+00:19:19,400 --> 00:19:22,360
+được cái lá số này khoảng bao nhiêu
+
+547
+00:19:20,799 --> 00:19:24,280
+khoảng bao nhiêu ví dụ người ta mệnh
+
+548
+00:19:22,360 --> 00:19:25,840
+người ta Liêm tham Không kiếp Đắc mệnh
+
+549
+00:19:24,280 --> 00:19:28,280
+Ví dụ như cái mệnh người này mà không
+
+550
+00:19:25,840 --> 00:19:29,600
+phải mệnh cự môn ôm vòng tràng sinh mà
+
+551
+00:19:28,280 --> 00:19:31,280
+mạnh Liêm tham Không kiếp đế đây có
+
+552
+00:19:29,600 --> 00:19:33,360
+tuyệt địa thì mình khẳng định rằng Khả
+
+553
+00:19:31,280 --> 00:19:35,919
+năng cao ta hẹo ở trong cái đại vận này
+
+554
+00:19:33,360 --> 00:19:37,799
+hoặc là đại vận này đúng không nào Thế
+
+555
+00:19:35,919 --> 00:19:39,840
+nhưng mà nếu như mà cái Mệnh này thì
+
+556
+00:19:37,799 --> 00:19:41,280
+người ta phải thọ đến đại vận này đại
+
+557
+00:19:39,840 --> 00:19:42,760
+vận vô chính Diệu Bởi vì khi lại đến đại
+
+558
+00:19:41,280 --> 00:19:46,240
+vận vô chính rệu thì thường nó hơi yếu
+
+559
+00:19:42,760 --> 00:19:48,400
+một tí mà thực ra là đến đại vận người
+
+560
+00:19:46,240 --> 00:19:51,039
+ta các bạn hiểu nhá càng đến cái tuổi
+
+561
+00:19:48,400 --> 00:19:53,039
+già người ta rất là sợ cái hạn hỉ và cái
+
+562
+00:19:51,039 --> 00:19:55,320
+đ đến cái đại vận này đại vận diu y
+
+563
+00:19:53,039 --> 00:19:58,720
+Nguyệt Đức có thiên hỉ đào hồng là vận
+
+564
+00:19:55,320 --> 00:20:01,120
+hỉ mạnh mà các bạn hỉ này hỉ Tuổi trẻ là
+
+565
+00:19:58,720 --> 00:20:02,720
+hỉ là yêu nhau cưới nhau thôi nhưng mà á
+
+566
+00:20:01,120 --> 00:20:05,320
+tình yêu tình đương thôi nhưng mà hỉ
+
+567
+00:20:02,720 --> 00:20:07,640
+tuổi già là cái gì nó chính là hỉ nó đào
+
+568
+00:20:05,320 --> 00:20:10,600
+hồng đây này Nó chính là vòng hoa thiên
+
+569
+00:20:07,640 --> 00:20:12,080
+hỉ là cây nến nhá Cho nên là sợ lắm ví
+
+570
+00:20:10,600 --> 00:20:14,440
+dụ như người ta nói hay nói là giải thần
+
+571
+00:20:12,080 --> 00:20:17,320
+nhập hạn hay là thiên hỉ nhập hạn đấy nó
+
+572
+00:20:14,440 --> 00:20:19,080
+chính là như vậy đấy các bạn hiểu không
+
+573
+00:20:17,320 --> 00:20:21,240
+ạ Đấy cho nên là chúng ta sẽ kết thúc
+
+574
+00:20:19,080 --> 00:20:24,480
+cái bài gọi là phương pháp luận hạn ở
+
+575
+00:20:21,240 --> 00:20:26,440
+đây được chưa đấy trong cái lá số này
+
+576
+00:20:24,480 --> 00:20:28,200
+một cái ví dụ rất là điển hình thôi
+
+577
+00:20:26,440 --> 00:20:30,760
+chúng ta sẽ cứ học theo cái kiểu gia nng
+
+578
+00:20:28,200 --> 00:20:32,280
+này thì chúng ta sẽ các cái bài bên trên
+
+579
+00:20:30,760 --> 00:20:34,799
+á thì là kiến thức nền là mình dạy xong
+
+580
+00:20:32,280 --> 00:20:37,039
+hết rồi tức nghĩa là kiến thức cơ bản
+
+581
+00:20:34,799 --> 00:20:39,240
+của nam phái thì nó chỉ có là 114 chính
+
+582
+00:20:37,039 --> 00:20:40,880
+phụ tinh rồi cái phương pháp đánh giá r
+
+583
+00:20:39,240 --> 00:20:42,640
+vậy thôi đơn giản như vậy thôi Còn bây
+
+584
+00:20:40,880 --> 00:20:44,400
+giờ là chúng ta phải đi vào thực chiến
+
+585
+00:20:42,640 --> 00:20:46,919
+đúng không nào chứ cũng không cần phải
+
+586
+00:20:44,400 --> 00:20:49,039
+gọi là rành rang nhiều bảng biết các thứ
+
+587
+00:20:46,919 --> 00:20:50,520
+nữa bởi vì là tại sao bởi vì là nếu như
+
+588
+00:20:49,039 --> 00:20:52,360
+không có lá số cụ thể thì các bạn sẽ
+
+589
+00:20:50,520 --> 00:20:54,360
+không bao giờ có thể hiểu được đấy không
+
+590
+00:20:52,360 --> 00:20:56,440
+bao giờ thể ghép bộ được đấy là như vậy
+
+591
+00:20:54,360 --> 00:20:58,960
+Thế chúng ta là cái khóa học này mình
+
+592
+00:20:56,440 --> 00:21:02,440
+nhắc lại là khóa học này nó rất là lâu 1
+
+593
+00:20:58,960 --> 00:21:05,520
+2 n gì đó t cơ Thế cho nên là mình sẽ
+
+594
+00:21:02,440 --> 00:21:08,200
+update cái bài này nó sẽ là theo cái
+
+595
+00:21:05,520 --> 00:21:11,159
+chiều phái là liên tục và nó theo cái
+
+596
+00:21:08,200 --> 00:21:13,159
+chiều phái cái chiều hướng là nó sẽ là
+
+597
+00:21:11,159 --> 00:21:15,360
+ra những cái bài như th cái kiểu đâ này
+
+598
+00:21:13,159 --> 00:21:17,480
+thì các bạn sẽ dễ hình dung hơn trong
+
+599
+00:21:15,360 --> 00:21:20,240
+một cái gọi là trong một cái bản đồ lá
+
+600
+00:21:17,480 --> 00:21:23,080
+số sẽ học sẽ nhanh hơn chứ còn nếu như
+
+601
+00:21:20,240 --> 00:21:25,360
+mà cứ gọi là lý thuyết nhiều chúng ta
+
+602
+00:21:23,080 --> 00:21:28,360
+hạn đến thiên đồng là chúng ta phải là
+
+603
+00:21:25,360 --> 00:21:29,679
+sao chúng ta phải đi xa nói như vậy Vậy
+
+604
+00:21:28,360 --> 00:21:31,600
+thì người ta cũng không thể hình dung ra
+
+605
+00:21:29,679 --> 00:21:33,640
+được mà bằng cái mình chỉ ngay cho các
+
+606
+00:21:31,600 --> 00:21:36,480
+bạn đây thì năm này bản thân cô này đi
+
+607
+00:21:33,640 --> 00:21:38,559
+thăm con thăm con và thăm con cô bên Mỹ
+
+608
+00:21:36,480 --> 00:21:42,240
+cơ tháng năm âm C đi Này này đồng lương
+
+609
+00:21:38,559 --> 00:21:46,480
+thiên mã đóng đây thăm con thăm
+
+610
+00:21:42,240 --> 00:21:48,600
+con chuẩn đét luôn nhá Ok xin chào mọi
+
+611
+00:21:46,480 --> 00:21:51,919
+người nha Chúng ta sẽ đến với cái bài
+
+612
+00:21:48,600 --> 00:21:54,600
+Hẹn các bạn ở các cái bài tiếp theo ok
+
+613
+00:21:51,919 --> 00:21:57,600
+chưa Xin chào và hẹn gặp lại
+
+614
+00:21:54,600 --> 00:21:57,600
+nha
+
