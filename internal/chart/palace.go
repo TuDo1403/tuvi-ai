@@ -1,5 +1,7 @@
 package chart
 
+import "fmt"
+
 type Palace struct {
 	Name          string  `json:"Name"`
 	Than          int     `json:"Than"`
@@ -105,6 +107,18 @@ func (p *Palace) GetAllFixedStars() []*Star {
 
 	stars[counter] = &Star{
 		Name: p.TrangSinh,
+	}
+
+	if p.Triet != 0 {
+		fmt.Println("Triet:", p.Triet)
+		stars = append(stars, &Star{
+			Name: TrietLo.String(),
+		})
+	}
+	if p.Tuan != 0 {
+		stars = append(stars, &Star{
+			Name: TuanKhong.String(),
+		})
 	}
 
 	return stars

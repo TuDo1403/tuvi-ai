@@ -183,7 +183,7 @@ const (
 type StarCombination struct {
 	Name            string
 	Stars           []StarId
-	RequiredStar    StarId
+	RequiredStars   []StarId
 	Methods         []CombinationMethod
 	CombinationType CombinationType
 }
@@ -411,16 +411,16 @@ var (
 	}
 
 	Combinations = []StarCombination{
-		{Name: "Tử Vi Gặp Triệt", Stars: []StarId{TuVi, TrietLo}, Methods: []CombinationMethod{Conjunction}},
+		{Name: "Tử Vi Gặp Triệt", Stars: []StarId{TuVi, TrietLo}, Methods: []CombinationMethod{Conjunction}, RequiredStars: []StarId{TuVi}},
 		{Name: "Song Lộc Triều Viên", Stars: []StarId{LocTon, HoaLoc}, Methods: []CombinationMethod{Opposition}},
 		{Name: "Tả Phù Hữu Bật", Stars: []StarId{TaPhu, HuuBat}, Methods: []CombinationMethod{Conjunction, Trine}},
-		{Name: "Lộc Mã Giao Trì", Stars: []StarId{LocTon, ThienMa}, Methods: []CombinationMethod{Opposition, Conjunction}},
-		{Name: "Cô Thần Quả Tú", Stars: []StarId{CoThan, QuaTu}, Methods: []CombinationMethod{Conjunction, Trine}},
-		{Name: "Ân Quang Thiên Quý", Stars: []StarId{AnQuang, ThienQuy}, Methods: []CombinationMethod{Conjunction, Trine}},
-		{Name: "Tam Thai Bát Tọa", Stars: []StarId{TamThai, BatToa}, Methods: []CombinationMethod{Trine, Conjunction}},
-		{Name: "Tham Đà", Stars: []StarId{ThamLang, DaLa}, Methods: []CombinationMethod{Conjunction}},
-		{Name: "Phủ Phùng Không Xứ #1", Stars: []StarId{ThienPhu, DiaKhong}, Methods: []CombinationMethod{Conjunction}},
-		{Name: "Tướng Triệt #2", Stars: []StarId{TuongQuan, TrietLo}, Methods: []CombinationMethod{Conjunction}},
+		{Name: "Lộc Mã Giao Trì", Stars: []StarId{LocTon, ThienMa}, Methods: []CombinationMethod{Opposition, Conjunction}, RequiredStars: []StarId{LocTon}},
+		{Name: "Cô Thần Quả Tú", Stars: []StarId{CoThan, QuaTu}, Methods: []CombinationMethod{Conjunction, Trine}, RequiredStars: []StarId{CoThan, QuaTu}},
+		{Name: "Ân Quang Thiên Quý", Stars: []StarId{AnQuang, ThienQuy}, Methods: []CombinationMethod{Conjunction, Trine}, RequiredStars: []StarId{AnQuang, ThienQuy}},
+		{Name: "Tam Thai Bát Tọa", Stars: []StarId{TamThai, BatToa}, Methods: []CombinationMethod{Trine, Conjunction}, RequiredStars: []StarId{TamThai, BatToa}},
+		{Name: "Tham Đà", Stars: []StarId{ThamLang, DaLa}, Methods: []CombinationMethod{Conjunction}, RequiredStars: []StarId{ThamLang, DaLa}},
+		{Name: "Phủ Phùng Không Xứ #1", Stars: []StarId{ThienPhu, DiaKhong}, Methods: []CombinationMethod{Conjunction}, RequiredStars: []StarId{ThienPhu}},
+		{Name: "Tướng Triệt #2", Stars: []StarId{TuongQuan, TrietLo}, Methods: []CombinationMethod{Conjunction}, RequiredStars: []StarId{TuongQuan}},
 		{Name: "Đắc Nhị Không #2", Stars: []StarId{TuanKhong, DiaKhong}, Methods: []CombinationMethod{Conjunction, Trine}},
 		{Name: "Phủ Phùng Không Xứ #2", Stars: []StarId{ThienPhu, ThienKhong}, Methods: []CombinationMethod{Conjunction, Trine}},
 		{Name: "Phủ Tướng Triều Viên", Stars: []StarId{ThienTuong, ThienPhu}, Methods: []CombinationMethod{Trine}},
@@ -469,6 +469,16 @@ var (
 		{Name: "Vòng Lâm Dưỡng Tử", Stars: []StarId{LamQuan, Duong, Tu}, Methods: []CombinationMethod{Conjunction}, CombinationType: GrowthCircle},
 	}
 )
+
+func Wraps(raw []int) []StarId {
+	ids := make([]StarId, len(raw))
+
+	for i, r := range raw {
+		ids[i] = StarId(r)
+	}
+
+	return ids
+}
 
 func Raws(sis []StarId) []int {
 	ids := make([]int, len(sis))
