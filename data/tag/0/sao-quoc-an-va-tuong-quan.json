@@ -1,0 +1,37 @@
+
+{
+    "region": "Vietnam",
+    "language": "vi",
+    "category": "Astrology, Tử Vi, Star Combination Analysis",
+    "file_title": "Tìm Hiểu Về Bộ Sao Quốc Ấn và Tướng Quân",
+    "topic": "Phân tích ý nghĩa và vai trò của bộ sao Quốc Ấn - Tướng Quân trong Tử Vi",
+    "summary": "Khái quát, ý nghĩa chi tiết, tổ hợp, lưu ý khi luận Quốc Ấn (quyền lực, quản trị, ngũ hành Thổ) và Tướng Quân (lãnh đạo, dấn thân, ngũ hành Mộc); bộ sao đại diện tố chất lãnh đạo, dễ thăng tiến, dễ mất chức gặp sát tinh.",
+    "tags": ["Quốc Ấn", "Tướng Quân", "Bộ sao lãnh đạo", "Quyền uy", "Thực thi", "Đắc địa", "Triệt Lộ", "Sát tinh", "Tử Vi"],
+    "main_stars": ["Quốc Ấn", "Tướng Quân"],
+    "elements": {"Quốc Ấn": "Thổ", "Tướng Quân": "Mộc"},
+    "core_meanings": {"Quốc Ấn": "Quyền lực, quản trị, ổn định, hóa giải hạn", "Tướng Quân": "Chỉ huy, dấn thân, mạnh mẽ, hành động"},
+    "combination_meaning": "Quốc Ấn + Tướng Quân thể hiện năng lực lãnh đạo, quản lý, thực thi mạnh; lí tưởng cho vai trò quản lý/quân sự nếu không gặp sát tinh.",
+    "detailed_impacts": {
+        "Quốc Ấn": {
+            "Mệnh": "Quyền uy, kiểm soát tốt",
+            "Tài": "Tổ chức tài chính mạnh",
+            "Quan": "Dễ làm quan, thăng tiến",
+            "Phu Thê": "Bạn đời quyền lực",
+            "Phụ Mẫu": "Cha mẹ có địa vị",
+            "Tật Ách": "Giải hạn, cứu giải"
+        },
+        "Tướng Quân": {
+            "Mệnh": "Hành động, tiên phong",
+            "Quan": "Hợp chỉ huy/quân đội",
+            "Tật": "Dễ tai nạn khi vận xấu",
+            "Phu Thê": "Bạn đời/bản thân nắm quyền",
+            "Tài": "Tài lộc nhờ nỗ lực, dễ mất vì vội"
+        }
+    },
+    "physical_character": "Tướng Quân: to cao, khỏe mạnh, bệ vệ, quyết đoán, dám làm, nóng tính",
+    "greatest_risks": "Gặp Triệt Lộ: mất chức/trắc trở; Không Kiếp, Hóa Kỵ, Thiên Hình: dễ gặp họa, thất bại lớn",
+    "optimal_positions": ["Dần", "Thân", "Tí", "Ngọ"],
+    "modern_interpretation": "Bộ sao phù hợp lãnh đạo doanh nghiệp, dự án lớn, không chỉ giới hạn ở nhà nước; Tướng Quân hợp chỉ huy, điều phối dự án",
+    "warning_in_han": "Gặp sát tinh nên đề phòng sức khỏe, vận hạn, pháp lý, mất chức",
+    "timestamp": "2024-06-01"
+}

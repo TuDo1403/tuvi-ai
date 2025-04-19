@@ -1,0 +1,33 @@
+
+attributes = {
+    "topic": "Phân tích lá số tử vi tổ hợp Liêm Trinh - Thiên Phủ",
+    "domain": "Tử Vi học, vận mệnh cá nhân, luận giải chi tiết",
+    "birthdate_info": {"hour": "Hợi", "date": "08/10/1976", "age": 46, "analysis_year": 2023},
+    "main_stars_menh": "Liêm Trinh, Thiên Phủ",
+    "notable_aspects": ["Không Kiếp", "Hóa Lộc", "Hóa Kỵ", "Thiên Đồng", "Thái Dương"],
+    "career_house": {
+        "Quan Lộc": "Vũ Khúc, Thiên Tướng, Thiên Mã",
+        "meaning": "Khả năng quản lý nghiệp vụ, thương mại, lãnh đạo, logistic"
+    },
+    "wealth_house": {
+        "Tài Bạch": "Tử Vi, Long Phượng, Tang Hổ, Kình Dương",
+        "meaning": "Ổn định tài chính, có năng lực quản lý, phát triển bất động sản"
+    },
+    "family_house": {
+        "Phúc Đức": "Tham Lang, Quang Quý, Tấu Thư, Thiên Quan",
+        "meaning": "Phúc gia tiên mạnh, tâm linh, hóa giải sát tinh"
+    },
+    "marriage_house": {
+        "Phu Thê": "Phá Quân, Địa Không, Địa Kiếp",
+        "meaning": "Hôn nhân sóng gió, cần hợp tác và thấu hiểu"
+    },
+    "remarkable_periods": {
+        "43-52": "Đại vận Tử Vi-Long Phượng: tài chính vượng nhưng tiềm ẩn hao hụt pháp lý, khuyến nghị đầu tư dài hạn",
+        "63, 72": "Tuổi hạn sức khỏe, chú ý tim mạch-huyết áp, tăng thiện nguyện và dưỡng sinh"
+    },
+    "personality": "Quyết đoán, thông minh, kiên định, mạnh mẽ, đôi khi cực đoan vì sát tinh",
+    "career_suitability": "Bất động sản, tài chính, quản lý, kinh doanh lớn",
+    "strengths": "Giỏi tích lũy, đầu cơ, phúc mạnh hóa giải khó khăn",
+    "weaknesses": "Dễ hao tài vì rủi ro, đầu tư mạo hiểm, sức khỏe hậu vận giảm",
+    "summary": "Mệnh thành công thăng trầm, nhờ phúc và tài vững, hợp tích sản bất động sản, ghi nhớ dưỡng thân-hành thiện cho hậu vận"
+}

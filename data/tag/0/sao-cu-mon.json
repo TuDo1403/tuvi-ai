@@ -1,0 +1,28 @@
+
+{
+    "title": "Bài giảng về sao Cự Môn trong Tử Vi",
+    "language": "vi",
+    "region": "Vietnam",
+    "category": "Astrology, Tử Vi",
+    "sub_category": "Sao Cự Môn, Chính tinh",
+    "content_type": "Lecture, Knowledge Base",
+    "main_topic": "Sao Cự Môn trong Tử Vi",
+    "symbols": "Cự Môn (ngũ hành Thủy)",
+    "core_meaning": "Trí tuệ sắc bén, nhiều thị phi, giao tiếp tốt nhưng dễ gây bất mãn, mâu thuẫn",
+    "key_terms": "Cự Môn, thị phi, trí tuệ, ngũ hành Thủy, hiểu nhầm, hóa giải, cách cục đặc biệt",
+    "applications": "Tài liệu phân tích lá số, tư vấn vị trí sao Cự Môn, đề xuất ứng dụng hóa giải, xây dựng chatbot",
+    "important_houses": {
+        "Mệnh": "Trí tuệ, hay thị phi",
+        "Phu Thê": "Nói nhiều, mâu thuẫn",
+        "Quan Lộc": "Khó hòa đồng",
+        "Tài Bạch": "Quản lý tài chính tốt",
+        "Điền Trạch": "Nhà dễ ồn ào",
+        "Tật Ách": "Bệnh về họng",
+        "Thân": "Trung vận bất mãn",
+        "Huynh Đệ": "Mâu thuẫn anh chị em"
+    },
+    "special_combinations": "Cự Nhật (Cự Môn – Thái Dương): danh vọng; Cự Cơ (Cự Môn – Thiên Cơ): đầu óc kỹ thuật; Tuần Triệt giảm thị phi",
+    "recommended_careers": "Nghiên cứu, giáo dục, công nghệ, ngoại giao",
+    "remedies": "Kiểm soát lời nói, tránh xung đột, tu dưỡng bản thân",
+    "semantic_tags": "phân tích sao, dự đoán lá số, thị phi, trí tuệ, giao tiếp, hóa giải, tài chính"
+}

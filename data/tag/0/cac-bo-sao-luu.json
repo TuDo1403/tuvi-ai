@@ -1,0 +1,41 @@
+
+{
+    "topic": "Phân tích và học sâu về Tiểu Hạn và Lưu Niên trong tử vi",
+    "category": "Astrology",
+    "sub_category": "Tử Vi - Xem hạn năm",
+    "language": "vi",
+    "keywords": "Tiểu Hạn, Lưu Niên, Lưu Thái Tuế, Lưu Tang Môn, Lưu Bạch Hổ, Lưu Khốc, Lưu Hư, Lưu Lộc Tồn, Lưu Kình Dương, Lưu Đà La, Lưu Mã, Tứ Hóa, Hóa Lộc, Hóa Quyền, Hóa Khoa, Hóa Kỵ",
+    "core_concepts": [
+        "Tiểu Hạn: Chu kỳ 1 năm, dự báo sự kiện chính; xét sao cố định và lưu động.",
+        "Lưu Niên: Sao lưu động theo năm, bổ sung thông tin về nguyên nhân-kết quả, theo Thiên Can Địa Chi."
+    ],
+    "key_luu_stars": [
+        "Lưu Thái Tuế: Biến động mạnh cung bị chiếu.",
+        "Lưu Tang Môn/Khốc/Hư: Áp lực tinh thần, suy sụp.",
+        "Lưu Bạch Hổ: Quyền lớn/cạnh tranh hoặc tai họa nặng nếu xấu.",
+        "Lưu Lộc Tồn: Tài lộc thuận lợi.",
+        "Lưu Kình Dương: Khó khăn đầu năm, Đà La: dai dẳng cuối năm.",
+        "Lưu Mã: Biến động, di chuyển lớn.",
+        "Tứ Hóa: Hóa Lộc (tài lộc), Quyền (quyền hành), Khoa (giải hạn), Kỵ (thị phi, khúc mắc)."
+    ],
+    "analysis_sequence": [
+        "Xem mệnh gốc, sao cố định.",
+        "Xét tổ hợp sao lưu trên các cung trọng yếu.",
+        "Tổng kết tốt xấu từ tổ hợp lưu động (các sát tinh xấu - cát tinh tốt).",
+        "So sánh vận 10 năm với hạn năm để hiệu chỉnh kết luận."
+    ],
+    "interpretation_rules": [
+        "Mệnh gốc quyết nền; hạn năm quyết biến động từng năm.",
+        "Hạn tốt: Lộc Tồn, Hóa Lộc, Hóa Khoa xuất hiện.",
+        "Hạn xấu: Sát tinh (Bạch Hổ, Tang Môn, Kình Đà, Hóa Kỵ) tụ lại.",
+        "Cần xét cả mệnh-sao lưu-hoàn cảnh thực tiễn."
+    ],
+    "advice": [
+        "Nắm rõ vai trò sao lưu giúp chủ động hóa giải hạn xấu.",
+        "Khi vận xấu, nên tu dưỡng bản thân, làm thiện tích đức.",
+        "Tổng hợp các yếu tố để dự đoán và định hướng hiệu quả."
+    ],
+    "region": "Vietnam",
+    "source_type": "text_document",
+    "timestamp": 1719878400
+}

@@ -1,0 +1,26 @@
+
+{
+    "title": "Tổng Quan Về Sao Hóa Kỵ Trong Tử Vi",
+    "language": "vi",
+    "region": "Vietnam",
+    "category": "Astrology, Tử Vi",
+    "sub_category": "Sao Hóa Kỵ, Hung tinh",
+    "content_type": "Overview, Knowledge Base",
+    "main_topic": "Ảnh hưởng và ý nghĩa của Hóa Kỵ với các cung trong lá số Tử Vi",
+    "symbols": "Hóa Kỵ: thị phi, ngăn trở, trì trệ, rắc rối cá nhân, bền bỉ",
+    "related_topics": "thị phi, ngăn trở, tật ách, điền trạch, hôn nhân, sức khỏe, tài năng, cách cục, Thái Âm, Thái Dương, Văn Xương, Văn Khúc, Thanh Long, tổ hợp sao",
+    "core_points": "Hóa Kỵ là hung tinh gây thị phi, trì trệ, kiện tụng; nhưng nếu biết tận dụng sẽ thành động lực, bền bỉ, và có thể phát huy trí tuệ khi kết hợp với Hóa Khoa.",
+    "detailed_effects": {
+        "Mệnh": "Thị phi, bị đổ lỗi",
+        "Điền Trạch": "Tranh chấp bất động sản",
+        "Phúc Đức": "Gia đạo không yên",
+        "Phu Thê": "Mâu thuẫn hôn nhân",
+        "Tật Ách": "Bệnh thần kinh, phụ khoa (nữ), mắt (nam)"
+    },
+    "notable_combinations": "Kỵ gặp Thái Âm/Thái Dương: bệnh nặng; Kỵ + Xương Khúc: học giỏi sai nghề; Kỵ + Thanh Long: trí tuệ, có nguy sức khỏe tinh thần",
+    "positive_aspects": "Dám nghĩ dám làm, kiên trì, kết hợp với Hóa Khoa cho nghiệp chuyên môn vững chắc",
+    "risks": "Dễ vướng thị phi, trì trệ, sức khỏe yếu, đặc biệt thần kinh/nội tiết",
+    "usage": "Tư liệu semantic search cho chatbot/phân tích lá số Tử Vi về Hóa Kỵ, hỗ trợ truy vấn tổ hợp sao",
+    "semantic_tags": "hung tinh Tử Vi, ảnh hưởng cung số, giải thích cách cục, vận hạn, bệnh tật, tổ hợp sao, tích cực-tiêu cực Hóa Kỵ",
+    "date": "2024-06-30"
+}

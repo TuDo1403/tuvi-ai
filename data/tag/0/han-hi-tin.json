@@ -1,0 +1,35 @@
+
+{
+    "topic": "bài giảng về hạn hỉ",
+    "language": "vi",
+    "type": "kiến thức chuyên sâu, hướng dẫn luận giải tử vi",
+    "content_summary": "Giải thích bản chất, nguyên tắc luận giải, các bộ sao và cách nhận diện, vận dụng hạn hỉ trong lá số tử vi. Hướng dẫn sử dụng cát tinh/hỉ tinh dự báo các sự kiện tích cực, vui mừng phù hợp với đặc điểm lá số cá nhân.",
+    "structure": "Giới thiệu hạn hỉ; nguyên tắc luận giải; bộ sao (chính/phụ) liên quan niềm vui; ví dụ minh họa thực tế; lưu ý và trường hợp đặc biệt; kỹ năng kết luận.",
+    "core_entities": "Thiên Đồng, Thái Âm, Thái Dương, Liêm Trinh, Thiên Hỉ, Hỉ Thần, Đào Hoa, Hồng Loan, Thai Phụ, Phong Cáo, Tứ Đức, Giải Thần, Long Phượng, Thanh Long, Long Trì",
+    "key_concepts": "Hạn hỉ là các niềm vui, sự tích cực (không chỉ kết hôn/sinh con). Xét tổng thể cung, vận hạn, ngữ cảnh và mong cầu cá nhân.",
+    "main_findings": [
+        "Bộ sao hỉ tín cùng cát tinh tăng xác suất sự kiện vui nhưng phải đối chiếu mệnh gốc-thực tế.",
+        "Tránh đoán cảm tính từ dấu hiệu đơn lẻ.",
+        "Kết hợp đúng các sao và hạn để ra dự đoán đúng mức độ-hình thức niềm vui."
+    ],
+    "application_advice": [
+        "Lưu trữ cho giảng dạy, nghiên cứu, chatbot tra cứu vận hạn.",
+        "Tag: hạn hỉ, hỉ sự, sao hỉ tín, luận vận hạn, tử vi.",
+        "Khuyến nghị so sánh đa chiều và bối cảnh cá nhân khi vận dụng."
+    ],
+    "tags": "tử vi, hạn hỉ, hỉ sự, luận hạn, bài giảng, sao cát tinh, hỉ tín, ứng dụng thực tế",
+    "creation_date": 1704067200,
+    "region": "Việt Nam",
+    "category": "huyền học, tử vi, luận hạn, bài giảng",
+    "source_type": "bài giảng/tổng hợp chuyên đề",
+    "semantic_descriptors": "giảng giải chi tiết hạn hỉ, nhận diện & kết hợp bộ sao niềm vui, phân tích kỹ hạn hỉ từng lá số, tư duy ứng dụng thực tế hạn hỉ",
+    "illustrative_case": {
+        "year_of_birth": 1979,
+        "age_at_event": 43,
+        "event_year": 2022,
+        "major_period": "36-45 tuổi",
+        "favorable_stars": "Giải Thần, Thanh Long, Khôi Việt, Thiên Quan, Thiên Phúc, Thiên Đồng, Thái Âm, Hóa Lộc",
+        "minor_period_stars": "Thai Phụ, Vượng Tướng, Hoa Cái, Tả Hữu",
+        "event": "sinh con năm 2022 nhờ tổ hợp sao hỉ tín và cát tinh"
+    }
+}

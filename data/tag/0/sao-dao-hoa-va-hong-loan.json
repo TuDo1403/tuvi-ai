@@ -1,0 +1,31 @@
+
+{
+    "title": "Bài giảng về bộ sao Đào Hoa và Hồng Loan trong Tử Vi",
+    "language": "vi",
+    "category": "Astrology, Tử Vi",
+    "main_topic": "Ý nghĩa, cách an và luận giải Đào Hoa - Hồng Loan trong lá số Tử Vi",
+    "symbols": {"Đào Hoa":"Mộc - Duyên ngầm, nghệ thuật", "Hồng Loan":"Thủy - Sắc đẹp, lãng mạn"},
+    "key_terms": "Đào Hoa, Hồng Loan, tình duyên, nghệ thuật, thẩm mỹ, ngoại hình, đa đoan, cách an sao, lãng mạn",
+    "sections": [
+        "Ý nghĩa hai sao", 
+        "Cách an sao", 
+        "Luận tại các cung", 
+        "Giao hội với sao khác",
+        "Tổng kết & lời khuyên"
+    ],
+    "cung_quan_trọng": {
+        "Mệnh": "Đào Hoa: duyên ngầm, sáng tạo; Hồng Loan: ngoại hình nổi bật",
+        "Phu Thê": "Đào Hoa: phối ngẫu hấp dẫn, đa đoan; Hồng Loan: điệu đà",
+        "Quan Lộc": "Đào Hoa: nghề sáng tạo; Hồng Loan: biểu diễn/nghệ thuật"
+    },
+    "cát_hung_hội_sao": {
+        "Sao tốt": "Hóa Lộc, Hóa Khoa, Thiên Khôi, Thiên Việt, Tả Phù, Hữu Bật",
+        "Sao xấu": "Không Kiếp, Hóa Kỵ, Kình Dương, Đà La, Thiên Hình"
+    },
+    "core_meaning": "Sao tình cảm, nghệ thuật, thẩm mỹ và giao tiếp; tăng duyên dáng, thu hút nhưng dễ vướng đa đoan tình ái khi hội hung tinh",
+    "ngũ_hành": {"Đào Hoa":"Mộc", "Hồng Loan":"Thủy"},
+    "usage": "Nguồn semantic search chatbot Tử Vi, truy vấn ý nghĩa/luận giải Đào Hoa-Hồng Loan ở các cung, tổ hợp tốt/xấu, phân tích nghề/tình duyên",
+    "semantic_tags": "phân tích sao tình cảm, luận duyên phận, sáng tạo - nghệ thuật, đặc trưng ngoại hình, kiến thức Tử Vi",
+    "date": "2024-06-30",
+    "region": "Vietnam"
+}

@@ -1,0 +1,34 @@
+
+attributes = {
+    "topic": "Thuyết Tam Tài, Vòng Thái Tuế trong Tử Vi",
+    "domain": "Tử Vi học, lý thuyết căn bản vận mệnh",
+    "keywords": "Tam Tài, Thái Tuế, Lộc Tồn, Tràng Sinh, vòng sao, cung số, vận mệnh, Thiên Địa Nhân",
+    "core_principles": {
+        "Tam Tài": "Thiên (60%) - Địa (20%) - Nhân (20%); Thiên: mệnh trời, Địa: môi trường, Nhân: bản thân/nỗ lực",
+        "Vòng Thái Tuế": "Chu kỳ 12 sao; định hình thời thế, tính cách, vận mệnh từng năm"
+    },
+    "main_cycles": [
+        "Thái Tuế", "Thiếu Dương", "Tang Môn", "Thiếu Âm", "Quan Phù", "Tử Phù", 
+        "Phá Toái", "Long Đức", "Bạch Hổ", "Phúc Đức", "Điếu Khách", "Trực Phù"
+    ],
+    "twelve_palaces": [
+        "Mệnh", "Tài", "Quan", "Di", "Phúc", "Phối", "Tật", "Điền",
+        "Huynh Đệ", "Nô", "Phụ Mẫu", "Tử Tức"
+    ],
+    "ngũ_hành_cục": "Hỏa Lục Cục, Mộc Tam Cục, Thổ Ngũ Cục... xác định vận đại hạn mười năm",
+    "branch_triplets": {
+        "Dần-Ngọ-Tuất": "Nhẫn nhịn, cầu tiến (Hỏa)",
+        "Thân-Tý-Thìn": "Linh hoạt, khéo léo (Thủy)",
+        "Tị-Dậu-Sửu": "Quyết đoán, tổ chức (Kim)",
+        "Hợi-Mão-Mùi": "Mềm mại, sáng tạo (Mộc)"
+    },
+    "supporting_cycles": {
+        "Vòng Lộc Tồn": "Tài lộc, phúc khí, thiên định",
+        "Vòng Tràng Sinh": "Sinh trưởng, sức khỏe, vận động"
+    },
+    "palace_influence": {
+        "Mệnh/Tài/Quan": "Có sao Thái Tuế, Long Đức, Phúc Đức: trí tuệ, thuận lợi; có Tang Môn, Bạch Hổ: thách thức/vận hạn"
+    },
+    "application": "Phân tích vận hạn, dự đoán thời thế cá nhân qua sao Thái Tuế, vận dụng Tam Tài định hướng cuộc đời",
+    "summary": "Thái Tuế (nhân) phối hợp Lộc Tồn (thiên) & Tràng Sinh (địa) quyết định vận mệnh; hiểu vòng này là nền tảng tử vi"
+}

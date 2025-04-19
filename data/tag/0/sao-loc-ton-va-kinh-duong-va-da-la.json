@@ -1,0 +1,26 @@
+
+{
+    "title": "Sự Tìm Hiểu Về Sao Lộc Tồn, Kình Dương và Đà La Trong Tử Vi",
+    "main_topic": "Bản chất, tác động và tổ hợp sao Lộc Tồn, Kình Dương, Đà La",
+    "category": "Astrology, Tử Vi",
+    "sub_category": "Lộc Tồn, Kình Dương, Đà La, Sát tinh & Tài tinh",
+    "symbols": [
+        {"name": "Lộc Tồn", "element": "Thổ"}, 
+        {"name": "Kình Dương", "element": "Kim (Dương)"}, 
+        {"name": "Đà La", "element": "Kim (Âm)"}
+    ],
+    "core_meaning": "Lộc Tồn chủ phúc lộc, bảo vệ tài sản; Kình Dương chủ tranh đấu, sát khí trực diện; Đà La chủ âm mưu, thị phi, xung đột ngầm.",
+    "key_terms": "Lộc Tồn, Kình Dương, Đà La, cách an sao, Tứ Mộ, sát tinh, phúc lộc, đổi chác, mưu mẹo, thị phi",
+    "essential_rules": "Lộc Tồn an theo Thiên Can khởi Dần, tránh Tứ Mộ; Kình Đà ảnh hưởng mạnh khi ở cung mệnh/tài/quan; tổ hợp cần xét kỹ nguy–cơ lộc.",
+    "favorable_combinations": "Kình Dương đắc địa (Tứ Mộ), Lộc Tồn phối tinh phù hợp giữ phúc lộc, Đà La phối sao hiền hòa.",
+    "unfavorable_combinations": "Lộc Tồn kẹp giữa Kình–Đà, tổ hợp tiền Kình–hậu Đà, sát tinh đóng cung Mệnh–Quan–Tật.",
+    "impact_zones": {
+        "Mệnh": "Cô độc, cần vượt khó",
+        "Tài": "Tích lũy tài sản hoặc hao hụt vì sát tinh",
+        "Quan": "Tranh đấu, thử thách lớn",
+        "Điền/Tật": "Bất ổn kéo dài, mưu mô, bệnh tật"
+    },
+    "summary": "Ba sao đại diện phúc lộc và sát khí mạnh nhất Tử Vi, là tổ hợp cần luận kỹ khi phân tích vận mệnh, tài lộc, nguy cơ.",
+    "semantic_tags": "Lộc Tồn, Kình Dương, Đà La, sát tinh lộc tinh, tổ hợp mạnh/yếu, quy tắc an sao, nguy cơ vận hạn, phúc lộc & sát khí",
+    "usage": "Nguồn cơ sở kiến thức chatbot/phân tích tử vi: trả lời truy vấn về phúc lộc, sát tinh, đánh giá tổ hợp sao, cảnh báo nguy cơ."
+}

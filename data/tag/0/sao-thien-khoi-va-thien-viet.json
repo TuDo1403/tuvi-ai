@@ -1,0 +1,35 @@
+
+{
+    "title": "Kiến Thức Về Bộ Sao Lục Quý Trong Tử Vi",
+    "keywords": "Lục Quý, quý nhân, trợ lực, hóa giải, Thiên Khôi, Thiên Việt, Ân Quang, Thiên Quý, Thiên Quan, Thiên Phúc",
+    "field": "Tử vi, Chiêm tinh học",
+    "language": "vi",
+    "star_group": ["Thiên Khôi", "Thiên Việt", "Ân Quang", "Thiên Quý", "Thiên Quan", "Thiên Phúc"],
+    "core_meaning": "Lục Quý là bộ sao đại diện cho quý nhân phù trợ, hóa giải sát khí, nâng đỡ vận hạn, may mắn",
+    "main_features": [
+        "Khôi Việt: Trí tuệ, lãnh đạo, Thiên Ất Quý Nhân",
+        "Quang Quý: Sáng suốt, phúc lành",
+        "Quan Phúc: Từ thiện, cứu giải, hóa giải nghiệp lực"
+    ],
+    "attributes_details": {
+        "Khôi_Việt": {"element": {"Thiên Khôi": "Hỏa (dương)", "Thiên Việt": "Thổ (âm)"}, "traits": "Trí tuệ, bản lĩnh, hòa nhã"},
+        "Quang_Quy": {"traits": "Sáng trí, nhận phúc lành, che chở trưởng bối"},
+        "Quan_Phuc": {"traits": "Từ thiện, hóa giải tai họa, thiện nghiệp"}
+    },
+    "positive_traits": "May mắn, hóa giải khó khăn, học vấn xuất sắc, ít vận hạn xấu, hợp ngành trí tuệ/nghệ thuật",
+    "key_houses": ["Mệnh", "Quan Lộc", "Tài Bạch", "Thiên Di", "Điền"],
+    "strong_positions": "Cung Sửu, Cung Mùi, kết hợp Âm Dương tăng quý khí",
+    "star_combinations": {
+        "good": "Hoa Lộc, Lộc Tồn, Tả Hữu, Xương Khúc tăng tài lộc, học hành",
+        "ill": "Không Kiếp, Hỏa Linh, Thiên Hình giảm xung đột, hóa giải nhưng cần cẩn trọng"
+    },
+    "van_han": {
+        "good": "Công danh sự nghiệp hanh thông, quý nhân nâng đỡ",
+        "bad": "Có hung tinh vẫn được hóa giải phần nào",
+        "note": "Nên tích đức, làm thiện để phát huy Lục Quý"
+    },
+    "summary": "Lục Quý là bộ sao đại quý nhân, trợ giúp mạnh về vận số, hóa giải hung hiểm, hợp mệnh trí tuệ, công quyền, nghệ thuật.",
+    "date": 1719878400,
+    "source_type": "text/vi_knowledge_base",
+    "authorship": "Tổng hợp nhiều nguồn, không rõ tác giả"
+}

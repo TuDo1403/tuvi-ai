@@ -1,0 +1,71 @@
+
+attributes = {
+    "title": "Sao Tử Vi Trong Tử Vi: Phân Tích Toàn Diện",
+    "keyword": "Sao Tử Vi",
+    "field": "Tử vi, Chiêm tinh học",
+    "language": "vi",
+    "main_concepts": [
+        "Đế Tinh, quyền lực tối thượng, chủ quản lý và lãnh đạo toàn diện",
+        "Ngũ hành Thổ, hóa khí Đế Tinh, đứng đầu 14 chính tinh, thuộc cả Nam Đẩu và Bắc Đẩu",
+        "Tướng mạo: lùn, tròn trịa, đầy đặn, mặt vuông hoặc mặt chữ điền, trán rộng, đĩnh đạc",
+        "Tính cách: uy quyền, quản lý giỏi, quý phái, trọng danh dự, khó gần người mới, dễ lụy tình",
+        "Nhược điểm: chậm giao tiếp, dễ bị hiểu lầm kiêu, dễ bị lợi dụng hoặc yếu đuối tình cảm",
+        "Ý nghĩa khi đi với các sao khác: Tả Hữu, Ân Quang-Thiên Quý, Quốc Ấn, Phong Cáo, Tướng Quân (tốt); Không Kiếp, Triệt, Kình Đà-La (xấu)",
+        "Ảnh hưởng theo 12 cung: Mệnh (không hòa nhập, vị thế cao), Quan (mơ ước làm quan), Tài (giỏi quản lý), Điền (giàu đất), Thiên Di (gặp quý nhân), Phu Thê (vợ/chồng đảm, thường kết hôn muộn), Huynh Đệ/Tử Tức (gia đình hỗ trợ tốt), Tật Ách (giải trừ bệnh tật, trường thọ)",
+        "Thế đứng quan trọng: Đơn thủ (Ngọ đắc cách, Tý bình), đồng cung (Tử Vi-Thiên Phủ, Tử Vi-Thất Sát, Tử Vi-Phá Quân), mỗi tổ hợp mang ý nghĩa quyền-tài, quyền-tướng, quyền-phá cũ lập mới",
+        "Cần hội các bộ sao phụ tinh tốt để phát huy tối đa, tránh sát tinh xấu"
+    ],
+    "attributes_of_sao_tu_vi": {
+        "ngu_hanh": "Thổ",
+        "hoa_khi": "Đế Tinh",
+        "dac_tinh": [
+            "Uy quyền tối thượng, cứu giải mạnh",
+            "Đứng đâu tốt đó, hóa hung thành cát"
+        ],
+        "appearance": [
+            "Lùn, tròn đầy, phúc hậu",
+            "Mặt vuông, chữ điền, trán rộng"
+        ]
+    },
+    "positive_traits": [
+        "Lãnh đạo bẩm sinh", 
+        "Quản lý giỏi", 
+        "Chính trực", 
+        "Trọng danh dự/tín nghĩa", 
+        "Có quý khí/vị thế"
+    ],
+    "negative_traits": [
+        "Khó hòa nhập, chậm bắt chuyện", 
+        "Kiêu kỳ", 
+        "Yếu đuối trong tình cảm", 
+        "Dễ bị lợi dụng hoặc lụy tình"
+    ],
+    "cung_tac_dong": {
+        "Mệnh": "Lãnh đạo, vị thế cao, khó thân thiết, uy tín lớn",
+        "Quan Lộc": "Thăng tiến công danh, lãnh đạo/quản trị",
+        "Tài Bạch": "Quý tướng tài lộc, biết quản lý, hỗ trợ tài chính",
+        "Điền Trạch": "Giàu nhà đất, ổn định, phù hợp đầu tư bất động sản",
+        "Thiên Di": "Ra ngoài gặp quý nhân, được trợ giúp",
+        "Phu Thê": "Bạn đời đảm đang, thường kết hôn muộn",
+        "Huynh Đệ/Tử Tức": "Anh em/con cái giỏi giang, hậu thuẫn tốt",
+        "Tật Ách": "Giải trừ bệnh tật, trường thọ"
+    },
+    "star_combinations": {
+        "tot": {
+            "Ta_Huu": "Trợ lực thăng tiến công danh",
+            "An_Quang_Thien_Quy": "Tăng phúc khí, được yêu mến/phụ trợ lớn",
+            "Quoc_An_Phong_Cao_Tuong_Quan": "Quyền lực, địa vị chính thức, khả năng chỉ đạo cao",
+            "Van_Xuong_Van_Khuc_Khoi_Viet": "Tăng học thức, trí tuệ, phù hợp ngành giáo dục/học thuật",
+            "Thai_Tue_Bach_Ho_Quan_Phu": "Danh vọng/quyền lực lớn, lãnh đạo cấp cao"
+        },
+        "xau": {
+            "Khong_Kiep": "Mất quyền lực, phá cách, dễ sa sút",
+            "Triet_Lo": "Vua mất ngôi, mất vị thế/quyền lực",
+            "Kinh_Duong_Da_La": "Trở ngại công việc, dễ bị lừa gạt, phá ngang"
+        }
+    },
+    "summary": "Tử Vi là 'vua' các sao – đỉnh cao quyền lực, quản trị, uy tín, cứu giải. Vị thế mạnh nếu kết hợp bộ sao tốt. Nhược điểm là ít hòa nhập, yếu điểm tình cảm. Thế mạnh phát huy ở vị trí Ngọ/đắc cách hoặc đồng cung với Phủ, Thất Sát, Phá Quân.",
+    "date": 1719878400,
+    "source_type": "text/vi_knowledge_base",
+    "authorship": "Không rõ (biên soạn/thu thập từ nhiều nguồn trên internet)"
+}

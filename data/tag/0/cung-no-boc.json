@@ -1,0 +1,49 @@
+
+{
+    "topic": "Phương Pháp Luận Về Cung Nô Trong Tử Vi",
+    "category": "Astrology",
+    "sub_category": "Tử Vi - Cung Nô",
+    "language": "vi",
+    "keywords": "cung Nô, bạn bè đối tác, quan hệ xã hội, cung Nô tốt, cung Nô xấu, sao trợ lực, sao sát tinh, tử vi thực hành",
+    "general_meaning": "Cung Nô miêu tả mối quan hệ bạn bè, đối tác, đồng nghiệp và ảnh hưởng của họ đến sự nghiệp, tài chính, danh vọng.",
+    "affecting_houses": [
+        "Ảnh hưởng trực tiếp cung Quan Lộc, Điền Trạch, gián tiếp cung Mệnh.",
+        "Bạn tốt hỗ trợ phát triển, bạn xấu gây tổn hại tài chính/danh vọng."
+    ],
+    "positive_signs": {
+        "supportive_stars": "Quang Quý, Tả Phụ, Hữu Bật, Xương Khúc, Khôi Việt, Tứ Linh",
+        "main_luminaries": "Tử Vi, Thiên Phủ, Thiên Lương, Âm Dương miếu vượng",
+        "hoa_cai_stars": {
+            "Hóa Lộc": "Bạn giúp tài chính/công việc",
+            "Hóa Quyền": "Bạn quyền lực/địa vị",
+            "Hóa Khoa": "Bạn có trình độ học vấn",
+            "Thiên Mã": "Bạn hỗ trợ kinh doanh/đi xa"
+        }
+    },
+    "negative_signs": {
+        "malefic_stars": "Không Kiếp, Kình Dương, Đà La, Hỏa Linh",
+        "disharmony_indicators": "Hóa Kỵ, Điếu Khách, Thiên Hình, Tham Lang, Phá Quân, Song Hao",
+        "examples": [
+            "Cung Nô có Kình/Hóa Kỵ: bạn bè đố kỵ, phản bội.",
+            "Song Hao: hao tài vì bạn.",
+            "Điếu Khách, Phá Quân: bạn xấu, ăn chơi, kéo vào rắc rối."
+        ]
+    },
+    "special_cases": [
+        "Cung Nô Đào Hoa – Hồng Loan: dễ gây thiện cảm, thu hút người khác phái.",
+        "Cung Nô Thái Tuế: bạn áp đảo quyền lực, biết nhún nhường thì vận dụng được sức mạnh đối tác."
+    ],
+    "overall_evaluation": {
+        "strengths": "Nô tốt hỗ trợ mạnh sự nghiệp, tài chính qua quan hệ xã hội.",
+        "weaknesses": "Nô xấu gây thị phi, tranh luận, hao tài, nên cẩn trọng chọn bạn."
+    },
+    "recommendations": [
+        "Luận Nô tổng hợp chính tinh, sát tinh, toàn bộ hoàn cảnh.",
+        "Không máy móc xấu/tốt, cần phân tích ngữ cảnh.",
+        "Định hướng tận dụng ưu thế & hạn chế yếu điểm quan hệ xã hội."
+    ],
+    "summary": "Cung Nô phản ánh bản chất và ảnh hưởng bạn bè/đối tác; hiểu kỹ giúp phát huy liên kết tốt và phòng nguy cơ từ bạn xấu.",
+    "region": "Vietnam",
+    "source_type": "text_document",
+    "timestamp": 1719878400
+}

@@ -1,0 +1,33 @@
+Identify and analyze the contents of the files you intend to store in a vector store and treat as a knowledge base. Tag each content with attributes to prepare for future use in vector stores and semantic searches for accuracy and speed. The dictionary can have at most 16 keys, with a limit of 256 characters each.
+
+- Ensure results are returned in a key-value format.
+
+# Output Format
+
+Return the results as attributes in a dictionary-like structure:
+Example:
+```json
+   "topic": "Sao Văn Xương - Văn Khúc trong Tử Vi",
+    "keywords": "trí tuệ, nghệ thuật, học vấn, văn chương, sáng tạo, tướng mạo, tính cách, cung mệnh",
+    "primary_stars": "Văn Xương, Văn Khúc",
+    "core_meaning": "Thông minh, tư duy sáng tạo, khả năng học tập và nghệ thuật xuất sắc",
+    "elements": {"Văn Xương":"Kim", "Văn Khúc":"Thủy"},
+    "favorable_combinations": "Khôi Việt, Tả Phù Hữu Bật, Thiên Tài, Thiên Tướng",
+    "unfavorable_combinations": "Hóa Kỵ, Kình Dương, Đà La",
+    "appearance": "Dễ nhìn, thanh lịch, phúc hậu, sáng sủa",
+    "personality": "Khéo léo, thông minh, sáng tạo, lãng mạn, chọn lọc tình cảm",
+    "academic_strengths": "Thành tích học tập xuất sắc, tư duy logic và cảm xúc, hiểu sâu nhớ lâu",
+    "artistic_talents": "Ca hát, sáng tác, hội họa, diễn xuất, viết lách",
+    "important_houses": {
+        "Mệnh": "Trí tuệ thiên bẩm",
+        "Quan Lộc": "Công danh nhờ tri thức/nghệ thuật",
+        "Tài Bạch": "Kiếm tiền nhờ sáng tạo",
+        "Phu Thê": "Tình cảm chọn lọc",
+        "Tử Tức": "Con giỏi, sáng tạo",
+        "Thiên Di": "Được nể vì tài năng",
+        "Tật Ách": "Tránh tai họa, chữa lành"
+    },
+    "career_suitability": "Nghệ thuật, giảng dạy, sáng tạo, nghiên cứu, y khoa, tử vi/phong thủy",
+    "cautions": "Gặp sát tinh dễ học dở dang, thất bại, tranh chấp trong trí tuệ",
+    "summary": "Đại diện cho tinh hoa trí tuệ và nghệ thuật, tiêu biểu cho người học vấn cao, thiên hướng nghệ thuật trong tử vi"
+```

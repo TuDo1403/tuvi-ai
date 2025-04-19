@@ -1,0 +1,21 @@
+
+attributes = {
+    "topic": "Tuần Triệt trong Tử Vi",
+    "domain": "Tử Vi học, ảnh hưởng phụ tinh, phân tích cung số",
+    "keywords": "Tuần, Triệt, Không Vong, hạn chế, kìm hãm, kiềm chế, vận hạn, tổ hợp sao",
+    "components": "Tuần Trung Không Vong (Hỏa), Triệt Lộ Không Vong (Kim)",
+    "core_meaning": "Tuần: kiềm chế dài lâu; Triệt: cắt đứt mạnh mẽ (nhất là trước 30 tuổi), cả hai đều làm suy yếu tác dụng tốt/xấu của sao chiếu",
+    "favorable_combinations": "Cự Môn, Thiên Cơ, Phá Quân (giảm tác động xấu, tạo cẩn trọng vững vàng)",
+    "unfavorable_combinations": "Tử Vi, Thiên Phủ, Thiên Tướng (giảm quyền lực, hao tổn tài lộc)",
+    "personality_traits": "Trầm, ít nói, trải khó khăn khi trẻ, vào đời muộn nhưng có thể ổn định hậu vận",
+    "house_influence": {
+        "Mệnh": "Khổ lúc trẻ, tiến ổn định sau 30 tuổi nếu gặp vận tốt",
+        "Phu Thê": "Ly thân/kết hôn muộn, tuần thì khó ly dị, triệt thì dễ chia ly",
+        "Tử Tức": "Tuần: con khó gần, Triệt: khó có con/sinh muộn",
+        "Phụ Mẫu": "Tuần: gắn bó chịu ràng buộc, Triệt: sớm xa, tự lập"
+    },
+    "strengths": "Kiềm chế tính xấu, giảm thiểu rủi ro các tổ hợp nguy hiểm",
+    "weaknesses": "Hạn chế sao tốt, giải trừ quyền uy, tạo khó khăn ban đầu",
+    "timing": "Tuần: vĩnh viễn, Triệt: mạnh nhất trước 30 tuổi, giảm dần về sau",
+    "application": "Phối hợp tổng thể lá số; dựa vào đại vận/kỳ hạn để chủ động hành xử, nhất là với cung phu thê và tử tức"
+}

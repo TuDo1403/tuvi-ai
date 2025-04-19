@@ -1,0 +1,46 @@
+
+{
+    "topic": "Phân tích lá số tử vi chi tiết",
+    "category": "Astrology",
+    "sub_category": "Tử Vi - Phân tích lá số",
+    "language": "vi",
+    "keywords": "Tử Vi, lá số, canh thân, thành đầu thổ, vận hạn, đại vận, cung mệnh, phu thê, tử tức, tật ách",
+    "birth_info": {
+        "birth_date_gregorian": "1980-05-07",
+        "birth_date_lunar": "23/03/Canh Thân",
+        "birth_time": "Giờ Dần (03:00-04:59)",
+        "element": "Thổ (Thành Đầu Thổ)"
+    },
+    "summary": "Phân tích toàn diện lá số, sinh 7/5/1980 giờ Dần: vận hạn trung niên biến động, đại vận tốt 2024-2033, sức khỏe và pháp lý cần chú ý hậu vận, nhiều nét về công danh-tình cảm-con cái-bệnh tật.",
+    "dai_van_main_points": [
+        {"period": "2013-2023", "theme": "Biến động, tài lộc khó tụ, bất trắc, 2020/2022/2023 xấu"},
+        {"period": "2024-2033", "theme": "Vận tốt, thành tựu công danh, tài chính ổn, gia đạo yên"},
+        {"period": "2034-2043", "theme": "Bất lợi pháp lý, sức khỏe yếu, nguy cơ tranh chấp"},
+        {"period": "65 tuổi+", "theme": "Vận yếu, bệnh mạn, sau 75 tuổi nguy cơ tử vong cao"}
+    ],
+    "important_stars": [
+        {"house": "Mệnh", "stars": ["Thất Sát", "Thiên Mã", "Khôi Việt", "Xương Khúc", "Tả Hữu"]},
+        {"house": "Phu Thê", "stars": ["Liêm Tướng"]},
+        {"house": "Tử Tức", "stars": ["Cự Môn", "Cô Quả", "Song Hao"]},
+        {"house": "Tật Ách", "stars": ["Không Kiếp", "Kình Dương", "Mộc Dục"]}
+    ],
+    "core_traits": [
+        "Trí tuệ, tư duy quản lý tốt, quyết đoán, phù hợp kinh doanh",
+        "Duyên vợ chồng, con cái muộn, bệnh tiết niệu/nội tiết, nên khám sức khỏe định kỳ"
+    ],
+    "strengths": [
+        "Công danh rõ ràng, tự lập vững chắc, giữ phúc lộc nền tảng"
+    ],
+    "weaknesses": [
+        "Hậu vận (55-64 tuổi) bất lợi, dễ thất bại tài chính/sức khỏe/tình cảm, nóng nảy"
+    ],
+    "advice": [
+        {"stage": "2024-2033", "focus": "Phát triển sự nghiệp-tài chính"},
+        {"stage": "2034-2043", "focus": "Chăm sức khỏe, tránh tranh chấp"},
+        {"stage": "65-84 tuổi", "focus": "Chú ý sức khỏe, dưỡng tâm"}
+    ],
+    "final_advice": "Tử vi định hướng, không quyết định số phận. Chủ động, chuẩn bị sớm để hoá giải vận xấu-tăng vận tốt.",
+    "region": "Vietnam",
+    "source_type": "text_document",
+    "timestamp": 1719878400
+}

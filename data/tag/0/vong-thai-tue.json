@@ -1,0 +1,30 @@
+
+attributes = {
+    "topic": "Phân tích chuyên sâu về vòng Thái Tuế trong tử vi",
+    "domain": "Tử Vi học, vòng sao vận mệnh, phân tích tính cách-vận trình",
+    "keywords": "vòng Thái Tuế, Thái Tuế, Bạch Hổ, Quan Phù, Tuế Phá, nhân hòa, chính nghĩa, lãnh đạo, kiện tụng, đột phá",
+    "main_components": ["Thái Tuế", "Bạch Hổ", "Quan Phù", "Tuế Phá"],
+    "core_meaning": "Biểu trưng cho sự chính nghĩa, quyền uy, ý chí mạnh mẽ, biến chuyển nội tâm và vận trình lớn",
+    "attributes": {
+        "Thái Tuế": "Uy quyền, trung tâm, chính trực, định hướng lãnh đạo (Kim)",
+        "Bạch Hổ": "Sức mạnh, gánh vác, mang tính tranh đấu quyền lực (Kim)",
+        "Quan Phù": "Pháp lý, luật pháp, xử lý giấy tờ, kiện tụng (Mộc)",
+        "Tuế Phá": "Phá vỡ, đột phá, cạnh tranh xung đột, sáng tạo (Hỏa)"
+    },
+    "house_influence": {
+        "Mệnh": "Lãnh đạo, chính nghĩa mạnh mẽ, không khuất phục",
+        "Quan": "Sự nghiệp công khai, thích hợp công chức, quản lý, luật pháp",
+        "Tài Bạch": "Quản lý tài chính minh bạch, nguyên tắc",
+        "Phu Thê": "Dễ xung khắc, cần nhường nhịn",
+        "Phụ Mẫu": "Ảnh hưởng cha mẹ, thực hiện ý gia tộc"
+    },
+    "notable_combinations": [
+        "Thái Tuế + Bạch Hổ: Chính nghĩa quyết liệt, vất vả, căng thẳng",
+        "Thái Tuế + Tuế Phá: Sóng gió, xung đột",
+        "Bạch Hổ + Quan Phù: Kiện tụng/thăng tiến nhờ đạo lý"
+    ],
+    "strengths": "Quyết đoán, chính trực, tổ chức tốt, đạt thành tựu lớn khi thuận vận",
+    "weaknesses": "Cứng nhắc, dễ gây mâu thuẫn, khó thích nghi môi trường linh hoạt; phụ nữ Bạch Hổ bất lợi tình cảm",
+    "advice": "Tận dụng môi trường chính nghĩa; rèn luyện giao tiếp, mềm dẻo và linh hoạt hơn để thành công toàn diện",
+    "summary": "Vòng Thái Tuế tượng trưng ý chí lớn, chính nghĩa và thử thách cá nhân, thích hợp lãnh đạo – phải dung hòa giữa cứng rắn và linh hoạt để đạt đỉnh cao"
+}

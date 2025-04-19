@@ -1,0 +1,24 @@
+
+{
+    "topic": "Phân Tích Cung Tài Bạch Theo Tử Vi",
+    "language": "vi",
+    "category": "Astrology, Vietnamese, Destiny Analysis, Wealth",
+    "subject": "Tử Vi - Cung Tài Bạch",
+    "date": 1709472000,
+    "region": "Vietnam",
+    "keywords": "Cung Tài Bạch, tài lộc, quản lý tài chính, chi tiêu, tiết kiệm, phú quý, nghề nghiệp, tử vi, đầu tư, quản lý tiền",
+    "audience": "Người học tử vi, phân tích tài lộc/cá nhân cấp độ cơ bản - nâng cao",
+    "key_concepts": "Cung Tài Bạch, quản lý tiền bạc, ảnh hưởng cung Mệnh/Quan Lộc, nhóm sao tốt/xấu, cân bằng danh vọng và phú quý, môi trường, nghề nghiệp, quản lý tiền",
+    "structure": "Ý nghĩa cung Tài; nền tảng Mệnh/Quan; yếu tố chính trong tài lộc; đặc điểm tiêu pha; phân biệt danh/phú; tổng kết",
+    "notable_entities": "Cung Tài Bạch, Mệnh, Quan Lộc, Thiên Phủ, Vũ Khúc, Thiên Đồng, Hóa Lộc, Thiên Mã, Song Hao, Không Kiếp, Hóa Kỵ",
+    "semantic_tags": "tài lộc, tử vi, chi tiêu, tiết kiệm, đầu tư, quản lý tài sản, danh vọng, phú quý, năng lực tài chính",
+    "vectorstore_usage": [
+        "Truy vấn phân tích tài chính cá nhân bằng tử vi",
+        "So sánh nhóm sao ảnh hưởng tài chính/quản lý tiền",
+        "Tìm hiểu các yếu tố cung, môi trường ảnh hưởng tài lộc",
+        "Tư vấn chọn nghề phát triển danh/phú",
+        "Tìm dẫn chứng thực tiễn về chi tiêu/đầu tư"
+    ],
+    "document_type": "lesson, knowledge base, reference",
+    "summary": "Hướng dẫn phân tích cung Tài Bạch: vai trò các cung nền tảng, bộ sao ảnh hưởng tài chính, đặc điểm quản lý tiền, sự khác biệt danh - phú, phân tích tổng thể cung tài lộc."
+}

@@ -1,0 +1,62 @@
+
+{
+    "topic": "tử vi hạn tù đầy",
+    "language": "vi",
+    "type": "bài giảng chuyên sâu, phân tích ví dụ thực tế",
+    "content_summary": "Phân tích lý thuyết & ví dụ thực tiễn hạn tù đầy trong tử vi với trọng tâm các bộ sao, cung Mệnh, Tật Ách, Quan Lộc, vận pháp lý (ví dụ Trịnh Văn Quyết).",
+    "key_concepts": [
+        "hạn tù đầy kết hợp sát tinh Mệnh-Quan-Tài",
+        "nhân quả & hành vi sai phạm",
+        "đại vận/lưu hạn kích động sao xấu",
+        "pháp lý cá nhân mới bị ảnh hưởng"
+    ],
+    "core_entities": [
+        "Trịnh Văn Quyết", "Hóa Kỵ", "Thiên Hình", "Liêm Trinh", "Không Kiếp",
+        "Địa Không", "Địa Kiếp", "Bạch Hổ", "Quan Phù", "Thái Tuế", "Kình Đà", "Linh Hỏa",
+        "Cung Mệnh", "Cung Tật Ách", "Cung Quan Lộc"
+    ],
+    "structure": [
+        "Định nghĩa - nhận diện hạn tù đầy", 
+        "Cơ chế xác định: cụm sao xấu/cung trọng yếu",
+        "Vòng Thái Tuế, đại vận, lưu hạn xấu",
+        "Phân tích lá số - case Trịnh Văn Quyết",
+        "Nhận diện dấu hiệu lá số đặc trưng", 
+        "Quy trình luận hạn tù đầy", 
+        "Bài học nhân quả-thực tiễn"
+    ],
+    "main_findings": [
+        "Bộ sao pháp lý: Hóa Kỵ, Thiên Hình, Không Kiếp... tụ tại cung trọng yếu/vận xấu",
+        "Lá số Trịnh Văn Quyết: vận giàu nhanh, phạm pháp tài chính, đại vận pháp lý dẫn tới tù tội"
+    ],
+    "illustrative_case": {
+        "person": "Trịnh Văn Quyết",
+        "major_wealth_period": "35-44: làm giàu, sai phạm tài chính",
+        "major_legal_period": "45-54: vận Hóa Kỵ, Thái Tuế, bị bắt 2022",
+        "critical_year": 2022,
+        "key_factors": [
+            "Mệnh: Thái Dương – Thiên Lương, Hóa Quyền, Lộc Tồn",
+            "Tam hợp: Không Kiếp, Hóa Kỵ, Địa Kiếp, Địa Không",
+            "Đại vận xấu: Thái Tuế, Hóa Kỵ, lưu vận pháp lý"
+        ],
+        "event_summary": "Điển hình cho phạm pháp, vận pháp lý dẫn đến bắt giữ, khởi tố"
+    },
+    "tags": [
+        "tử vi", "hạn tù", "vận pháp lý", "Hóa Kỵ", "Thiên Hình",
+        "Trịnh Văn Quyết", "nhân quả", "sát tinh", "thực tiễn ứng dụng"
+    ],
+    "application_advice": [
+        "Lưu ý dành cho nền tảng hỏi đáp/phân tích vận hạn pháp lý",
+        "Nội dung phù hợp lữu trữ, tag nhanh: hạn tù, pháp luật, phân tích lá số thực tế",
+        "Phục vụ chatbot/trích xuất nhanh về chủ đề pháp lý tử vi"
+    ],
+    "semantic_descriptors": [
+        "dấu hiệu nhận diện pháp lý và tù tội qua tử vi",
+        "phân tích điển hình với ví dụ cụ thể, thực tiễn",
+        "phương pháp luận hệ thống mệnh-tài-quan, vận hạn pháp lý",
+        "ứng dụng truy vấn nhanh & tự động hóa pháp lý tử vi"
+    ],
+    "category": "tử vi, vận hạn pháp lý, phân tích mệnh lý, ví dụ điển hình",
+    "region": "Việt Nam",
+    "source_type": "bài giảng, tổng hợp thực tiễn",
+    "creation_date": 1704067200
+}

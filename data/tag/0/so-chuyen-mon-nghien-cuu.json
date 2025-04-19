@@ -1,0 +1,20 @@
+
+attributes = {
+    "topic": "Lá số Thiên về Học Hành, Chuyên Môn, Nghiên cứu",
+    "domain": "Tử Vi học, luận giải trí tuệ, định hướng học thuật",
+    "keywords": "học hành, nghiên cứu, chuyên môn, giảng dạy, chính tinh, phụ tinh, trí tuệ, khoa bảng",
+    "main_stars": "Thiên Tướng, Thiên Lương, Cự Môn, Thiên Cơ, Cơ Nguyệt Đồng Lương",
+    "auxiliary_stars": "Thiên Khôi, Thiên Việt, Văn Xương, Văn Khúc, Ân Quang, Thiên Quý, Tứ Linh",
+    "critical_structures": "Cơ Nguyệt Đồng Lương, Cự Cơ Đồng, Sát Phá Tham, Lâm Quan Thiên Mã Trường Sinh",
+    "personality_traits": "Thông minh, nghiêm túc, bền bỉ, nghiên cứu sâu, kỷ luật, sáng tạo, thích học cao",
+    "house_significance": {
+        "Mệnh": "Chính tinh tri thức, ổn định, hướng nghiên cứu",
+        "Quan Lộc": "Bộ Tả Hữu Khôi Việt, thành tựu học thuật, vị trí cao"
+    },
+    "favorable_features": "Cát tinh nghiên cứu hội tụ, mệnh học tập chuyên sâu, lá số vững chắc",
+    "breakthrough_factors": "Có sát tinh giúp tạo đột phá, đam mê mãnh liệt",
+    "risky_aspects": "Sát tinh quá mạnh có thể gây kiệt sức hoặc cô độc",
+    "career_suitability": "Giáo sư, chuyên gia, bác sĩ, kỹ sư, khoa học, giảng viên, nhà nghiên cứu",
+    "example_configuration": "Mệnh: Thiên Tướng+Văn Xương Khúc Khôi Việt, Quan Lộc: Tả Hữu Khôi Việt Phủ Tướng, không có sát tinh",
+    "summary": "Lá số học hành giỏi có sự ổn định, nhiều cát tinh tri thức, chút sát tinh tạo đột phá; thích hợp phát triển chuyên môn, học thuật cao"
+}

@@ -1,0 +1,31 @@
+
+{
+    "region": "Vietnam",
+    "language": "vi",
+    "category": "Astrology, Tử Vi, Star Combination Analysis",
+    "file_title": "Bộ Sao Tả Phù - Hữu Bật Trong Tử Vi",
+    "topic": "Phân tích ý nghĩa, vai trò, ảnh hưởng bộ sao Tả Phù - Hữu Bật",
+    "summary": "Bộ sao Tả Phù (Thủy) – Hữu Bật (Thổ) là bộ sao phụ, chuyên phù trợ, tổ chức, linh hoạt; hỗ trợ tăng tốt/xấu cho các sao chủ, mang quý nhân trợ lực, nhưng gặp sát tinh có thể tăng rủi ro.",
+    "tags": "Tả Phù, Hữu Bật, bàng tinh, quý nhân, phối hợp, tổ chức, tử vi, hỗ trợ, vận hạn, tài nghệ",
+    "main_stars": "Tả Phù, Hữu Bật",
+    "element": {"Tả Phù": "Thủy", "Hữu Bật": "Thổ"},
+    "systemic_meaning": "Tăng tốt/xấu theo tổ hợp; trợ giúp cho sao chủ; là văn thần, võ tướng cạnh quyền lực, giỏi tổ chức vây cánh.",
+    "personality": "Có tổ chức, lãnh đạo, khéo léo, biết tận dụng vận quý nhân.",
+    "yin_yang": {"Tả Phù": "Âm, tinh tế, thiên về văn", "Hữu Bật": "Dương, quyết đoán, hướng hành động"},
+    "impact_by_cung": {
+        "Mệnh": "Khéo tổ chức, cần đi xa lập nghiệp, quý nhân giúp đỡ",
+        "Quan Lộc": "Dễ được trợ giúp thăng tiến, cần bạn đồng hành vượt khó",
+        "Tài Bạch": "Quản tiêu tốt, kinh doanh lớn hợp cách; ngược lại dễ hao hụt khi gặp sát tinh",
+        "Phu Thê": "Vợ/chồng biết trợ giúp, kết nối qua trung gian; dễ bất đồng vai trò",
+        "Nô Bộc": "Bạn bè tốt, nhưng gặp sát tinh dễ bị lợi dụng"
+    },
+    "notable_combinations": {
+        "Tả Hữu + Tử Vi": "Lãnh đạo, khởi nghiệp tổ chức lớn",
+        "Tả Hữu + Thái Âm": "Tài nghệ, thiết kế, làm đẹp",
+        "Tả Hữu + Thái Dương": "Quản lý truyền thông, thành công dự án/k/d",
+        "Tả Hữu + Sát Tinh": "Dễ rắc rối, bị lừa, thất bại"
+    },
+    "luck_status": "Được quý nhân hỗ trợ khi vận tốt, gặp hạn xấu tăng thị phi, tranh chấp",
+    "summary_impact": "Tăng mạnh hợp tác, vận quý nhân, tổ chức, nhưng dễ biến động tốt/xấu theo tổ hợp.",
+    "date": 1719792000
+}

@@ -1,0 +1,31 @@
+
+{
+    "topic": "phân tích lá số tử vi cá nhân",
+    "summary": "Chi tiết mẫu lá số 9/1/1957, giờ Dần: phân tích mệnh, thân, quan, tài, vận hạn, gia đạo, sức khỏe, đại vận nổi trội và cảnh báo vận nguy hiểm cuối đời.",
+    "birth_info": {"birthdate": "1957-01-09", "birthyear_can_chi": "Bính Thân", "birth_hour": "Dần"},
+    "core_entities": ["Cự Môn", "Thiên Đồng", "Khôi Việt", "Tả Hữu", "Hóa Quyền", "Lộc Tồn", "Không Kiếp", "Đào Hoa", "Thất Sát", "Kình Dương", "Thái Tuế", "Hoa Kỵ"],
+    "structure_outline": "Tổng quan – Mệnh/Cung Thân – Vận công danh – Tình duyên – Sức khỏe – Tài vận – Kết luận",
+    "main_findings": [
+        "Công danh, vị trí xã hội nổi bật nhờ tam hợp tốt, nhưng cuối đời thị phi, kiện tụng, uy tín cần giữ.",
+        "Tình cảm muộn sẽ thuận; con cái khó bảo, tài chính hao tổn.",
+        "Cuối đời sức khỏe kém, cần kiểm tra y tế kỹ tuổi 80-82 để tăng thọ.",
+        "Không đầu tư lớn sau tuổi 60."
+    ],
+    "vital_periods": {
+        "35-52": "Đại vận rực rỡ, công danh lên, hội Quyền/Lộc/Tả Hữu",
+        "53-62": "Vận thị phi, kiện tụng, uy tín cần đề phòng",
+        "63-72": "Hao mòn thể chất, nguy cơ sai lầm tài chính",
+        "73-82": "Vượt hạn sống còn nếu cẩn trọng y tế"
+    },
+    "cautions": "Vận xấu hậu vận, hạn đặc biệt sức khỏe/tài chính tuổi 80-82",
+    "usage": "Mẫu minh họa cho các trường hợp vinh hiển – biến cố, đào tạo học viên, FAQ/chatbot phân tích mẫu lá số.",
+    "knowledge_tags": ["tử vi", "lá số mẫu", "vận hạn", "đại vận", "1957", "giờ Dần", "công danh", "bài học trọn đời"],
+    "region": "Việt Nam",
+    "category": "tử vi, phân tích cá nhân, đại vận",
+    "source_type": "bài phân tích mẫu lá số",
+    "semantic_descriptors": [
+        "mẫu lá số công danh lớn, nhiều vận biến động",
+        "ưu-nhược mệnh Cơ Cự Đồng, giờ Dần",
+        "đỉnh cao tam hợp, cảnh báo vận nguy hiểm hậu vận"
+    ]
+}

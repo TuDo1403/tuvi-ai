@@ -1,0 +1,29 @@
+
+attributes = {
+    "topic": "Vòng Tràng Sinh và Các Loại Vòng trong Tử Vi",
+    "domain": "Tử Vi học, vòng sao phát triển cuộc sống, triết lý nhân sinh",
+    "keywords": "Vòng Tràng Sinh, Sinh Vượng Mộ, Suy Bệnh Tử, Thai Dưỡng Tuyệt, luân hồi, sao phụ",
+    "main_cycles": {
+        "Sinh Vượng Mộ": ["Tràng Sinh", "Đế Vượng", "Mộ"],
+        "Suy Bệnh Tử": ["Suy", "Bệnh", "Tử"],
+        "Thai Dưỡng Tuyệt": ["Thai", "Dưỡng", "Tuyệt"]
+    },
+    "core_meaning": "Biểu trưng cho từng giai đoạn phát triển, suy tàn, khởi nguyên hoặc kết thúc của đời người theo triết lý tử vi",
+    "cycle_details": {
+        "Sinh Vượng Mộ": "Khởi đầu, thịnh vượng, ổn định, trường thọ; báo hiệu vận tốt, thành công bền lâu",
+        "Suy Bệnh Tử": "Suy giảm, bệnh tật, kết thúc; nhắc nhở vượt khó, chuyển hóa nghịch cảnh",
+        "Thai Dưỡng Tuyệt": "Tiềm năng phôi thai, dưỡng nuôi, tuyệt diệt; chú trọng nuôi dưỡng cái mới, chấp nhận chu trình kết thúc"
+    },
+    "positive_significance": {
+        "Sinh Vượng Mộ": "May mắn, phát triển, nền tảng tốt",
+        "Suy Bệnh Tử": "Bài học trưởng thành, khả năng phục hồi",
+        "Thai Dưỡng Tuyệt": "Cơ hội khởi đầu, làm lại từ đầu"
+    },
+    "negative_significance": {
+        "Sinh Vượng Mộ": "Thịnh vượng ngắn hạn, dễ chủ quan",
+        "Suy Bệnh Tử": "Khó khăn, tổn thương kéo dài",
+        "Thai Dưỡng Tuyệt": "Không dưỡng đủ dễ lụi tàn, tuyệt vọng"
+    },
+    "application": "Dùng luận vận mệnh, đoán sức khoẻ, đánh giá thuận nghịch từng giai đoạn cuộc đời, và định hướng phát triển/phục hồi",
+    "summary": "Vòng Tràng Sinh gồm 3 chu kỳ lớn, mỗi vòng biểu đạt luân hồi – khởi đầu, thịnh vượng, suy tàn, tái sinh – giúp người luận số thấy toàn cảnh tiến hóa cuộc đời"
+}

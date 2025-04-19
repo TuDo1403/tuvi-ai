@@ -1,0 +1,123 @@
+# Khám Phá Cấu Trúc Lá Số Tử Vi: Ý Nghĩa Các Cung Và Nguyên Tắc Luận Giải
+
+## 1. **Giới Thiệu Tổng Quan Về Lá Số Tử Vi**
+Lá số tử vi là biểu đồ cuộc đời, chứa đựng đầy đủ thông tin về tính cách, vận mệnh, sức khỏe, công danh, tình duyên và các khía cạnh khác trong cuộc sống của một người. Cấu trúc của lá số dựa vào 5 yếu tố quan trọng: **Giờ sinh, ngày sinh, tháng sinh, năm sinh** và **giới tính**, từ đó an các cung và an sao.
+
+### 1.1 **Cấu Trúc Lá Số**
+- **Thiên Bàn**: Là phần trung tâm của lá số, chứa các thông tin cơ bản về ngày tháng năm sinh, giờ sinh và cung Mệnh. Đây là "món quà" trời định.
+- **Địa Bàn**: Gồm 12 cung xung quanh Thiên Bàn, biểu thị những khía cạnh khác nhau trong cuộc sống. Các cung gồm:
+  - Mệnh, Phụ Mẫu, Phúc Đức, Điền Trạch, Quan Lộc, Nô Bộc, Thiên Di, Tật Ách, Tài Bạch, Tử Tức, Phu Thê, Huynh Đệ.
+- **Thứ Tự Địa Bàn**:
+  - Các cung xếp theo thứ tự **thuận chiều kim đồng hồ**, bắt đầu từ cung Mệnh.
+
+### 1.2 **12 Cung Trên Lá Số**
+Mỗi cung đại diện cho một lĩnh vực cuộc sống:
+| Số thứ tự | **Cung**       | Ý nghĩa chính                                             |
+|------------|----------------|---------------------------------------------------------|
+| 1          | Mệnh           | Tính cách, trí tuệ, hình dáng, sức khỏe, vận mệnh gốc. |
+| 2          | Phụ Mẫu        | Quan hệ, tương tác với cha mẹ.                         |
+| 3          | Phúc Đức       | Phước báo, tổ tiên, môi trường sinh ra.               |
+| 4          | Điền Trạch     | Đất đai, chỗ ở, duyên với bất động sản.               |
+| 5          | Quan Lộc       | Công việc, nghề nghiệp, môi trường làm việc.          |
+| 6          | Nô Bộc         | Bạn bè, cấp dưới, người hỗ trợ.                       |
+| 7          | Thiên Di       | Khả năng xuất ngoại, môi trường bên ngoài.            |
+| 8          | Tật Ách        | Bệnh tật, ngày mất, sức khỏe tổng thể.                |
+| 9          | Tài Bạch       | Cách kiếm tiền, sử dụng đồng tiền, tư duy tài chính.  |
+| 10         | Tử Tức         | Con cái, số lượng, quan hệ với con.                   |
+| 11         | Phu Thê        | Quan hệ vợ/chồng, hoàn cảnh hôn nhân.                 |
+| 12         | Huynh Đệ       | Quan hệ anh chị em, số lượng anh em, tương tác gia đình.|
+
+---
+
+## 2. **An Sao Và Bố Cục Của Lá Số**
+### 2.1 **Cách An Cung Mệnh**
+Cung Mệnh được xác định đầu tiên trên cơ sở **thiên giờ, ngày, tháng, năm sinh**. Từ cung Mệnh, tiến hành an 12 cung còn lại theo thứ tự như sau:
+1. **Thuận chiều kim đồng hồ**, bắt đầu từ cung Mệnh.
+2. **An Cung Thân**:
+   - Tùy vào giờ sinh mà Cung Thân có thể an tại các cung khác nhau:
+     - **Thân cư Mệnh**: Người tự lập, tập trung vào bản thân, ý thức cá nhân mạnh mẽ.
+     - **Thân cư Phúc Đức**: Quan tâm gia đình, tổ tiên, thờ cúng.
+     - **Thân cư Quan Lộc**: Đam mê công việc, sự nghiệp là trọng tâm cuộc đời.
+     - **Thân cư Tài Bạch**: Tập trung về tiền bạc, tài chính.
+     - **Thân cư Phu Thê**: Nặng lòng về vợ/chồng, hôn nhân.
+     - **Thân cư Thiên Di**: Thích đi xa, chuộng môi trường bên ngoài.
+
+### 2.2 **Nguyên Tắc An Sao**
+Mỗi cung trên lá số sẽ an các sao chính tinh và phụ tinh dựa vào vị trí cũng như logic về thời gian sinh. Đồng thời, các vòng sao như Thái Tuế, Lộc Tồn, Tràng Sinh được cố định theo quy tắc riêng:
+- Cách an sao là một hệ thống công thức logic, có thể tham khảo từ sách hoặc phần mềm hiện đại để tiết kiệm thời gian.
+- Sau khi an đủ sao trên từng cung, tiến hành phân tích và luận giải.
+
+---
+
+## 3. **Ý Nghĩa Chi Tiết Của 12 Cung**
+### 3.1 **Cung Mệnh**
+- **Biểu thị**: Gốc rễ quan trọng nhất, quyết định hình dáng, tính cách, trí tuệ, tuổi thọ, sức khỏe và thành bại trong đời.
+- **Tầm quan trọng**: "Nhất Mệnh, Nhì Thân, Tam Vận". Mệnh mà tốt, dù gặp hạn xấu thì vẫn vững vàng; mệnh xấu, khó khăn sẽ chồng chất.
+- **Các yếu tố cần chú ý**:
+  - **Tính cách**: Quyết định mạnh mẽ số phận. Ví dụ, người thẳng thắn, chiến đấu sẽ có cuộc đời thăng trầm; người khoan hòa, nhường nhịn sẽ ít va chạm.
+  - **Phối hợp nhân tướng học**: Xem mệnh lá số cần phối hợp ngoại hình (mũi, mắt, dáng điệu) để đánh giá tính chính xác.
+  - **Vòng sao cố hữu**: Sát tinh (Địa Không, Địa Kiếp), Tuần Triệt mà đóng Mệnh tạo năng lượng lớn, ảnh hưởng trực tiếp đến số phận.
+
+### 3.2 **Cung Thân**
+- **Biểu thị**: Tuổi già, sướng khổ, thiên hướng cuộc đời.
+- **Ý nghĩa**:
+  - Tính cách thiên hướng:
+    - Thân cư Mệnh: Tự tin, mạnh mẽ, quyết đoán.
+    - Thân cư Quan Lộc: Sự nghiệp là trọng tâm số một.
+    - Thân cư Phu Thê: Đặt nặng cuộc sống gia đình, kết hôn.
+  - Tuổi già:
+    - Thân an vào cung tốt (có Phúc Tinh): Hưởng thụ, an nhàn.
+    - Thân xấu (sát tinh mạnh): Nghèo khó, tai họa.
+
+### 3.3 **Cung Quan Lộc**
+- **Biểu thị**: Công danh, nghề nghiệp, thiên hướng công việc.
+- **Các yếu tố cần quan sát**:
+  - Chính tinh trong cung Quan: Sao Tử Vi biểu thị chức trọng quyền cao; Vũ Khúc thiên về tài chính; Tham Lang biểu thị thương mại.
+  - Tam Hợp với Mệnh, Tài: Cần tổng hợp để xác định loại nghề nghiệp phù hợp.
+- **Một ví dụ**:
+  - Mệnh có Đào Hoa, Văn Khúc => Cung Quan nhiều Xương Khúc, Vũ Khúc => Làm trong ngành ngân hàng, tài chính hoặc nghề nghiệp yêu cầu khéo léo.
+
+### 3.4 **Cung Tài Bạch**
+- **Biểu thị**: Tư duy tiền bạc, cách sử dụng tài chính.
+- **Ý nghĩa chính**:
+  - Khả năng tiết kiệm, đầu tư, giữ tiền.
+  - Dễ "thu nhập" và tiêu tiền nếu cung này có các sao như Song Hao, Không Kiếp.
+  - Nhập với cát tinh (Hóa Lộc, Vũ Khúc, Tả Hữu) => Giàu sang, tài năng tài chính.
+
+### 3.5 **Cung Phu Thê**
+- **Biểu thị**: Hoàn cảnh hôn nhân, quan hệ vợ chồng.
+- **Ý nghĩa:
+  - Tương tác giữa hai người:
+    - Cung xấu nhiều sát tinh: Hôn nhân không hòa thuận.
+    - Khôi Việt, Hóa Lộc: May mắn về tình cảm.
+  - Tính cách phối ngẫu (chồng/vợ):
+    - Đào Hoa, Hồng Loan: Vợ/chồng đẹp, lãng mạn.
+    - Phá Quân: Cá tính mạnh, thậm chí hơi cục súc.
+
+### 3.6 **Cung Huynh Đệ**
+- Biểu thị: Số lượng, quan hệ anh chị em; có sự hòa thuận hay không, công danh anh chị em có cao hay không.
+
+### 3.7 **Cung Phúc Đức**
+- Biểu thị: Phúc phần từ tổ tiên, môi trường sinh ra, nghiệp quả quá khứ/hiện tại.
+- Vai trò:
+  - Giải hạn xấu nếu cung này tốt, nhiều cát tinh.
+  - Hạn chế vận rủi trong một số tình huống nhờ "phước báo tổ tiên".
+
+### 3.8 **Cung Tật Ách**
+- **Biểu thị**:
+  - Loại bệnh tật dễ mắc phải, ví dụ: Vũ Khúc liên quan gan, Thiên Cơ liên quan xương khớp.
+  - Ngày mất, tình trạng khi qua đời.
+
+### 3.9 **Cung Điền Trạch**
+- Biểu thị: Tài sản, đất đai, nhà cửa.
+- Các yếu tố chú trọng:
+  - Sát tinh (Linh Hỏa, Không Kiếp): Dễ mất mát, cháy nổ.
+  - Cát tinh (Vũ Khúc, Lộc Tồn): Nhà đất rộng rãi, đầu tư bất động sản tốt.
+
+---
+
+## 4. **Tổng Kết**
+- Cấu trúc lá số và 12 cung là xương sống trong việc luận tử vi, giúp hiểu rõ các khía cạnh cuộc sống.
+- Để luận giải tốt, cần bám sát ý nghĩa của từng cung và quan sát sự phối hợp giữa Mệnh, Thân và các cung bổ trợ.
+- Tử vi không chỉ xem để giải trí, mà còn là công cụ soi chiếu vận mệnh, giúp con người tối ưu hóa lựa chọn trong cuộc sống. Hãy học và thực hành thường xuyên để trở nên thành thạo!
+

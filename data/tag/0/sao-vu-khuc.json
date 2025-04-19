@@ -1,0 +1,29 @@
+
+attributes = {
+    "topic": "Sao Vũ Khúc trong Tử Vi",
+    "domain": "Tử Vi học, sao số, luận giải mệnh",
+    "keywords": "tài chính, kinh doanh, thực tế, cô đơn, quản lý, đầu tư, thương mại, bất động sản",
+    "primary_star": "Vũ Khúc",
+    "core_meaning": "Chủ về tiền bạc, kinh doanh; tư duy thực tế, cô độc, quản lý tài sản",
+    "element": "Kim",
+    "favorable_combinations": "Vũ Khúc-Thiên Tướng, Vũ Khúc-Thiên Phủ, Vũ Khúc-Hóa Lộc, Vũ Khúc-Văn Khúc, Vũ Khúc-Thiên Mã",
+    "unfavorable_combinations": "Không Kiếp, Kình Dương, Đà La, Phá Quân",
+    "personality": "Thực dụng, cẩn trọng, chăm chỉ, cô đơn, tư duy kinh doanh mạnh mẽ",
+    "appearance": "Dáng tròn, hơi thấp, mặt vuông, điềm tĩnh, nói rõ ràng",
+    "house_significance": {
+        "Mệnh": "Thực tế, thiên về tài chính",
+        "Tài Bạch": "Kiếm tiền tốt, tích lũy mạnh",
+        "Quan Lộc": "Thành đạt sự nghiệp, quản lý/kd",
+        "Phu Thê": "Thực dụng, ít lãng mạn, kết hôn muộn",
+        "Điền Trạch": "Giỏi bất động sản",
+        "Tật Ách": "Đề phòng xương khớp, tai họa kim loại"
+    },
+    "career_suitability": "Doanh nhân, tài chính, quản lý, bất động sản, quân đội, thương mại",
+    "special_positions": {
+        "Thìn/Tuất": "Miếu địa, giàu có, sự nghiệp mạnh",
+        "Điền": "Chủ về nhiều đất, tài sản",
+        "Vũ Tướng": "Thành công lớn, quyền và tiền"
+    },
+    "cautions": "Tránh kết hợp với sát tinh để giảm rủi ro tài chính, đời sống không ổn định khi gặp Phá Quân",
+    "summary": "Sao Vũ Khúc tượng trưng cho năng lực kinh doanh, tích sản, tư duy thực tế nhưng dễ cô đơn; phát triển tối đa với phụ tinh tốt"
+}

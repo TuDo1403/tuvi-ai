@@ -1,0 +1,51 @@
+
+{
+    "topic": "Kiến thức chi tiết về tổ hợp sao Tứ Linh trong Tử Vi",
+    "category": "Astrology",
+    "sub_category": "Tử Vi - Tổ hợp sao",
+    "language": "vi",
+    "keywords": "Tứ Linh, Long Trì, Phượng Các, Hoa Cái, Bạch Hổ, giác quan thứ sáu, may mắn, tâm linh, quý khí",
+    "tu_linh_members": [
+        {"name": "Long Trì", "element": "Thủy", "traits": "quyền quý, giàu sang, hiền hòa"},
+        {"name": "Phượng Các", "element": "Kim", "traits": "cao sang, thanh tao, trí tuệ, mỹ lệ"},
+        {"name": "Hoa Cái", "element": "Thổ", "traits": "linh cảm, căn cơ tâm linh, nổi bật"},
+        {"name": "Bạch Hổ", "element": "Kim", "traits": "sức mạnh, quyết đoán, cô độc"}
+    ],
+    "combined_effect": "Phúc khí lớn, may mắn, hỗ trợ mạnh về danh vọng, tài lộc, giác quan nhạy bén, phát triển bản thân toàn diện",
+    "general_characteristics": [
+        "Mang lại may mắn, linh cảm tốt, phúc khí lớn",
+        "Hỗ trợ vượt vận hạn, duyên mạnh với tâm linh, tín ngưỡng",
+        "Quý khí, dễ thành công/thăng tiến dù xuất phát thấp"
+    ],
+    "notable_positions": {
+        "Mệnh/Thân": "Trí tuệ, quyền quý, nổi bật, đủ bộ: kính trọng, yêu quý",
+        "Phúc Đức": "Dòng họ phát phúc, con cháu thành đạt, dài lâu",
+        "Quan Lộc": "Công danh địa vị lớn",
+        "Điền Trạch": "Tài sản lớn",
+        "Thiên Di": "Đi xa thành công, quý nhân phù trợ",
+        "Phu Thê": "Hôn nhân bền vững, bạn đời thông minh",
+        "Tài Bạch": "Tài chính, kinh doanh thuận lợi",
+        "Tật Ách": "Tâm linh mạnh, nên làm thiện hóa giải xấu"
+    },
+    "strengths": [
+        "Tăng may mắn, phúc khí, trực giác mạnh, ít rơi nghèo thực sự",
+        "Phù hợp công danh, tài lộc, tín ngưỡng"
+    ],
+    "limitations": [
+        "Dễ bất ổn tinh thần khi vận xấu, thu hút chuyện tâm linh",
+        "Bạch Hổ mạnh dễ cô độc, áp lực tham vọng"
+    ],
+    "combination_variations": [
+        "Đủ bộ các cung trọng yếu: lãnh đạo, vượt khó xuất sắc",
+        "Thiếu Bạch Hổ: hợp nghệ thuật, tính mềm mại",
+        "Bạch Hổ đơn lẻ: cô đơn, chí tiến thủ nhưng ít quý nhân"
+    ],
+    "advice": [
+        "Tận dụng vận may, xây phúc đức",
+        "Giảm sân si, luyện lắng nghe, hạn chế cô độc",
+        "Làm thiện để hóa giải sát tinh, giữ tinh thần an yên"
+    ],
+    "region": "Vietnam",
+    "source_type": "text_document",
+    "timestamp": 1719878400
+}

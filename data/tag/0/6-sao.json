@@ -1,0 +1,47 @@
+
+{
+    "topic": "Chi tiết về các phụ tinh trong Tử Vi",
+    "category": "Astrology",
+    "sub_category": "Tử Vi - Phụ Tinh",
+    "language": "vi",
+    "keywords": [
+        "Tử Vi",
+        "phụ tinh",
+        "Sao Phá Toái",
+        "Lưu Niên Văn Tinh",
+        "Sao Đường Phù",
+        "Sao Thiên Trù",
+        "Sao Lưu Hà",
+        "Sao Đẩu Quân"
+    ],
+    "main_substars": {
+        "Sao Phá Toái": {
+            "nature": "Hao tán nhẹ, chống đối sáng tạo, cải cách",
+            "effects": "Thích thay đổi, độc lập, sáng tạo nhưng học vấn yếu; cung Mệnh/Tật Ách dễ răng miệng kém"
+        },
+        "Lưu Niên Văn Tinh": {
+            "nature": "Tri thức, chăm chỉ, ổn định",
+            "effects": "Chăm chỉ, hợp ngành tri thức, thích công bằng, nhẹ nhàng, thích học"
+        },
+        "Đường Phù": {
+            "nature": "Nhà cửa, quyền uy",
+            "effects": "Khó gần, bảo thủ, liên quan nhà cửa lớn, biệt thự, dễ dính pháp luật khi đi với Bạch Hổ"
+        },
+        "Thiên Trù": {
+            "nature": "Lộc ăn, hưởng thụ",
+            "effects": "Hưởng thụ, lộc ăn uống, sung túc, phù hợp ẩm thực, hơi xa cách"
+        },
+        "Lưu Hà": {
+            "nature": "Thủy, linh hoạt, giao tiếp",
+            "effects": "Uyển chuyển, ăn nói khéo, hợp sale/marketing, kỵ cung Tật Ách, dễ rủi ro sông nước"
+        },
+        "Đẩu Quân": {
+            "nature": "Cô đơn, giữ của, nói nhiều",
+            "effects": "Thích cô độc nhưng giao tiếp tốt, nhập Mệnh/Phụ dễ lẻ bóng, giữ tài tốt ở Điền Trạch"
+        }
+    },
+    "summary": "Các phụ tinh giúp bổ sung rõ nét cá tính, nghề nghiệp, vận hạn, cá thể hóa và tăng độ chính xác khi giải đoán lá số tử vi.",
+    "region": "Vietnam",
+    "source_type": "text_document",
+    "timestamp": 1719878400
+}

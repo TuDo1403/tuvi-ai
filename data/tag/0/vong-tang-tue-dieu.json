@@ -1,0 +1,20 @@
+
+attributes = {
+    "topic": "Vòng Tang Tuế Điếu (Tuế Phá - Tang Môn - Điếu Khách) trong Tử Vi",
+    "domain": "Tử Vi học, tam hợp bất ổn, tổ hợp tâm lý, vận hạn",
+    "keywords": "Tang Tuế Điếu, Tuế Phá, Tang Môn, Điếu Khách, nội tâm bất ổn, mâu thuẫn, căng thẳng, sát tinh",
+    "core_meaning": "Tổ hợp tâm lý phức tạp, mâu thuẫn, bất an, lo lắng; tiềm năng thành công lớn nhưng đi kèm nhiều hy sinh",
+    "star_components": ["Tuế Phá", "Tang Môn", "Điếu Khách"],
+    "personality_traits": "Cương trực, lo âu, dễ mâu thuẫn, nội tâm phức tạp, thiên về cảm xúc, ít an nhàn",
+    "strengths": "Nếu hội sát tinh, có khả năng thành công lớn, đánh đổi cao trong kinh doanh, đầu tư, rủi ro",
+    "weaknesses": "Tâm lý căng thẳng, sức khỏe và gia đình dễ tổn thất, thành công thường không bền",
+    "house_influence": {
+        "Mệnh": "Nội tâm động loạn, khó yên ổn",
+        "Phúc": "Khó tích phúc, nội tâm liên tục bị thử thách",
+        "Quan": "Rủi ro cao, thành công lớn hoặc thất bại kiệt quệ"
+    },
+    "contrasting_cycle": "Vòng Thái Tuế (chính trực, ổn định, hướng ngoại)",
+    "application_remark": "Cần kiểm soát cảm xúc, tránh liều lĩnh, nên tỉnh táo trong các quyết định quan trọng",
+    "unfavorable_combinations": "Thiên Không, Lục Sát Tinh – dễ thất bại lớn, vận xấu kéo dài",
+    "summary": "Tang Tuế Điếu: biểu tượng gánh nặng, nội tâm u sầu, tiềm năng thành công lớn nhưng nhiều rủi ro và hy sinh, nhất thiết phải kiểm soát cảm xúc, cẩn trọng khi vận hạn xấu"
+}

@@ -146,6 +146,7 @@ func (c *Chart) findCombinations(currentIds, opposingStarIds, trineStarIds []int
 	if len(foundCombs) == 0 {
 		return nil
 	}
+
 	return foundCombs
 }
 

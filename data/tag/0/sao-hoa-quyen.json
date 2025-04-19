@@ -1,0 +1,34 @@
+
+{
+    "title": "Tổng Quan và Phân Tích Sao Hóa Quyền Trong Tử Vi",
+    "category": "Astrology, Tử Vi",
+    "sub_category": "Sao Hóa Quyền, Tứ Hóa",
+    "language": "vi",
+    "region": "Vietnam",
+    "content_type": "Lecture, Knowledge Base",
+    "main_topic": "Ý nghĩa, ưu/nhược điểm và tổ hợp của sao Hóa Quyền trong lá số Tử Vi",
+    "core_meaning": "Quyền lực, lãnh đạo, quản lý, thực thi, uy tín; thể hiện bản lĩnh mạnh mẽ, tự tin và quyết đoán",
+    "star_symbolism": {"Hóa Quyền": "Quyền lực, lãnh đạo, thực thi, quản lý, uy tín"},
+    "key_terms": [
+        "Hóa Quyền", "quyền lực", "lãnh đạo", "thực thi", "Tứ Hóa", "cách cục đẹp",
+        "ưu nhược điểm", "kết hợp sao", "kiểm soát bản thân", "cung mệnh", 
+        "quan lộc", "thành công công danh"
+    ],
+    "favorable_combinations": "Hóa Lộc, Hóa Khoa, Tử Phủ Vũ Tướng, Hóa Quyền + Hóa Lộc/Khoa",
+    "unfavorable_combinations": "Hóa Quyền + Hóa Kỵ (thị phi, đấu đá nội bộ)",
+    "important_houses": {
+        "Mệnh": "Chí lớn, lãnh đạo nổi bật",
+        "Phúc Đức": "Quyền lực từ nền tảng gia đình/dòng họ",
+        "Quan Lộc": "Làm thủ lĩnh, công danh nổi bật",
+        "Phu Thê": "Dễ kiểm soát bạn đời, xung đột",
+        "Tử Tức": "Con tài năng hoặc bị áp đặt"
+    },
+    "strengths": "Quyết đoán, tự tin, bản lĩnh, khả năng lãnh đạo bẩm sinh, phù hợp vị trí quản lý",
+    "weaknesses": "Tự cao, cái tôi lớn, thiếu mềm mỏng (nếu thiếu Hóa Lộc), dễ gây xung đột",
+    "semantic_tags": [
+        "hóa quyền tử vi", "phân tích quyền lực", "tứ hóa", "lãnh đạo", 
+        "cách cục hỗ trợ", "biện giải tổ hợp sao", "thành công công danh"
+    ],
+    "usage": "Nguồn cho vector store chatbot/phân tích Tử Vi về Hóa Quyền, phục vụ truy vấn về đặc trưng, ưu/nhược điểm, tổ hợp sao, luận các cung trọng yếu",
+    "date": 1719705600
+}

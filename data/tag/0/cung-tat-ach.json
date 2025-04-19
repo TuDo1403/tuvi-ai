@@ -1,0 +1,23 @@
+
+{
+    "topic": "Phân Tích Cung Tật Ách Theo Tử Vi",
+    "language": "vi",
+    "category": "Astrology, Vietnamese, Destiny Analysis, Health",
+    "subject": "Tử Vi - Cung Tật Ách",
+    "date": 1709472000,
+    "region": "Vietnam",
+    "keywords": "Cung Tật Ách, bệnh tật, sức khỏe, ngũ hành, tử vi, sao xấu, hóa giải hạn, hình tướng, cách chết, dự đoán bệnh lý, tâm lý nội tại",
+    "audience": "Người học tử vi về sức khỏe, bệnh tật, mệnh vận nội tâm",
+    "key_concepts": "Cung Tật Ách, bệnh lý theo ngũ hành, phân tích bệnh qua sao, nhân sinh quan ẩn, vai trò sao cứu giải, kết cuộc đời",
+    "structure": "Chỉ báo sức khỏe, loại bệnh ngũ hành, nhân sinh quan, hình tướng, sao bệnh/cứu giải, vai trò cung mệnh, phương pháp hóa giải, ví dụ, lưu ý thực hành",
+    "notable_entities": "Cung Tật Ách, Mệnh, Ngũ Hành, Tử Vi, Liêm Trinh, Không Kiếp, Song Hao, Thiên Hình, Thiên Giải, Song Lộc, Đà La",
+    "semantic_tags": "bệnh tật, ngũ hành, dự báo sức khỏe, tử vi, hình tướng, hóa giải, vận hạn, tâm lý nội tại, sao xấu, sao cứu giải",
+    "vectorstore_usage": [
+        "Truy vấn dự đoán sức khỏe, bệnh lý qua tử vi",
+        "Tra cứu ảnh hưởng sao xấu/tốt và cách hóa giải",
+        "Tìm kiếm ví dụ về bệnh trong cung Tật Ách",
+        "So sánh tác động các sao và hóa giải hạn nặng cung Tật"
+    ],
+    "document_type": "lesson, knowledge base, reference",
+    "summary": "Phân tích chi tiết cung Tật Ách: chỉ báo bệnh, ngũ hành, tâm lý, cách chết, vai trò sao cứu giải và lưu ý thực hành trong dự đoán sức khỏe theo tử vi."
+}

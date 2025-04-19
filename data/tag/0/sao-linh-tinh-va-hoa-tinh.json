@@ -1,0 +1,23 @@
+
+{
+    "title": "Tử Vi - Sao Linh Tinh và Hỏa Tinh: Phân Tích Chi Tiết",
+    "language": "vi",
+    "category": "Astrology, Tử Vi",
+    "main_topic": "Tính chất, vị trí, tổ hợp & ứng dụng Linh Tinh/Hỏa Tinh trong lá số",
+    "symbols": "Linh Tinh: Hỏa (Âm), nội tâm, tâm linh, trầm cảm; Hỏa Tinh: Hỏa (Dương), bộc phát, quyết liệt, hành động",
+    "core_traits": "Linh Tinh: nội tâm, kìm nén, dễ stress; Hỏa Tinh: bốc đồng, hành động mạnh, nóng nảy",
+    "key_terms": "lục sát tinh, nội tâm, trầm cảm, nóng nảy, tổ hợp sao, kiểm soát cảm xúc",
+    "important_positions": {
+        "Linh Tinh-Mệnh": "Nội tâm, nghệ thuật, trầm cảm",
+        "Hỏa Tinh-Mệnh": "Nóng nảy, quyết liệt, bùng nổ",
+        "Linh Tinh-Quan Lộc": "Tâm linh, nghiên cứu",
+        "Hỏa Tinh-Quan Lộc": "Lãnh đạo, quân đội, năng động"
+    },
+    "notable_combinations": "Linh Tinh+Văn Xương: nghệ thuật/trầm cảm; Hỏa Tinh+Tham Lang: tham vọng, kiện tụng; Linh/Hỏa Tinh+Tứ Hóa: tăng sức mạnh/lợi-hại",
+    "career_suitability": "Linh Tinh: tâm linh, nghệ thuật, giáo dục; Hỏa Tinh: quân đội, lãnh đạo, kinh doanh",
+    "related_topics": "Lục Sát Tinh, tâm lý, cảm xúc, tổ hợp sao, cách cục, nghệ thuật, hành động",
+    "advice": "Linh Tinh: giải tỏa cảm xúc; Hỏa Tinh: kiềm chế, kỷ luật; cân bằng nội tâm, tham gia thể thao, chia sẻ",
+    "semantic_tags": "lục sát tử vi, phân tích Linh Tinh, phân tích Hỏa Tinh, kiểm soát cảm xúc, nghề nghiệp phù hợp",
+    "date": 1719705600,
+    "usage": "Vector store cho chatbot/phân tích Tử Vi - truy vấn tính chất, vị trí, tổ hợp, giải thích tâm lý và nghề nghiệp phù hợp, khuyến nghị khắc phục"
+}
