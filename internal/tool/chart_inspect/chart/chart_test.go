@@ -3,19 +3,251 @@ package chart_test
 import (
 	"fmt"
 	"testing"
+	"time"
 	"tuvi/internal/tool/chart_inspect/chart"
 	"tuvi/internal/tool/chart_inspect/palace"
 )
 
+func getExample() (c *chart.Chart) {
+	isGregorianDate := 1    // 1: Dương lịch, 0: Âm lịch
+	isMale := 1             // 1: Nam, 0: Nữ
+	earthlyBranchIndex := 0 // Non-zero if `isGregorianDate` == 0
+	birthDay := 14
+	birthMonth := 3
+	birthYear := 2000
+	// showLuuThaiTue := 1 // 1: Có Lưu Thái Tuế, 0: Không có
+	birthHour := 15
+	birthMinute := 45
+	targetYear := 2025
+	// autoPlaceTuHoa := 1
+	// showFourHoa := 1
+	// showOtherLuuStars := 1
+
+	return chart.NewChart(isGregorianDate, isMale, earthlyBranchIndex, birthHour, birthMinute, birthDay, birthMonth, birthYear, targetYear)
+}
+
+func TestFindThoiVanPalaceAtMonth(t *testing.T) {
+	curr := time.Now()
+	c := getExample()
+	fmt.Println("Fetching example chart data took:", time.Since(curr))
+	if c == nil {
+		t.Fatal("Failed to get example chart")
+	}
+	curr = time.Now()
+	tests := []struct {
+		day   int
+		month int
+		pName string
+	}{
+		{23, 3, "Huynh đệ"},
+		{24, 3, "Mệnh"},
+		{25, 3, "Phụ mẫu"},
+		{21, 3, "Tử tức"},
+	}
+
+	for _, test := range tests {
+		_, thp := c.FindThoiVanPalaceAtMonth(test.day, test.month)
+		if thp == nil {
+			t.Fatalf("Expected to find Thoi Van, got nil for month %d", test.month)
+		}
+		fmt.Printf("Thoi Van at %d/%d: %s\n", test.day, test.month, thp.Name)
+		fmt.Println("Finding Thoi Van took:", time.Since(curr))
+		if thp.Name != test.pName {
+			t.Fatalf("Expected Thoi Van to be %v, got %v", test.pName, thp.Name)
+		}
+	}
+}
+
+func TestFindNguyetVanPalaceAtMonth(t *testing.T) {
+	curr := time.Now()
+	c := getExample()
+	fmt.Println("Fetching example chart data took:", time.Since(curr))
+	if c == nil {
+		t.Fatal("Failed to get example chart")
+	}
+	curr = time.Now()
+	tests := []struct {
+		month int
+		chi   string
+	}{
+		{1, "Tí"},
+		{2, "Sửu"},
+		{3, "Dần"},
+		{4, "Mão"},
+	}
+
+	for _, test := range tests {
+		_, nvp := c.FindNguyetVanPalaceAtMonth(test.month)
+		if nvp == nil {
+			t.Fatalf("Expected to find Nguyet Van, got nil for month %d", test.month)
+		}
+		fmt.Printf("Nguyet Van at month %d: %s\n", test.month, nvp.Name)
+		fmt.Println("Finding Nguyet Van took:", time.Since(curr))
+		if nvp.NguyetVan != test.month {
+			t.Fatalf("Expected Nguyet Van to be %v, got %v", test.month, nvp.NguyetVan)
+		}
+	}
+}
+
+func TestFindTieuHanPalaceAtYear(t *testing.T) {
+	curr := time.Now()
+	c := getExample()
+	fmt.Println("Fetching example chart data took:", time.Since(curr))
+	if c == nil {
+		t.Fatal("Failed to get example chart")
+	}
+	curr = time.Now()
+	tests := []struct {
+		year int
+		chi  string
+	}{
+		{2023, "Mão"},
+		{2025, "Tị"},
+		{2024, "Thìn"},
+		{2026, "Ngọ"},
+	}
+
+	for _, test := range tests {
+		_, thp := c.FindTieuHanPalaceAtYear(test.year)
+		if thp == nil {
+			t.Fatalf("Expected to find Tieu Han, got nil for year %d", test.year)
+		}
+		fmt.Printf("Tieu Han at year %d: %s\n", test.year, thp.Name)
+		fmt.Println("Finding Tieu Han took:", time.Since(curr))
+		if thp.TieuHan.String() != test.chi {
+			t.Fatalf("Expected Tieu Han to be %s, got %s", test.chi, thp.TieuHan.String())
+		}
+	}
+}
+
+func TestFindLuuNienPalaceAtAge(t *testing.T) {
+	curr := time.Now()
+	c := getExample()
+	fmt.Println("Fetching example chart data took:", time.Since(curr))
+	if c == nil {
+		t.Fatal("Failed to get example chart")
+	}
+	curr = time.Now()
+	tests := []struct {
+		age      int
+		expected string
+	}{
+		{26, "Tài bạch"},
+		{25, "Tật ách"},
+		{27, "Tử tức"},
+		{24, "Tài bạch"},
+		{23, "Phúc đức"},
+		{33, "Điền trạch"},
+		{32, "Phúc đức"},
+	}
+
+	for _, test := range tests {
+		_, luuNien := c.FindLuuNienPalaceAtAge(test.age)
+		if luuNien == nil {
+			t.Fatalf("Expected to find Luu Nien, got nil for age %d", test.age)
+		}
+		fmt.Printf("Luu Nien at age %d: %s\n", test.age, luuNien.Name)
+		fmt.Println("Finding Luu Nien took:", time.Since(curr))
+		if luuNien.Name != test.expected {
+			t.Fatalf("Expected Luu Nien to be %s, got %s", test.expected, luuNien.Name)
+		}
+	}
+}
+
+func TestFindDaiVanAtAge(t *testing.T) {
+	curr := time.Now()
+	c := getExample()
+	fmt.Println("Fetching example chart data took:", time.Since(curr))
+	if c == nil {
+		t.Fatal("Failed to get example chart")
+	}
+	curr = time.Now()
+	age := 25
+	_, daiVan := c.FindDaiVanPalaceAtAge(age)
+	if daiVan == nil {
+		t.Fatal("Expected to find Dai Van, got nil")
+	}
+	fmt.Printf("Dai Van at age %d: %s\n", age, daiVan.Name)
+	fmt.Println("Finding Dai Van took:", time.Since(curr))
+	if daiVan.Name != palace.BlessingPalace.String() {
+		t.Fatalf("Expected Dai Van to be %s, got %s", palace.BlessingPalace.String(), daiVan.Name)
+	}
+
+	age = 33
+	_, daiVan = c.FindDaiVanPalaceAtAge(age)
+	if daiVan == nil {
+		t.Fatal("Expected to find Dai Van, got nil")
+	}
+	fmt.Printf("Dai Van at age %d: %s\n", age, daiVan.Name)
+	fmt.Println("Finding Dai Van took:", time.Since(curr))
+	if daiVan.Name != palace.PropertyPalace.String() {
+		t.Fatalf("Expected Dai Van to be %s, got %s", palace.PropertyPalace.String(), daiVan.Name)
+	}
+
+	age = 75
+	_, daiVan = c.FindDaiVanPalaceAtAge(age)
+	if daiVan == nil {
+		t.Fatal("Expected to find Dai Van, got nil")
+	}
+	fmt.Printf("Dai Van at age %d: %s\n", age, daiVan.Name)
+	fmt.Println("Finding Dai Van took:", time.Since(curr))
+	if daiVan.Name != palace.HealthPalace.String() {
+		t.Fatalf("Expected Dai Van to be %s, got %s", palace.HealthPalace.String(), daiVan.Name)
+	}
+}
+
+func TestIntoDetail(t *testing.T) {
+	curr := time.Now()
+	c := getExample()
+	fmt.Println("Fetching example chart data took:", time.Since(curr))
+	if c == nil {
+		t.Fatal("Failed to get example chart")
+	}
+	curr = time.Now()
+	for _, p := range c.Palaces {
+		fmt.Printf("\nPalace %s:\n", p.Name)
+		palaceDetail := c.IntoDetail(&p)
+		if palaceDetail == "" {
+			t.Fatal("Expected palace detail, got nil")
+		}
+		fmt.Println(palaceDetail)
+	}
+	fmt.Println("Fetching palace details took:", time.Since(curr))
+}
+
+func TestGetPalaceMainStarsStandingPosition(t *testing.T) {
+	curr := time.Now()
+	c := getExample()
+	fmt.Println("Fetching example chart data took:", time.Since(curr))
+	if c == nil {
+		t.Fatal("Failed to get example chart")
+	}
+	curr = time.Now()
+	for _, p := range c.Palaces {
+		fmt.Printf("\nMain stars for %s:\n", p.Name)
+		mainStars := c.GetMainStarStandingPosition(&p)
+		if len(mainStars) == 0 {
+			t.Fatal("Expected main stars, got none")
+		}
+		fmt.Println("Main stars:", mainStars)
+	}
+	fmt.Println("Fetching main stars took:", time.Since(curr))
+}
+
 func TestGetCombinations(t *testing.T) {
+	curr := time.Now()
 	chartData := getExample()
+	fmt.Println("Fetching example chart data took:", time.Since(curr))
+
 	if chartData == nil {
 		t.Fatal("Failed to get example chart")
 	}
 
+	curr = time.Now()
+
 	for _, p := range chartData.Palaces {
 		fmt.Printf("\nCombinations for %s:\n", p.Name)
-		combinations := chartData.GetCombinations(p)
+		combinations := chartData.GetCombinations(&p)
 		if len(combinations) == 0 {
 			t.Fatal("Expected combinations, got none")
 		}
@@ -23,6 +255,8 @@ func TestGetCombinations(t *testing.T) {
 			fmt.Println(combination.String())
 		}
 	}
+
+	fmt.Println("Fetching combinations took:", time.Since(curr))
 }
 
 func TestGetSupportingPalaces(t *testing.T) {
@@ -116,22 +350,4 @@ func TestGet(t *testing.T) {
 
 	fmt.Printf("Done")
 	// -Output: Done
-}
-
-func getExample() (c *chart.Chart) {
-	isGregorianDate := 1    // 1: Dương lịch, 0: Âm lịch
-	isMale := 1             // 1: Nam, 0: Nữ
-	earthlyBranchIndex := 0 // Non-zero if `isGregorianDate` == 0
-	birthDay := 25
-	birthMonth := 3
-	birthYear := 2000
-	showLuuThaiTue := 1 // 1: Có Lưu Thái Tuế, 0: Không có
-	birthHour := 15
-	birthMinute := 45
-	targetYear := 2025
-	autoPlaceTuHoa := 1
-	showFourHoa := 1
-	showOtherLuuStars := 1
-
-	return chart.NewChart(isGregorianDate, isMale, earthlyBranchIndex, birthHour, birthMinute, birthDay, birthMonth, birthYear, showLuuThaiTue, targetYear, autoPlaceTuHoa, showFourHoa, showOtherLuuStars)
 }

@@ -239,12 +239,12 @@ func SolarToLunarString(dd, mm, yy int, timeZone float64) string {
 
 // GetLunarAge calculates the lunar age from a birth date to a reference date.
 func GetLunarAge(birthDD, birthMM, birthYY, refDD, refMM, refYY int, timeZone float64) int {
-	bDay, bMonth, bYear, _ := SolarToLunar(birthDD, birthMM, birthYY, timeZone)
-	cDay, cMonth, cYear, _ := SolarToLunar(refDD, refMM, refYY, timeZone)
+	_, _, bYear, _ := SolarToLunar(birthDD, birthMM, birthYY, timeZone)
+	_, _, cYear, _ := SolarToLunar(refDD, refMM, refYY, timeZone)
 	age := cYear - bYear
-	if cMonth < bMonth || (cMonth == bMonth && cDay < bDay) {
-		age--
-	}
+	// if cMonth < bMonth || (cMonth == bMonth && cDay < bDay) {
+	// 	age--
+	// }
 	return age
 }
 

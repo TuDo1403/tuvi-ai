@@ -1,38 +1,38 @@
 package palace
 
 import (
-	"tuvi/internal/tool/chart_inspect/earth_branch"
+	"tuvi/internal/tool/chart_inspect/chi"
 	"tuvi/internal/tool/chart_inspect/star"
 )
 
 type Palace struct {
-	Name          string           `json:"Name"`
-	Than          int              `json:"Than"`
-	DaiVan        int              `json:"SoCuc"`
-	Tuan          int              `json:"Tuan"`
-	Triet         int              `json:"Triet"`
-	LuuTuan       int              `json:"LuuTuan"`
-	LuuTriet      int              `json:"LuuTriet"`
-	NChinhTinh    int              `json:"nChinhTinh"`
-	MainStars     []star.Star      `json:"ChinhTinh"`
-	NSaoTot       int              `json:"nSaoTot"`
-	Saotot        []star.Star      `json:"Saotot"`
-	NSaoXau       int              `json:"nSaoXau"`
-	Saoxau        []star.Star      `json:"Saoxau"`
-	TrangSinh     string           `json:"TrangSinh"`
-	TrangSinhNH   int              `json:"TrangSinhNH"`
-	NguyetVan     int              `json:"ThangHan"`
-	LuuDaiHan     int              `json:"LuuDaiHan"`
-	LuuDaiHanTen  string           `json:"LuuDaiHanTen"`
-	LuuTieuHanTen string           `json:"LuuTieuHanTen"`
-	LocNhap       *string          `json:"LocNhap,omitempty"`
-	KyNhap        *string          `json:"KyNhap,omitempty"`
-	QuyenNhap     *string          `json:"QuyenNhap,omitempty"`
-	KhoaNhap      *string          `json:"KhoaNhap,omitempty"`
-	TieuHan       earth_branch.Chi `json:"TieuHan"`
-	CanCung       int              `json:"CanCung"`
-	ChiCung       int              `json:"ChiCung"`
-	NguHanhCung   int              `json:"NguHanhCung"`
+	Name          string      `json:"Name"`
+	Than          int         `json:"Than"`
+	DaiVan        int         `json:"SoCuc"`
+	Tuan          int         `json:"Tuan"`
+	Triet         int         `json:"Triet"`
+	LuuTuan       int         `json:"LuuTuan"`
+	LuuTriet      int         `json:"LuuTriet"`
+	NChinhTinh    int         `json:"nChinhTinh"`
+	MainStars     []star.Star `json:"ChinhTinh"`
+	NSaoTot       int         `json:"nSaoTot"`
+	Saotot        []star.Star `json:"Saotot"`
+	NSaoXau       int         `json:"nSaoXau"`
+	Saoxau        []star.Star `json:"Saoxau"`
+	TrangSinh     string      `json:"TrangSinh"`
+	TrangSinhNH   int         `json:"TrangSinhNH"`
+	NguyetVan     int         `json:"ThangHan"`
+	LuuDaiHan     int         `json:"LuuDaiHan"`
+	LuuDaiHanTen  string      `json:"LuuDaiHanTen"`
+	LuuTieuHanTen string      `json:"LuuTieuHanTen"`
+	LocNhap       *string     `json:"LocNhap,omitempty"`
+	KyNhap        *string     `json:"KyNhap,omitempty"`
+	QuyenNhap     *string     `json:"QuyenNhap,omitempty"`
+	KhoaNhap      *string     `json:"KhoaNhap,omitempty"`
+	TieuHan       chi.Chi     `json:"TieuHan"`
+	CanCung       int         `json:"CanCung"`
+	ChiCung       int         `json:"ChiCung"`
+	NguHanhCung   int         `json:"NguHanhCung"`
 }
 
 type PalaceType int
@@ -72,9 +72,13 @@ var (
 
 func (pt PalaceType) String() string {
 	if name, ok := palaceNames[pt]; ok {
-		return "Cung " + name
+		return name
 	}
 	return ""
+}
+
+func (p *Palace) IsThan() bool {
+	return p.Than == 1
 }
 
 func (p *Palace) GetFlyingStars() []star.Star {

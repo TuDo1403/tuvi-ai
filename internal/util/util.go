@@ -3,12 +3,11 @@ package util
 import (
 	"context"
 	"encoding/json"
-	"slices"
-	"strings"
-
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/packages/pagination"
 	"github.com/openai/openai-go/responses"
+	"strings"
+	"sync"
 )
 
 func GenerateResponse(ctx context.Context, client *openai.Client, instruction, query, model, prvResponseId string) (resp string, respId string, err error) {
@@ -122,29 +121,82 @@ func RemoveVietnameseAccents(s string) string {
 }
 
 // Combine generates all combinations of r elements from the input slice.
+// Optimized with goroutines at the top level.
 func Combine[T comparable](input []T, r int) [][]T {
-	var result [][]T
+	n := len(input)
+	if r > n || r <= 0 {
+		return nil
+	}
 
-	var helper func(start int, comb []T)
-	helper = func(start int, comb []T) {
-		if len(comb) == r {
-			// Make a copy to avoid reference issues
-			combCopy := slices.Clone(comb)
-			result = append(result, combCopy)
+	var result [][]T
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+
+	// seqHelper performs the remaining selections sequentially.
+	var seqHelper func(start, idx int, comb []T)
+	seqHelper = func(start, idx int, comb []T) {
+		if idx == r {
+			tmp := make([]T, r)
+			copy(tmp, comb)
+			mu.Lock()
+			result = append(result, tmp)
+			mu.Unlock()
 			return
 		}
-		for i := start; i < len(input); i++ {
-			helper(i+1, append(comb, input[i]))
+		limit := n - (r - idx) + 1
+		for i := start; i < limit; i++ {
+			comb[idx] = input[i]
+			seqHelper(i+1, idx+1, comb)
 		}
 	}
 
-	helper(0, []T{})
+	// At the top level, spawn a goroutine for each initial element.
+	limit := n - r + 1
+	for i := 0; i < limit; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			localComb := make([]T, r)
+			localComb[0] = input[i]
+			seqHelper(i+1, 1, localComb)
+		}(i)
+	}
+
+	wg.Wait()
 	return result
 }
 
-func Match[T ~[][]E, E comparable](a T, b []E, cmpFn func(a, b []E) bool) bool {
+func Join(delimiter string, a ...string) string {
+	var sb strings.Builder
+	for i, str := range a {
+		if i > 0 {
+			sb.WriteString(delimiter)
+		}
+		sb.WriteString(str)
+	}
+	return sb.String()
+}
+
+// func BinarySearch[T ~[]E, E any, U comparable](arr T, target U, cmp func(a E, b U) int) int {
+// 	low, high := 0, len(arr)-1
+// 	for low <= high {
+// 		mid := low + (high-low)/2
+// 		compare := cmp(arr[mid], target)
+// 		if compare == 0 {
+// 			return mid
+// 		}
+// 		if compare < 0 {
+// 			low = mid + 1
+// 		} else {
+// 			high = mid - 1
+// 		}
+// 	}
+// 	return -1
+// }
+
+func Match[T ~[][]E, E comparable](a T, b []E, opt any, cmpFn func(a, b []E, opt any) bool) bool {
 	for _, item := range a {
-		if cmpFn(item, b) {
+		if cmpFn(item, b, opt) {
 			return true
 		}
 	}

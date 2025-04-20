@@ -232,7 +232,7 @@ func TestGPTApi(t *testing.T) {
 	})
 
 	t.Run("SemanticSearch", func(t *testing.T) {
-		userQuery := "Mệnh có nhiều sát tinh đến vận sát phá tham thì sao?"
+		userQuery := "Vô chính diệu sát tinh độc thủ hợp hành với mệnh thì sao?"
 		vsId := "vs_6803b810c2ec8191a0f2ae8d5477657f"
 
 		res, err := client.VectorStores.Search(ctx, vsId, openai.VectorStoreSearchParams{
