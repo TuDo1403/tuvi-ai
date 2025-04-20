@@ -1,4 +1,4 @@
-package chart
+package element
 
 type Element int
 
@@ -9,6 +9,7 @@ const (
 	METAL
 	EARTH
 	FIRE
+	UNKNOWN
 )
 
 var elementName = map[Element]string{

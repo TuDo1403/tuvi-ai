@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
 	"time"
-
-	// "testing"
+	"tuvi/internal/util"
 
 	"github.com/joho/godotenv"
 	"github.com/openai/openai-go"
@@ -16,24 +16,29 @@ import (
 )
 
 func TestGPTApi(t *testing.T) {
+	cwd, _ := os.Getwd()
+	fmt.Println("Current working directory:", cwd)
+
+	// Load environment variables from .env file
+	err := godotenv.Load("../.env")
+	if err != nil {
+		fmt.Println("Failed to load .env file", "err", err)
+	}
+
+	apiKey, ok := os.LookupEnv("OPENAI_API_KEY")
+	if !ok {
+		fmt.Println("OPENAI_API_KEY not set in environment variables")
+		return
+	}
+
+	client := openai.NewClient(
+		option.WithAPIKey(apiKey),
+	)
+	ctx := context.Background()
+	interval := 15 * time.Second
+
 	t.Run("PreprocessKnowledge", func(t *testing.T) {
-		// Load environment variables from .env file
-		err := godotenv.Load()
-		if err != nil {
-			fmt.Println("Failed to load .env file", "err", err)
-		}
-
-		apiKey, ok := os.LookupEnv("OPENAI_API_KEY")
-		if !ok {
-			fmt.Println("OPENAI_API_KEY not set in environment variables")
-			return
-		}
-
-		ctx := context.Background()
-		client := openai.NewClient(
-			option.WithAPIKey(apiKey),
-		)
-		queriesPath := "attribute/"
+		queriesPath := "../data/tag/0/"
 		// Get all files in the directory
 		files, err := os.ReadDir(queriesPath)
 		if err != nil {
@@ -53,7 +58,7 @@ func TestGPTApi(t *testing.T) {
 			}
 			queries = append(queries, string(fileBytes))
 		}
-		instructionBytes, err := os.ReadFile("cmd/instruction.txt")
+		instructionBytes, err := os.ReadFile("./instruction.txt")
 		if err != nil {
 			fmt.Println("Error reading instruction file:", err)
 			return
@@ -62,15 +67,15 @@ func TestGPTApi(t *testing.T) {
 		id := ""
 
 		for i, question := range queries {
-			if i <= 13 {
+			if i <= 23 {
 				continue
 			}
-			if i >= 52 {
-				fmt.Println("Skipping file from", i)
-				break
-			}
-			fmt.Printf("Sleeping for 1 seconds before processing file %d\n", i)
-			time.Sleep(18 * time.Second)
+			// if i >= 52 {
+			// 	fmt.Println("Skipping file from", i)
+			// 	break
+			// }
+			fmt.Printf("Sleeping for %v seconds before processing file %d\n", interval.String(), i)
+			time.Sleep(interval)
 
 			param := responses.ResponseNewParams{
 				Input:           responses.ResponseNewParamsInputUnion{OfString: openai.String(question)},
@@ -111,7 +116,7 @@ func TestGPTApi(t *testing.T) {
 			fmt.Println("Response ID:", id, "Processed:", i+1, "/", len(queries))
 
 			// Save the complete text to a file
-			outputFilePath := fmt.Sprintf("attribute/%s", files[i].Name())
+			outputFilePath := fmt.Sprintf("../data/tag/latest/%s", files[i].Name())
 			err = os.WriteFile(outputFilePath, []byte(completeText), 0644)
 			if err != nil {
 				fmt.Println("Error writing to file:", err)
@@ -123,18 +128,141 @@ func TestGPTApi(t *testing.T) {
 	})
 
 	t.Run("VectorStore", func(t *testing.T) {
-		// Load environment variables from .env file
-		err := godotenv.Load()
-		if err != nil {
-			fmt.Println("Failed to load .env file", "err", err)
-		}
+		attrPath := "../data/tag/latest/"
+		dtPath := "../data/preprocessed/0/"
 
-		apiKey, ok := os.LookupEnv("OPENAI_API_KEY")
-		if !ok {
-			fmt.Println("OPENAI_API_KEY not set in environment variables")
+		// Get all files in the directory
+		attrs, err := os.ReadDir(attrPath)
+		if err != nil {
+			fmt.Println("Error reading directory:", err)
+			return
+		}
+		files, err := os.ReadDir(dtPath)
+		if err != nil {
+			fmt.Println("Error reading directory:", err)
 			return
 		}
 
-		fmt.Print("OPENAI_API_KEY: ", apiKey, "\n")
+		// vs, err := client.VectorStores.New(ctx, openai.VectorStoreNewParams{
+		// 	ChunkingStrategy: openai.FileChunkingStrategyParamUnion{
+		// 		OfAuto: &openai.AutoFileChunkingStrategyParam{},
+		// 	},
+		// 	Name: openai.String("tu vi knowledge"),
+		// })
+		// if err != nil {
+		// 	var apierr *openai.Error
+		// 	if errors.As(err, &apierr) {
+		// 		t.Log(string(apierr.DumpRequest(true)))
+		// 	}
+		// 	t.Fatalf("err should be nil: %s", err.Error())
+		// }
+
+		// vsId := vs.ID
+		vsId := "vs_6803b810c2ec8191a0f2ae8d5477657f"
+		fmt.Println("VectorStore ID:", vsId)
+
+		for i, file := range files {
+			if i <= 38 {
+				continue
+			}
+
+			if file.IsDir() {
+				continue
+			}
+
+			fmt.Println("Processing file:", file.Name(), "with index", i)
+
+			rdr, err := os.Open(dtPath + file.Name())
+			if err != nil {
+				t.Fatalf("err should be nil: %s", err.Error())
+			}
+			fileParam := openai.FileNewParams{
+				File:    rdr,
+				Purpose: openai.FilePurposeAssistants,
+			}
+
+			file, err := client.VectorStores.Files.UploadAndPoll(ctx, vsId, fileParam, 100)
+
+			if err != nil {
+				var apierr *openai.Error
+				if errors.As(err, &apierr) {
+					t.Log(string(apierr.DumpRequest(true)))
+				}
+				t.Fatalf("err should be nil: %s", err.Error())
+			}
+			if file == nil {
+				t.Fatalf("file should not be nil")
+			}
+			if file.ID == "" {
+				t.Fatalf("file.ID should not be empty")
+			}
+			if file.VectorStoreID != vsId {
+				t.Fatalf("file.VectorStoreID should be %s, but got %s", vsId, file.VectorStoreID)
+			}
+			fmt.Println("File ID:", file.ID)
+
+			rawAttr, err := os.ReadFile(attrPath + attrs[i].Name())
+			if err != nil {
+				t.Fatalf("Failed to read file: %v", err)
+			}
+			var attr map[string]openai.VectorStoreFileUpdateParamsAttributeUnion
+			err = util.JsonObj2KeyValueMap(rawAttr, &attr)
+			if err != nil {
+				t.Fatalf("Failed to unmarshal JSON: %v", err)
+			}
+
+			res, err := client.VectorStores.Files.Update(ctx, vsId, file.ID, openai.VectorStoreFileUpdateParams{Attributes: attr})
+			if err != nil {
+				var apierr *openai.Error
+				if errors.As(err, &apierr) {
+					t.Log(string(apierr.DumpRequest(true)))
+				}
+				t.Fatalf("err should be nil: %s", err.Error())
+			}
+			if res == nil {
+				t.Fatalf("res should not be nil")
+			}
+			if res.ID != file.ID {
+				t.Fatalf("res.ID should be %s, but got %s", file.ID, res.ID)
+			}
+			if res.VectorStoreID != vsId {
+				t.Fatalf("res.VectorStoreID should be %s, but got %s", vsId, res.VectorStoreID)
+			}
+		}
+	})
+
+	t.Run("SemanticSearch", func(t *testing.T) {
+		userQuery := "Mệnh có nhiều sát tinh đến vận sát phá tham thì sao?"
+		vsId := "vs_6803b810c2ec8191a0f2ae8d5477657f"
+
+		res, err := client.VectorStores.Search(ctx, vsId, openai.VectorStoreSearchParams{
+			Query: openai.VectorStoreSearchParamsQueryUnion{
+				OfString: openai.String(userQuery),
+			}})
+
+		if err != nil {
+			var apierr *openai.Error
+			if errors.As(err, &apierr) {
+				t.Log(string(apierr.DumpRequest(true)))
+			}
+			t.Fatalf("err should be nil: %s", err.Error())
+		}
+		if res == nil {
+			t.Fatalf("res should not be nil")
+		}
+
+		content, err := util.FormatVectorSearchResponse(res)
+		if err != nil {
+			t.Fatalf("err should be nil: %s", err.Error())
+		}
+
+		// fmt.Println("Search results:", content)
+		instruction := fmt.Sprintf("User query: %s\n Produce a concise answer to the query based on the provided sources. Don't ever guess. Use the provided knowledge.", userQuery)
+
+		response, _, err := util.GenerateResponse(ctx, &client, instruction, content, "gpt-4.1", "")
+		if err != nil {
+			t.Fatalf("err should be nil: %s", err.Error())
+		}
+		print(response)
 	})
 }
