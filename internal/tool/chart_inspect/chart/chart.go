@@ -2,17 +2,23 @@ package chart
 
 import (
 	"encoding/json"
+	"github.com/ethereum/go-ethereum/log"
+
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 	"tuvi/internal/tool/chart_inspect/chi"
 	"tuvi/internal/tool/chart_inspect/element"
 	"tuvi/internal/tool/chart_inspect/palace"
 	"tuvi/internal/tool/chart_inspect/star"
+	"tuvi/internal/tool/lunar_solar"
 	"tuvi/internal/util"
 )
+
+type UserInfo struct {
+	solar, male, chi, hh, mm, DD, MM, YY, targetYear int
+}
 
 type Chart struct {
 	Info struct {
@@ -49,7 +55,8 @@ type Chart struct {
 		LaiNhanCung    string          `json:"LaiNhanCung"`
 		NguyenThan     string          `json:"NguyenThan"`
 	} `json:"Info"`
-	Palaces []palace.Palace `json:"Cac_cung"`
+	Palaces  []palace.Palace `json:"Cac_cung"`
+	userInfo UserInfo
 }
 
 func NewChart(solar, male, chi, hh, mm, DD, MM, YY, targetYear int) *Chart {
@@ -66,41 +73,106 @@ func NewChart(solar, male, chi, hh, mm, DD, MM, YY, targetYear int) *Chart {
 	// Create a new GET request
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		log.Fatal("Error creating request", "error", err)
+		log.Crit("Error creating request", "error", err)
 	}
 
 	// Send the request
 	resp, err := client.Do(req)
 	if err != nil {
-		log.Fatal("Error sending request", "error", err)
+		log.Crit("Error sending request", "error", err)
 	}
 	defer resp.Body.Close()
 
 	// Read the response body
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		log.Fatal("Error reading response body", "error", err)
+		log.Crit("Error reading response body", "error", err)
 	}
 
 	// If has StatusCode, return error
 	if resp.StatusCode != http.StatusOK {
-		log.Fatal("Error response status: ", resp.StatusCode)
+		log.Crit("Error response status: ", resp.StatusCode)
 	}
 
 	// Parse the JSON response
 	var parsedResp Chart
 	err = json.Unmarshal(body, &parsedResp)
 	if err != nil {
-		log.Fatal("Error parsing JSON", "error", err)
+		log.Crit("Error parsing JSON", "error", err)
 	}
 
 	parsedResp.markTuanTriet()
+	parsedResp.userInfo = UserInfo{
+		solar:      solar,
+		male:       male,
+		chi:        chi,
+		hh:         hh,
+		mm:         mm,
+		DD:         DD,
+		MM:         MM,
+		YY:         YY,
+		targetYear: targetYear,
+	}
 	return &parsedResp
 }
 
-func (c *Chart) FindPalaceAtMilestone(sdd *int, smm *int, syy *int) *palace.Palace {
-	// TODO: implement palace finding logic
-	return nil
+func (c *Chart) GetChartDetailAtSpecificTime(sdd int, smm int, syy int) (cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail string) {
+	info := c.userInfo
+
+	if syy != info.targetYear && syy != 0 {
+		c = NewChart(info.solar, info.male, info.chi, info.hh, info.mm, info.DD, info.MM, info.YY, syy)
+	}
+	cDetail = c.GetFullChartDetail()
+
+	if syy != 0 {
+		_, dvp := c.FindDaiVanPalaceAtYear(syy)
+		dvDetail = fmt.Sprintf("Đại vận (Kết quả 10 năm thành bại) rơi vào cung %s\n", dvp.Name) + c.IntoDetail(dvp)
+		_, lnp := c.FindLuuNienPalaceAtYear(syy)
+		lnDetail = fmt.Sprintf("Lưu niên (Kết quả 1 năm thành bại) rơi vào cung %s\n", lnp.Name) + c.IntoDetail(lnp)
+		_, thp := c.FindTieuHanPalaceAtYear(syy)
+		thDetail = fmt.Sprintf("Tiểu hạn (Quá trình 1 năm biến động) rơi vào cung %s\n", thp.Name) + c.IntoDetail(thp)
+
+		if c.IsOverlapping(dvp, lnp) {
+			lnDetail = "Đại vận và lưu niên trùng phùng với nhau\n" + lnDetail
+		}
+		if c.IsInTriangle(dvp, lnp) {
+			lnDetail = "Đại vận và lưu niên tam hợp với nhau\n" + lnDetail
+		}
+		if c.IsInTriangle(thp, dvp) {
+			thDetail = "Lưu niên và tiểu hạn tam hợp với nhau\n" + thDetail
+		}
+		if c.IsOverlapping(thp, dvp) {
+			thDetail = "Lưu niên và tiểu hạn trùng phùng với nhau\n" + thDetail
+		}
+	}
+
+	if smm != 0 {
+		_, nvp := c.FindNguyetVanPalaceAtMonth(smm)
+		nvDetail = fmt.Sprintf("Nguyệt vận (Quá trình 1 tháng biến động) rơi vào cung %s\n", nvp.Name) + c.IntoDetail(nvp)
+	}
+
+	if sdd != 0 {
+		_, tvp := c.FindThoiVanPalaceAtMonth(sdd, smm)
+		tvDetail = fmt.Sprintf("Thời vận (Quá trình 1 ngày biến động) rơi vào cung %s\n", tvp.Name) + c.IntoDetail(tvp)
+	}
+
+	return cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail
+}
+
+func (c *Chart) FindDaiVanPalaceAtYear(lyy int) (idx int, p *palace.Palace) {
+	lAge := c.CalcLunarAge(lyy)
+	if lAge < 1 {
+		return -1, nil
+	}
+	return c.FindDaiVanPalaceAtAge(lAge)
+}
+
+func (c *Chart) FindLuuNienPalaceAtYear(lyy int) (idx int, p *palace.Palace) {
+	lAge := c.CalcLunarAge(lyy)
+	if lAge < 1 {
+		return -1, nil
+	}
+	return c.FindLuuNienPalaceAtAge(lAge)
 }
 
 func (c *Chart) FindDaiVanPalaceAtAge(lAge int) (idx int, p *palace.Palace) {
@@ -149,11 +221,10 @@ func (c *Chart) FindThoiVanPalaceAtMonth(ldd, lmm int) (idx int, p *palace.Palac
 	if ldd < 1 || ldd > 31 {
 		return -1, nil
 	}
-	nvi, nvp := c.FindNguyetVanPalaceAtMonth(lmm)
+	nvi, _ := c.FindNguyetVanPalaceAtMonth(lmm)
 	if nvi == -1 {
 		return -1, nil
 	}
-	fmt.Println("Nguyet van palace:", nvp, "Thang", lmm, "Thang got", nvp.NguyetVan)
 	step := ldd - 1
 
 	tvi := (nvi + step) % 12
@@ -183,15 +254,39 @@ func (c *Chart) FindTieuHanPalaceAtYear(lyy int) (idx int, p *palace.Palace) {
 	return -1, nil
 }
 
+func (c *Chart) GetFullChartDetail() string {
+	details := make([]string, 0)
+	for _, p := range c.Palaces {
+		details = append(details, fmt.Sprintf("\nCung %s:\n%s", p.Name, c.IntoDetail(&p)))
+	}
+	return util.Join("\n", details...)
+}
+
 func (c *Chart) IntoDetail(p *palace.Palace) string {
 	mainStarPos := c.GetMainStarStandingPosition(p)
 	combinations := c.GetCombinations(p)
+	refPalace := c.GetSupportingPalaces(p)[1]
+
+	mainCombStr := "Tổ hợp"
+	if refPalace.Name == palace.DestinyPalace.String() || refPalace.Name == palace.WealthPalace.String() || refPalace.Name == palace.CareerPalace.String() {
+		mainCombStr += " Mệnh - Tài - Quan"
+	}
+	if refPalace.Name == palace.ServantsPalace.String() || refPalace.Name == palace.ChildrenPalace.String() || refPalace.Name == palace.ParentsPalace.String() {
+		mainCombStr += " Phụ - Tử - Nô"
+	}
+	if refPalace.Name == palace.BlessingPalace.String() || refPalace.Name == palace.TravelPalace.String() || refPalace.Name == palace.SpousePalace.String() {
+		mainCombStr += " Phúc - Di - Phối"
+	}
+	if refPalace.Name == palace.PropertyPalace.String() || refPalace.Name == palace.HealthPalace.String() || refPalace.Name == palace.BrothersPalace.String() {
+		mainCombStr += " Điền - Tật - Huynh"
+	}
+
 	combStrs := make([]string, len(combinations))
 	for i, comb := range combinations {
 		combStrs[i] = comb.String()
 	}
 
-	return fmt.Sprintf("Chính tinh: %s\nTổ hợp cách: \n- %s\n", mainStarPos, util.Join("\n- ", combStrs...))
+	return fmt.Sprintf("%s\nChính tinh: %s\nTổ hợp cách: \n- %s\n", mainCombStr, mainStarPos, util.Join("\n- ", combStrs...))
 }
 
 func (c *Chart) GetMainStarStandingPosition(p *palace.Palace) string {
@@ -274,7 +369,7 @@ func (c *Chart) PrintAllStars() {
 func (c *Chart) GetCombinations(p *palace.Palace) []star.StarCombination {
 	supportingPalaces := c.GetSupportingPalaces(p)
 	if len(supportingPalaces) != 4 {
-		log.Fatalf("Expected 4 supporting palaces, got %d", len(supportingPalaces))
+		log.Crit("Expected 4 supporting palaces, got %d", len(supportingPalaces))
 	}
 
 	currentStars := supportingPalaces[0].GetFixedStars()
@@ -286,6 +381,41 @@ func (c *Chart) GetCombinations(p *palace.Palace) []star.StarCombination {
 	opposingStars := append(currentStars, supportingPalaces[3].GetFixedStars()...)
 
 	return star.FindCombinations(c.Info.SelfElement, currentStars, opposingStars, supportingStars)
+}
+
+func (c *Chart) IsOverlapping(p1, p2 *palace.Palace) bool {
+	p1Idx := c.indexOf(p1)
+	p2Idx := c.indexOf(p2)
+	if p1Idx == -1 || p2Idx == -1 {
+		return false
+	}
+
+	if p1Idx == p2Idx {
+		return true
+	}
+
+	return false
+}
+
+func (c *Chart) IsInTriangle(p1, p2 *palace.Palace) bool {
+	p1Idx := c.indexOf(p1)
+	p2Idx := c.indexOf(p2)
+	if p1Idx == -1 || p2Idx == -1 {
+		return false
+	}
+
+	if p1Idx == p2Idx {
+		return false
+	}
+
+	pCount := len(c.Palaces)
+	if pCount != 12 {
+		return false
+	}
+
+	oppositeIdx := getOppositeIdx(p1Idx)
+
+	return (p2Idx+2)%pCount == oppositeIdx || (p2Idx+pCount-2)%pCount == oppositeIdx
 }
 
 func (c *Chart) GetSupportingPalaces(p *palace.Palace) []*palace.Palace {
@@ -322,6 +452,15 @@ func (c *Chart) WherePalace(palaceType palace.PalaceType) *palace.Palace {
 	}
 
 	return nil
+}
+
+func (c *Chart) CalcLunarAge(lyy int) int {
+	byy, err := lunar_solar.ParseZodiacYear(c.Info.Nam, 1950, 2125)
+	if err != nil {
+		return -1
+	}
+	lAge := lyy - byy + 1
+	return lAge
 }
 
 func (c *Chart) indexOf(palace *palace.Palace) int {

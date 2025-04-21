@@ -6,6 +6,7 @@ import (
 	"time"
 	"tuvi/internal/tool/chart_inspect/chart"
 	"tuvi/internal/tool/chart_inspect/palace"
+	"tuvi/internal/tool/lunar_solar"
 )
 
 func getExample() (c *chart.Chart) {
@@ -24,6 +25,29 @@ func getExample() (c *chart.Chart) {
 	// showOtherLuuStars := 1
 
 	return chart.NewChart(isGregorianDate, isMale, earthlyBranchIndex, birthHour, birthMinute, birthDay, birthMonth, birthYear, targetYear)
+}
+
+func TestGetChartDetailAtSpecificTime(t *testing.T) {
+	c := getExample()
+	if c == nil {
+		t.Fatal("Failed to get example chart")
+	}
+	// Example date: 21/04/2025 (solar date)
+	day, month, year := 21, 4, 2027
+	sdd, smm, syy, _ := lunar_solar.SolarToLunar(day, month, year, 7.0)
+	fmt.Printf("Lunar date: %d/%d/%d\n", sdd, smm, syy)
+	cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail := c.GetChartDetailAtSpecificTime(sdd, smm, syy)
+	if cDetail == "" || tvDetail == "" || nvDetail == "" || thDetail == "" || lnDetail == "" || dvDetail == "" {
+		t.Fatal("Expected chart details, got nil")
+	}
+
+	// fmt.Printf("Dai Van detail: \n%s\n", dvDetail)
+	// fmt.Printf("Luu Nien detail: \n%s\n", lnDetail)
+	// fmt.Printf("Tieu Han detail: \n%s\n", thDetail)
+
+	fmt.Printf("Chart detail: \n%s\n", cDetail)
+	// fmt.Printf("Nguyet Van detail: \n%s\n", nvDetail)
+	// fmt.Printf("Thoi Van detail: \n%s\n", tvDetail)
 }
 
 func TestFindThoiVanPalaceAtMonth(t *testing.T) {

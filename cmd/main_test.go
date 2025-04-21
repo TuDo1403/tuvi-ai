@@ -7,8 +7,11 @@ import (
 	"os"
 	"testing"
 	"time"
+	"tuvi/internal/agent"
+	"tuvi/internal/tool"
 	"tuvi/internal/util"
 
+	"github.com/ethereum/go-ethereum/log"
 	"github.com/joho/godotenv"
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/option"
@@ -264,5 +267,51 @@ func TestGPTApi(t *testing.T) {
 			t.Fatalf("err should be nil: %s", err.Error())
 		}
 		print(response)
+	})
+}
+
+func TestAgent(t *testing.T) {
+	// Logging setup
+	logger := log.NewLogger(log.NewTerminalHandlerWithLevel(os.Stdout, log.LevelTrace, true))
+	log.SetDefault(logger)
+
+	cwd, _ := os.Getwd()
+	fmt.Println("Current working directory:", cwd)
+
+	// Load environment variables from .env file
+	err := godotenv.Load("../.env")
+	if err != nil {
+		fmt.Println("Failed to load .env file", "err", err)
+	}
+
+	apiKey, ok := os.LookupEnv("OPENAI_API_KEY")
+	if !ok {
+		fmt.Println("OPENAI_API_KEY not set in environment variables")
+		return
+	}
+	client := openai.NewClient(
+		option.WithAPIKey(apiKey),
+	)
+	ctx := context.Background()
+	tool := tool.NewTool()
+
+	t.Run("FunctionCalling", func(t *testing.T) {
+		knlAgent := agent.NewTuviKnowledgeAgent(&client, ctx, nil, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1", 50000)
+		mstAgent := agent.NewTuviMasterAgent(&client, ctx, tool, "o4-mini", 50000)
+
+		tool.RegisterAgent("tuvi_knowledge_agent", knlAgent)
+		tool.RegisterAgent("tuvi_master_agent", mstAgent)
+
+		query, err := os.ReadFile("./input.txt")
+		if err != nil {
+			t.Fatal("Failed to read input file", "err", err)
+		}
+
+		answer, err := mstAgent.ProcessUserQuery(string(query))
+		if err != nil {
+			t.Fatal("Failed to process user query", "err", err)
+		}
+
+		fmt.Println("Answer:", answer)
 	})
 }

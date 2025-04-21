@@ -1,0 +1,69 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"tuvi/internal/tool"
+	"tuvi/internal/util"
+
+	"github.com/ethereum/go-ethereum/log"
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/responses"
+)
+
+type TuviKnowledgeAgent struct {
+	Agent
+}
+
+func NewTuviKnowledgeAgent(client *openai.Client, ctx context.Context, tool *tool.Tool, vectorStoreId string, model string, maxOutputTokens int) *TuviKnowledgeAgent {
+	return &TuviKnowledgeAgent{
+		Agent: *NewAgent(ctx, client, tool, "tuvi_knowledge_agent", make(chan string), false, model, vectorStoreId),
+	}
+}
+
+func (tka *TuviKnowledgeAgent) ProcessUserQuery(query string) (string, error) {
+	log.Debug("[TuviKnowledgeAgent] Processing user query:", "Query", query)
+
+	res, err := tka.client.VectorStores.Search(tka.ctx, tka.vectorStoreId, openai.VectorStoreSearchParams{
+		Query: openai.VectorStoreSearchParamsQueryUnion{
+			OfString: openai.String(query),
+		}})
+
+	if err != nil {
+		var apierr *openai.Error
+		if errors.As(err, &apierr) {
+			log.Crit(string(apierr.DumpRequest(true)))
+		}
+	}
+	if res == nil {
+		log.Crit("Res should not be nil")
+	}
+
+	content, err := util.FormatVectorSearchResponse(res)
+	if err != nil {
+		log.Crit("err should be nil: %s", err.Error())
+	}
+
+	// fmt.Println("Search results:", content)
+	instruction := fmt.Sprintf("User query: %s\n Produce a concise answer to the query based on the provided sources. Don't ever guess. Use the provided knowledge ONLY.", query)
+
+	param := responses.ResponseNewParams{
+		Input:           responses.ResponseNewParamsInputUnion{OfString: openai.String(content)},
+		Instructions:    openai.String(instruction),
+		Model:           tka.model,
+		MaxOutputTokens: tka.maxOutputTokens,
+	}
+
+	synthesizedResp, err := tka.client.Responses.New(tka.ctx, param)
+	if err != nil {
+		return "", err
+	}
+	if synthesizedResp == nil {
+		return "", err
+	}
+
+	log.Debug("[TuviKnowledgeAgent] Synthesized response:", "Response", synthesizedResp.OutputText())
+
+	return synthesizedResp.OutputText(), nil
+}

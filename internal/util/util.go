@@ -194,6 +194,10 @@ func Join(delimiter string, a ...string) string {
 // 	return -1
 // }
 
+func ToString(a int) string {
+	return string(rune(a))
+}
+
 func Match[T ~[][]E, E comparable](a T, b []E, opt any, cmpFn func(a, b []E, opt any) bool) bool {
 	for _, item := range a {
 		if cmpFn(item, b, opt) {
