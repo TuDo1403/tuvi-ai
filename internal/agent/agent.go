@@ -17,6 +17,7 @@ type Agent struct {
 	shouldStream    bool
 	model           string
 	vectorStoreId   string
+	lastResponseId  string
 	maxOutputTokens param.Opt[int64]
 
 	client *openai.Client

@@ -1,128 +1,132 @@
+
 Cung Phụ mẫu:
 Tổ hợp Phụ - Tử - Nô
-Chính tinh: Liêm trinh (V) gặp Tuần cư tại Thân
+Chính tinh: Vô chính diệu gặp Tuần cư tại Thân
 Tổ hợp cách:
+- [Bộ] Song Lộc Triều Viên
 - [Vòng Lộc Tồn] Lộc Tồn
-- [Vòng Thái Tuế] Thái Tuế
-- [Cách] Tử Phủ Vũ Tướng
 - [Vòng Tràng Sinh] Mộc Suy Tuyệt
+- [Vòng Thái Tuế] Thái Tuế
+- [Cách] Cự Nhật
 
 
 Cung Phúc đức:
 Tổ hợp Phúc - Di - Phối
-Chính tinh: Vô chính diệu gặp Tuần cư tại Dậu
+Chính tinh: Thiên phủ (B) gặp Tuần cư tại Dậu
 Tổ hợp cách:
-- [Bộ] Ân Quang Thiên Quý
+- [Bộ] Phủ Phùng Không Xứ
 - [Bộ] Tả Phù Hữu Bật
-- [Bộ] VCD Đắc Nhị Không
 - [Bộ] Tứ Đức
-- [Vòng Tràng Sinh] Thai Đới Bệnh
-- [Cách] Âm Dương Lương
+- [Cách] Phủ Tướng Triều Viên
 - [Vòng Thái Tuế] Đào Không Sát
+- [Vòng Tràng Sinh] Thai Đới Bệnh
 
 
 Cung Điền trạch:
 Tổ hợp Điền - Tật - Huynh
-Chính tinh: Phá quân (Đ) cư tại Tuất
+Chính tinh: Thái âm (M) cư tại Tuất
 Tổ hợp cách:
 - [Vòng Tràng Sinh] Lâm Dưỡng Tử
-- [Cách] Sát Phá Tham
+- [Cách] Cơ Nguyệt Đồng Lương
 - [Bộ] Hỏa Linh Hình Việt
 
 
 Cung Quan lộc:
 Tổ hợp Mệnh - Tài - Quan
-Chính tinh: Thiên đồng (Đ) cư tại Hợi
+Chính tinh: Liêm trinh (H) Tham lang (H) đồng cung cư tại Hợi
 Tổ hợp cách:
 - [Vòng Thái Tuế] Âm Long Trực
 - [Vòng Tràng Sinh] Sinh Vượng Mộ
-- [Cách] Cơ Cự Đồng
+- [Cách] Sát Phá Liêm Tham
 
 
 Cung Nô bộc:
 Tổ hợp Phụ - Tử - Nô
-Chính tinh: Vũ khúc (V) Thiên phủ (M) đồng cung cư tại Tí
+Chính tinh: Cự môn (V) cư tại Tí
 Tổ hợp cách:
-- [Vòng Lộc Tồn] Lộc Tồn
-- [Vòng Thái Tuế] Thái Tuế
-- [Cách] Tử Phủ Vũ Tướng
+- [Bộ] Song Lộc Triều Viên
+- [Cách] Cự Nhật
 - [Vòng Tràng Sinh] Mộc Suy Tuyệt
+- [Vòng Thái Tuế] Thái Tuế
+- [Vòng Lộc Tồn] Lộc Tồn
 
 
 Cung Thiên di:
 Tổ hợp Phúc - Di - Phối
-Chính tinh: Thái dương (Đ) Thái âm (Đ) đồng cung cư tại Sửu
+Chính tinh: Thiên tướng (Đ) cư tại Sửu
 Tổ hợp cách:
-- [Bộ] Cô Thần Quả Tú
 - [Bộ] Tả Phù Hữu Bật
-- [Vòng Tràng Sinh] Thai Đới Bệnh
-- [Bộ] Tam Thai Bát Tọa
-- [Vòng Thái Tuế] Đào Không Sát
+- [Bộ] Cô Thần Quả Tú
 - [Bộ] Tứ Đức
-- [Cách] Âm Dương Lương
+- [Vòng Tràng Sinh] Thai Đới Bệnh
+- [Vòng Thái Tuế] Đào Không Sát
+- [Cách] Phủ Tướng Triều Viên
 
 
 Cung Tật ách:
 Tổ hợp Điền - Tật - Huynh
-Chính tinh: Tham lang (Đ) cư tại Dần
+Chính tinh: Thiên đồng (M) Thiên lương (V) đồng cung cư tại Dần
 Tổ hợp cách:
+- [Bộ] Khúc Xương Ngộ Kỵ
 - [Bộ] Mã Ngộ Lâm Quan
 - [Bộ] Mã Khốc Khách
-- [Bộ] Tham Linh Hỏa
 - [Vòng Tràng Sinh] Lâm Dưỡng Tử
 - [Bộ] Hỏa Linh Hình Việt
-- [Cách] Sát Phá Tham
+- [Cách] Cơ Nguyệt Đồng Lương
 
 
 Cung Tài bạch:
 Tổ hợp Mệnh - Tài - Quan
-Chính tinh: Thiên cơ (M) Cự môn (M) đồng cung cư tại Mão
+Chính tinh: Vũ khúc (Đ) Thất sát (H) đồng cung cư tại Mão
 Tổ hợp cách:
-- [Cách] Cơ Cự Đồng
-- [Vòng Thái Tuế] Âm Long Trực
+- [Cách] Sát Phá Liêm Tham
 - [Vòng Tràng Sinh] Sinh Vượng Mộ
+- [Vòng Thái Tuế] Âm Long Trực
 
 
 Cung Tử tức:
 Tổ hợp Phụ - Tử - Nô
-Chính tinh: Tử vi (V) Thiên tướng (V) đồng cung cư tại Thìn
+Chính tinh: Thái dương (V) cư tại Thìn
 Tổ hợp cách:
-- [Vòng Tràng Sinh] Mộc Suy Tuyệt
+- [Bộ] Song Lộc Triều Viên
 - [Vòng Lộc Tồn] Lộc Tồn
-- [Cách] Tử Phủ Vũ Tướng
+- [Cách] Cự Nhật
 - [Vòng Thái Tuế] Thái Tuế
+- [Vòng Tràng Sinh] Mộc Suy Tuyệt
 
 
 Cung Phu thê:
 Tổ hợp Phúc - Di - Phối
-Chính tinh: Thiên lương (H) cư tại Tị
+Chính tinh: Vô chính diệu cư tại Tị
 Tổ hợp cách:
-- [Bộ] Cô Thần Quả Tú
-- [Cách] Âm Dương Lương
-- [Bộ] Tứ Đức
-- [Vòng Thái Tuế] Đào Không Sát
-- [Bộ] Ân Quang Thiên Quý
-- [Vòng Tràng Sinh] Thai Đới Bệnh
 - [Bộ] Tả Phù Hữu Bật
+- [Bộ] Cô Thần Quả Tú
+- [Bộ] Tứ Đức
+- [Vòng Tràng Sinh] Thai Đới Bệnh
+- [Bộ] VCD Đắc Nhị Không
+- [Cách] Phủ Tướng Triều Viên
+- [Vòng Thái Tuế] Đào Không Sát
 
 
 Cung Huynh đệ:
 Tổ hợp Điền - Tật - Huynh
-Chính tinh: Thất sát (M) gặp Triệt cư tại Ngọ
+Chính tinh: Thiên cơ (Đ) gặp Triệt cư tại Ngọ
 Tổ hợp cách:
-- [Cách] Sát Phá Tham
 - [Bộ] Tang Môn Ngộ Hỏa
 - [Vòng Tràng Sinh] Lâm Dưỡng Tử
 - [Bộ] Hỏa Linh Hình Việt
+- [Cách] Cơ Nguyệt Đồng Lương
 
 
 Cung Mệnh:
 Tổ hợp Mệnh - Tài - Quan
-Chính tinh: Vô chính diệu gặp Triệt cư tại Mùi
+Chính tinh: Tử vi (Đ) Phá quân (V) đồng cung gặp Triệt cư tại Mùi
 Tổ hợp cách:
-- [Bộ] VCD Sát Tinh Đắc Địa hợp hành với mệnh
-- [Cách] Cơ Cự Đồng
-- [Vòng Tràng Sinh] Sinh Vượng Mộ
+- [Bộ] Tử Vi Gặp Triệt
 - [Vòng Thái Tuế] Âm Long Trực
+- [Vòng Tràng Sinh] Sinh Vượng Mộ
+- [Bộ] Phá Không Kiếp
+- [Cách] Sát Phá Liêm Tham
 
-Hãy xem tôi có giàu không?
+
+Luận giải lá số nà

@@ -133,7 +133,7 @@ func (t *Tool) DispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 		if err != nil {
 			return out, err
 		}
-		out.CallID = call.ID
+		out.CallID = call.CallID
 		out.Output = answer
 
 		return out, nil
@@ -156,7 +156,7 @@ func (t *Tool) DispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 		if err != nil {
 			return out, err
 		}
-		out.CallID = call.ID
+		out.CallID = call.CallID
 		out.Output = util.Join("\n", responses...)
 
 		return out, nil

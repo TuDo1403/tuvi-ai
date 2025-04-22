@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"tuvi/internal/tool"
 
@@ -70,32 +71,44 @@ func (tma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 			return "", err
 		}
 		if len(outs) == 0 {
+			tma.lastResponseId = response.ID
 			return response.OutputText(), nil
 		}
 
 		log.Debug("[TuviMasterAgent] Tool calls handled successfully", "outs", outs)
+		for _, call := range response.Output {
+			if call.Type == "reasoning" {
+				var reasoningParam responses.ResponseReasoningItemParam
+				reasoningFn := call.AsReasoning()
+				reasoningParam.ID = reasoningFn.ID
+				reasoningParam.Status = reasoningFn.Status
+				reasoningParam.Type = reasoningFn.Type
+				reasoningParam.Summary = make([]responses.ResponseReasoningItemSummaryParam, 0)
 
-		// for _, call := range response.Output {
-		// 	switch call.Type {
-		// 	case "function_call":
-		// 		functionCall := call.AsFunctionCall().ToParam()
-		// 		param.Input.OfInputItemList = append(param.Input.OfInputItemList, responses.ResponseInputItemUnionParam{OfFunctionCall: &functionCall})
-		// 	case "reasoning":
-		// 		reasoning := call.AsReasoning().ToParam()
-		// 		param.Input.OfInputItemList = append(param.Input.OfInputItemList, responses.ResponseInputItemUnionParam{OfReasoning: &reasoning})
-		// 	}
-
-		// }
+				param.Input.OfInputItemList = append(param.Input.OfInputItemList, responses.ResponseInputItemUnionParam{OfReasoning: &reasoningParam})
+			}
+		}
 
 		for i, out := range outs {
-			fn := ins[i].ToParam()
+			var fnParam responses.ResponseFunctionToolCallParam
+			fnParam.Name = ins[i].Name
+			fnParam.CallID = ins[i].CallID
+			fnParam.Arguments = ins[i].Arguments
+			fnParam.ID = openai.String(ins[i].ID)
+			fnParam.Status = ins[i].Status
+			fnParam.Type = ins[i].Type
 
-			param.Input.OfInputItemList = append(param.Input.OfInputItemList, responses.ResponseInputItemUnionParam{OfFunctionCall: &fn})
+			param.Input.OfInputItemList = append(param.Input.OfInputItemList, responses.ResponseInputItemUnionParam{OfFunctionCall: &fnParam})
 			param.Input.OfInputItemList = append(param.Input.OfInputItemList,
 				responses.ResponseInputItemUnionParam{OfFunctionCallOutput: &out})
 		}
 
-		param.PreviousResponseID = openai.String(response.ID)
+		log.Debug("[TuviMasterAgent] Tool calls added to input list", "inputList", param.Input.OfInputItemList)
+
+		b, _ := json.MarshalIndent(param, "", "  ")
+		log.Debug("payload", "json", string(b))
+
+		// param.PreviousResponseID = openai.String(response.ID)
 	}
 
 	return answer, nil
