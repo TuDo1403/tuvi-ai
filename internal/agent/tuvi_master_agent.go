@@ -49,6 +49,7 @@ func (tma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 		Effort: openai.ReasoningEffortMedium,
 		// GenerateSummary: openai.ReasoningGenerateSummaryConcise,
 	}
+	
 	iteration := 0
 
 	for loop {

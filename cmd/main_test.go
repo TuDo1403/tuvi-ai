@@ -296,7 +296,7 @@ func TestAgent(t *testing.T) {
 	tool := tool.NewTool()
 
 	t.Run("FunctionCalling", func(t *testing.T) {
-		knlAgent := agent.NewTuviKnowledgeAgent(&client, ctx, nil, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1", 50000)
+		knlAgent := agent.NewTuviKnowledgeAgent(&client, ctx, nil, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-mini", 50000)
 		mstAgent := agent.NewTuviMasterAgent(&client, ctx, tool, "o4-mini", 50000)
 
 		tool.RegisterAgent("tuvi_knowledge_agent", knlAgent)
