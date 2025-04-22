@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
+	"tuvi/internal/tool/chart_inspect/chart"
+	"tuvi/internal/tool/lunar_solar"
 	"tuvi/internal/util"
 
 	"github.com/ethereum/go-ethereum/log"
@@ -86,7 +89,75 @@ func (t *Tool) GetTools() []responses.ToolUnionParam {
 				"additionalProperties": false,
 			},
 		}},
-	}
+		{OfFunction: &responses.FunctionToolParam{
+			Name:        "generate_tuvi_chart",
+			Description: openai.String("Generates a Tu Vi chart based on the provided parameters. It converts the date to lunar if the input is solar and returns the chart details. The function handles asking for specific dates and returns the chart details accordingly."),
+			Strict:      true,
+			Parameters: map[string]any{
+				"type": "object",
+				"required": []string{
+					"mm",
+					"hh",
+					"dd",
+					"MM",
+					"yy",
+					"isBirthDateSolar",
+					"isMale",
+					"ddAsking",
+					"mmAsking",
+					"yyAsking",
+					"isAskingDateSolar",
+				},
+				"properties": map[string]any{
+					"mm": map[string]any{
+						"type":        "integer",
+						"description": "Minute of birth (0-59)",
+					},
+					"hh": map[string]any{
+						"type":        "integer",
+						"description": "Hour of birth (0-23)",
+					},
+					"dd": map[string]any{
+						"type":        "integer",
+						"description": "Day of birth (1-31)",
+					},
+					"MM": map[string]any{
+						"type":        "integer",
+						"description": "Month of birth (1-12)",
+					},
+					"yy": map[string]any{
+						"type":        "integer",
+						"description": "Year of birth (4-digit)",
+					},
+					"isBirthDateSolar": map[string]any{
+						"type":        "boolean",
+						"description": "Indicates if the birth date is in solar calendar (0: lunar - 1: solar)",
+					},
+					"isMale": map[string]any{
+						"type":        "boolean",
+						"description": "Indicates if the person is male or female (0: female - 1: male)",
+					},
+					"ddAsking": map[string]any{
+						"type":        "integer",
+						"description": "Day of asking (1-31). Specific date that user wants to ask about whether it is a good day or not. Day of asking is the day that user wants to ask about whether it is a good day or not. It is not the day of birth.",
+					},
+					"mmAsking": map[string]any{
+						"type":        "integer",
+						"description": "Month of asking (1-12). Specific month that user wants to ask about whether it is a good month or not. Month of asking is the day that user wants to ask about whether it is a good day or not. It is not the day of birth",
+					},
+					"yyAsking": map[string]any{
+						"type":        "integer",
+						"description": "Year of asking (4-digit). Specific year that user wants to ask about whether it is a good year or not. Year of asking is the day that user wants to ask about whether it is a good day or not. It is not the day of birth",
+					},
+					"isAskingDateSolar": map[string]any{
+						"type":        "boolean",
+						"description": "Indicates if the asking date is in solar calendar (0: lunar - 1: solar)",
+					},
+				},
+				"additionalProperties": false,
+			},
+		},
+		}}
 	return tools
 }
 
@@ -94,7 +165,7 @@ func (t *Tool) HandleToolCalls(calls []responses.ResponseOutputItemUnion) (filte
 	var outputs []responses.ResponseInputItemFunctionCallOutputParam
 	outputs = make([]responses.ResponseInputItemFunctionCallOutputParam, 0)
 	filteredCalls = make([]responses.ResponseFunctionToolCall, 0)
-	
+
 	for _, call := range calls {
 		if call.Type == "function_call" {
 			functionCall := call.AsFunctionCall()
@@ -160,6 +231,26 @@ func (t *Tool) DispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 		out.Output = util.Join("\n", responses...)
 
 		return out, nil
+	case "generate_tuvi_chart":
+		mm := int(args["mm"].(float64))
+		hh := int(args["hh"].(float64))
+		dd := int(args["dd"].(float64))
+		MM := int(args["MM"].(float64))
+		yy := int(args["yy"].(float64))
+		isBirthDateSolar, _ := args["isBirthDateSolar"].(bool)
+		isMale, _ := args["isMale"].(bool)
+		ddAsking := int(args["ddAsking"].(float64))
+		mmAsking := int(args["mmAsking"].(float64))
+		yyAsking := int(args["yyAsking"].(float64))
+		isAskingDateSolar, _ := args["isAskingDateSolar"].(bool)
+		log.Debug("[Tool] Processing function call: generate_tuvi_chart", "mm:", mm, "hh:", hh, "dd:", dd, "MM:", MM, "yy:", yy, "isBirthDateSolar:", isBirthDateSolar, "isMale:", isMale, "ddAsking:", ddAsking, "mmAsking:", mmAsking, "yyAsking:", yyAsking, "isAskingDateSolar:", isAskingDateSolar)
+		chartDetail, err := t.GenerateTuViChart(mm, hh, dd, MM, yy, isBirthDateSolar, isMale, ddAsking, mmAsking, yyAsking, isAskingDateSolar)
+		if err != nil {
+			return out, err
+		}
+		out.CallID = call.CallID
+		out.Output = chartDetail
+		return out, nil
 	default:
 		fmt.Printf("Unknown function call: %s\n", call.Name)
 	}
@@ -199,20 +290,75 @@ func (t *Tool) LookUpTuViKnowledge(questions []string) ([]string, error) {
 	return responses, nil
 }
 
-// func (t *Tool) SendQueryToAgents(query string, agents []string) ([]string, error) {
-// 	responses := make([]string, len(agents))
+// GenerateTuViChart generates a Tu Vi chart based on the provided parameters.
+// It converts the date to lunar if the input is solar and returns the chart details.
+// The function also handles asking for specific dates and returns the chart details accordingly.
+// The function returns the chart details as a string and an error if any occurs.
+// Parameters:
+// - mm: Minute of birth (0-59)
+// - hh: Hour of birth (0-23)
+// - DD: Day of birth (1-31)
+// - MM: Month of birth (1-12)
+// - YY: Year of birth (4-digit)
+// - isBirthDateSolar: Indicates if the birth date is in solar calendar (0: lunar - 1: solar)
+// - isMale: Indicates if the person is male or female (0: female - 1: male)
+// - ddAsking: Day of asking (1-31). Specific date that user wants to ask about whether it is a good day or not.
+// - mmAsking: Month of asking (1-12). Specific month that user wants to ask about whether it is a good month or not.
+// - yyAsking: Year of asking (4-digit). Specific year that user wants to ask about whether it is a good year or not.
+// - isAskingDateSolar: Indicates if the asking date is in solar calendar (0: lunar - 1: solar)
+// If `ddAsking` is provided, `ddAsking`, `mmAsking`, and `yyAsking` must be provided too!
+// If `mmAsking` is provided, `ddAsking` and `yyAsking` must be provided too!
+func (t *Tool) GenerateTuViChart(mm, hh, DD, MM, YY int, isBirthDateSolar, isMale bool, ddAsking, mmAsking, yyAsking int, isAskingDateSolar bool) (string, error) {
+	var chartDetailOnly, askForYear, askForMonth, askForDate bool
+	if isBirthDateSolar {
+		DD, MM, YY, _ = lunar_solar.SolarToLunar(DD, MM, YY, 7.0)
+		log.Debug("[Tool] Converting birth date to lunar", "DD:", DD, "MM:", MM, "YY:", YY)
+	}
+	if yyAsking == 0 {
+		// Assume current year
+		yyAsking = time.Now().Year()
+		chartDetailOnly = true
+	}
 
-// 	for i, agentName := range agents {
-// 		agent, exists := t.agents[agentName]
-// 		if !exists {
-// 			return nil, ErrAgentNotFound
-// 		}
-// 		resp, err := agent.ProcessUserQuery(query)
-// 		if err != nil {
-// 			return nil, err
-// 		}
-// 		responses[i] = resp
-// 	}
+	var male int
+	if isMale {
+		male = 1
+	}
 
-// 	return responses, nil
-// }
+	log.Debug("[Tool] Generating Tu Vi chart", "DD:", DD, "MM:", MM, "YY:", YY, "isBirthDateSolar:", isBirthDateSolar, "isMale:", isMale)
+	c := chart.NewChart(0, male, 0, hh, mm, DD, MM, YY, yyAsking)
+
+	if ddAsking != 0 || mmAsking != 0 {
+		if isAskingDateSolar {
+			ddAsking, mmAsking, yyAsking, _ = lunar_solar.SolarToLunar(ddAsking, mmAsking, yyAsking, 7.0)
+		}
+		if mmAsking != 0 {
+			askForMonth = true
+		}
+		if ddAsking != 0 {
+			askForDate = true
+		}
+	} else {
+		// Assume current date
+		ddAsking, mmAsking, yyAsking = time.Now().Day(), int(time.Now().Month()), time.Now().Year()
+		ddAsking, mmAsking, yyAsking, _ = lunar_solar.SolarToLunar(ddAsking, mmAsking, yyAsking, 7.0)
+	}
+
+	log.Debug("[Tool] Generating Tu Vi chart", "ddAsking:", ddAsking, "mmAsking:", mmAsking, "yyAsking:", yyAsking, "isAskingDateSolar:", isAskingDateSolar)
+	cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail := c.GetChartDetailAtSpecificTime(ddAsking, mmAsking, yyAsking)
+
+	if chartDetailOnly {
+		return cDetail, nil
+	}
+	if askForYear {
+		return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail), nil
+	}
+	if askForMonth {
+		return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail, nvDetail), nil
+	}
+	if askForDate {
+		return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail, nvDetail, tvDetail), nil
+	}
+
+	return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail, nvDetail, tvDetail), nil
+}

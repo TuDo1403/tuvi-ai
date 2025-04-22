@@ -117,6 +117,7 @@ func NewChart(solar, male, chi, hh, mm, DD, MM, YY, targetYear int) *Chart {
 }
 
 func (c *Chart) GetChartDetailAtSpecificTime(sdd int, smm int, syy int) (cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail string) {
+	log.Debug("GetChartDetailAtSpecificTime", "sdd", sdd, "smm", smm, "syy", syy)
 	info := c.userInfo
 
 	if syy != info.targetYear && syy != 0 {

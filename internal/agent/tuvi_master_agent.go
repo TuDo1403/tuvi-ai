@@ -18,7 +18,7 @@ type TuviMasterAgent struct {
 }
 
 func NewTuviMasterAgent(client *openai.Client, ctx context.Context, tool *tool.Tool, model string, maxOutputTokens int) *TuviMasterAgent {
-	instruction, err := os.ReadFile("../internal/agent/tuvi_master_instruction.txt")
+	instruction, err := os.ReadFile("internal/agent/tuvi_master_instruction.txt")
 	if err != nil {
 		log.Crit("Failed to read instruction file", "err", err)
 	}
@@ -49,7 +49,7 @@ func (tma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 		Effort: openai.ReasoningEffortMedium,
 		// GenerateSummary: openai.ReasoningGenerateSummaryConcise,
 	}
-	
+
 	iteration := 0
 
 	for loop {
