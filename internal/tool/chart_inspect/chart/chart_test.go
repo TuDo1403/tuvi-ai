@@ -43,9 +43,9 @@ func TestGetChartDetailAtSpecificTime(t *testing.T) {
 
 	// fmt.Printf("Dai Van detail: \n%s\n", dvDetail)
 	// fmt.Printf("Luu Nien detail: \n%s\n", lnDetail)
-	// fmt.Printf("Tieu Han detail: \n%s\n", thDetail)
+	fmt.Printf("Tieu Han detail: \n%s\n", thDetail)
 
-	fmt.Printf("Chart detail: \n%s\n", cDetail)
+	// fmt.Printf("Chart detail: \n%s\n", cDetail)
 	// fmt.Printf("Nguyet Van detail: \n%s\n", nvDetail)
 	// fmt.Printf("Thoi Van detail: \n%s\n", tvDetail)
 }
@@ -132,7 +132,7 @@ func TestFindTieuHanPalaceAtYear(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		_, thp := c.FindTieuHanPalaceAtYear(test.year)
+		_, thp, _ := c.FindTieuHanPalaceAtYear(test.year)
 		if thp == nil {
 			t.Fatalf("Expected to find Tieu Han, got nil for year %d", test.year)
 		}

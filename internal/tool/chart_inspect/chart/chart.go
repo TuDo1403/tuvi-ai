@@ -130,8 +130,9 @@ func (c *Chart) GetChartDetailAtSpecificTime(sdd int, smm int, syy int) (cDetail
 		dvDetail = fmt.Sprintf("Đại vận (Kết quả 10 năm thành bại) rơi vào cung %s\n", dvp.Name) + c.IntoDetail(dvp)
 		_, lnp := c.FindLuuNienPalaceAtYear(syy)
 		lnDetail = fmt.Sprintf("Lưu niên (Kết quả 1 năm thành bại) rơi vào cung %s\n", lnp.Name) + c.IntoDetail(lnp)
-		_, thp := c.FindTieuHanPalaceAtYear(syy)
-		thDetail = fmt.Sprintf("Tiểu hạn (Quá trình 1 năm biến động) rơi vào cung %s\n", thp.Name) + c.IntoDetail(thp)
+		_, thp, fss := c.FindTieuHanPalaceAtYear(syy)
+		thDetail = fmt.Sprintf("Các sao lưu phát động trong năm %d: \n%s\n", syy, util.Join("\n", fss...))
+		thDetail += fmt.Sprintf("\nTiểu hạn (Quá trình 1 năm biến động) rơi vào cung %s\n", thp.Name) + c.IntoDetail(thp)
 
 		if c.IsOverlapping(dvp, lnp) {
 			lnDetail = "Đại vận và lưu niên trùng phùng với nhau\n" + lnDetail
@@ -198,7 +199,7 @@ func (c *Chart) FindLuuNienPalaceAtAge(lAge int) (idx int, p *palace.Palace) {
 	lnI := dvi
 	var direction int
 
-	for i := 0; i < step; i++ {
+	for i := range step {
 		if i == 0 {
 			lnI = getOppositeIdx(lnI)
 			continue
@@ -245,14 +246,31 @@ func (c *Chart) FindNguyetVanPalaceAtMonth(lmm int) (idx int, p *palace.Palace) 
 	return -1, nil
 }
 
-func (c *Chart) FindTieuHanPalaceAtYear(lyy int) (idx int, p *palace.Palace) {
+func (c *Chart) FindTieuHanPalaceAtYear(lyy int) (idx int, p *palace.Palace, fss []string) {
 	chiYear := chi.GetChi(lyy)
-	for i := 0; i < len(c.Palaces); i++ {
+	fss = c.GetAllFlyingStars()
+	for i := range c.Palaces {
 		if c.Palaces[i].TieuHan == chiYear {
-			return i, &c.Palaces[i]
+			return i, &c.Palaces[i], fss
 		}
 	}
-	return -1, nil
+	return -1, nil, nil
+}
+
+func (c *Chart) GetAllFlyingStars() []string {
+	fstarStrs := make([]string, 0)
+	for _, palace := range c.Palaces {
+		fss := palace.GetFlyingStars()
+		if len(fss) > 0 {
+			s := make([]string, len(fss))
+			for i, st := range fss {
+				s[i] = st.String()
+			}
+			ss := util.Join(", ", s...)
+			fstarStrs = append(fstarStrs, fmt.Sprintf("%s phát động cung %s", ss, palace.Name))
+		}
+	}
+	return fstarStrs
 }
 
 func (c *Chart) GetFullChartDetail() string {
@@ -265,6 +283,7 @@ func (c *Chart) GetFullChartDetail() string {
 
 func (c *Chart) IntoDetail(p *palace.Palace) string {
 	mainStarPos := c.GetMainStarStandingPosition(p)
+	subStars := p.GetSubStars()
 	combinations := c.GetCombinations(p)
 	refPalace := c.GetSupportingPalaces(p)[1]
 
@@ -286,8 +305,12 @@ func (c *Chart) IntoDetail(p *palace.Palace) string {
 	for i, comb := range combinations {
 		combStrs[i] = comb.String()
 	}
+	subStrs := make([]string, len(subStars))
+	for i, st := range subStars {
+		subStrs[i] = st.String()
+	}
 
-	return fmt.Sprintf("%s\nChính tinh: %s\nTổ hợp cách: \n- %s\n", mainCombStr, mainStarPos, util.Join("\n- ", combStrs...))
+	return fmt.Sprintf("%s\nChính tinh: %s\nPhụ tinh: %s\nTổ hợp cách: \n- %s\n", mainCombStr, mainStarPos, util.Join(",", subStrs...), util.Join("\n- ", combStrs...))
 }
 
 func (c *Chart) GetMainStarStandingPosition(p *palace.Palace) string {
@@ -472,6 +495,14 @@ func (c *Chart) indexOf(palace *palace.Palace) int {
 	}
 
 	return -1
+}
+
+func asString(stss []star.Star) string {
+	strs := make([]string, len(stss))
+	for i, st := range stss {
+		strs[i] = st.String()
+	}
+	return util.Join(",", strs...)
 }
 
 func (c *Chart) markTuanTriet() {

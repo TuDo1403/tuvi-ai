@@ -83,34 +83,60 @@ func (p *Palace) IsThan() bool {
 
 func (p *Palace) GetFlyingStars() []star.Star {
 	stars := make([]star.Star, 0)
-	for i := 0; i < p.NSaoTot; i++ {
-		if *p.Saotot[i].Type != star.FlyingStar {
+	for _, sao := range p.Saotot {
+		if *sao.Type != star.FlyingStar {
 			continue
 		}
-		stars = append(stars, p.Saotot[i])
+		if sao.Name != "L.Thái tuế" && sao.Name != "L.Tang môn" && sao.Name != "L.Đào hoa" && sao.Name != "L.Thiên mã" && sao.Name != "L.Lộc tồn" {
+			continue
+		}
+		stars = append(stars, sao)
 	}
 
-	for i := 0; i < p.NSaoXau; i++ {
-		if *p.Saoxau[i].Type != star.FlyingStar {
+	for _, sao := range p.Saoxau {
+		if *sao.Type != star.FlyingStar {
 			continue
 		}
-
-		stars = append(stars, p.Saoxau[i])
+		if sao.Name != "L.Thái tuế" && sao.Name != "L.Tang môn" && sao.Name != "L.Đào hoa" && sao.Name != "L.Thiên mã" && sao.Name != "L.Lộc tồn" {
+			continue
+		}
+		stars = append(stars, sao)
 
 	}
 	return stars
 }
 
+func (p *Palace) GetSubStars() []star.Star {
+	stars := make([]star.Star, 0)
+	for _, sao := range p.Saotot {
+		if *sao.Type == star.FlyingStar {
+			continue
+		}
+
+		stars = append(stars, sao)
+	}
+
+	for _, sao := range p.Saoxau {
+		if *sao.Type == star.FlyingStar {
+			continue
+		}
+
+		stars = append(stars, sao)
+	}
+
+	return stars
+}
+
 func (p *Palace) GetFixedStars() []star.Star {
 	stars := make([]star.Star, 0)
-	for i := 0; i < p.NSaoTot; i++ {
+	for i := range p.NSaoTot {
 		if *p.Saotot[i].Type == star.FlyingStar {
 			continue
 		}
 		stars = append(stars, p.Saotot[i])
 	}
 
-	for i := 0; i < p.NSaoXau; i++ {
+	for i := range p.NSaoXau {
 		if *p.Saoxau[i].Type == star.FlyingStar {
 			continue
 		}
@@ -118,9 +144,8 @@ func (p *Palace) GetFixedStars() []star.Star {
 		stars = append(stars, p.Saoxau[i])
 
 	}
-	for i := 0; i < p.NChinhTinh; i++ {
+	for i := range p.NChinhTinh {
 		stars = append(stars, p.MainStars[i])
-
 	}
 
 	stars = append(stars, star.Star{
