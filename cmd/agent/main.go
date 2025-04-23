@@ -22,7 +22,7 @@ func main() {
 	flag.Parse()
 
 	/* ───── logging ───── */
-	logger := log.NewLogger(log.NewTerminalHandlerWithLevel(os.Stdout, log.LevelTrace, true))
+	logger := log.NewLogger(log.NewTerminalHandlerWithLevel(os.Stdout, log.LevelDebug, true))
 	log.SetDefault(logger)
 
 	/* ───── env + OpenAI client ───── */

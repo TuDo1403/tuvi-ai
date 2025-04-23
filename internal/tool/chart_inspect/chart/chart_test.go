@@ -13,7 +13,7 @@ func getExample() (c *chart.Chart) {
 	isGregorianDate := 1    // 1: Dương lịch, 0: Âm lịch
 	isMale := 1             // 1: Nam, 0: Nữ
 	earthlyBranchIndex := 0 // Non-zero if `isGregorianDate` == 0
-	birthDay := 25
+	birthDay := 15
 	birthMonth := 3
 	birthYear := 2000
 	// showLuuThaiTue := 1 // 1: Có Lưu Thái Tuế, 0: Không có

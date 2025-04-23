@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"tuvi/internal/tool/chart_inspect/chart"
+	"tuvi/internal/tool/datetime"
 	"tuvi/internal/tool/lunar_solar"
 	"tuvi/internal/util"
 
@@ -147,7 +148,7 @@ func (t *Tool) GetTools() []responses.ToolUnionParam {
 					},
 					"yyAsking": map[string]any{
 						"type":        "integer",
-						"description": "Year of asking (4-digit). Specific year that user wants to ask about whether it is a good year or not. Year of asking is the day that user wants to ask about whether it is a good day or not. It is not the day of birth",
+						"description": "Year of asking (4-digit). Specific year that user wants to ask about whether it is a good year or not. Year of asking is the day that user wants to ask about whether it is a good day or not. It is not the day of birth. If intended to ask about the current year, set `mmAsking` and `ddAsking` to 0. Don't EVER set `mmAsking` and `ddAsking` to 1.",
 					},
 					"isAskingDateSolar": map[string]any{
 						"type":        "boolean",
@@ -157,6 +158,40 @@ func (t *Tool) GetTools() []responses.ToolUnionParam {
 				"additionalProperties": false,
 			},
 		},
+		}, {
+			OfFunction: &responses.FunctionToolParam{
+				Name:        "shift_time",
+				Description: openai.String("Return a date shifted relative to a reference date"),
+				Strict:      true,
+				Parameters: map[string]any{
+					"type": "object",
+					"required": []string{
+						"years",
+						"months",
+						"weeks",
+						"days",
+						"hours",
+						"ref",
+						"layout",
+					},
+					"properties": map[string]any{
+						"years":  map[string]any{"type": "integer", "description": "Years to add (negative → past)"},
+						"months": map[string]any{"type": "integer"},
+						"weeks":  map[string]any{"type": "integer"},
+						"days":   map[string]any{"type": "integer"},
+						"hours":  map[string]any{"type": "integer"},
+						"ref": map[string]any{
+							"type":        "string",
+							"description": "ISO-8601 reference timestamp; omit for now()",
+						},
+						"layout": map[string]any{
+							"type":        "string",
+							"description": "Optional Go time layout for formatted output",
+						},
+					},
+					"additionalProperties": false,
+				},
+			},
 		}}
 	return tools
 }
@@ -251,10 +286,52 @@ func (t *Tool) DispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 		out.CallID = call.CallID
 		out.Output = chartDetail
 		return out, nil
+	case "shift_time":
+		argBytes, err := json.Marshal(args)
+		if err != nil {
+			return out, err
+		}
+		// Parse the JSON arguments straight into RelativeRequest.
+		var raw struct {
+			Years, Months, Weeks, Days int
+			Hours, Minutes, Seconds    int
+			Ref, Layout                string
+		}
+		if err := json.Unmarshal(argBytes, &raw); err != nil {
+			return out, err
+		}
+
+		var ref time.Time
+		if raw.Ref != "" {
+			if t, err := time.Parse(time.RFC3339, raw.Ref); err == nil {
+				ref = t
+			}
+		}
+
+		log.Debug("[Tool] Processing function call: shift_time", "years:", raw.Years, "months:", raw.Months, "weeks:", raw.Weeks, "days:", raw.Days, "hours:", raw.Hours, "ref:", ref, "layout:", raw.Layout)
+
+		date := t.ShiftTime(raw.Years, raw.Months, raw.Weeks, raw.Days, raw.Hours, ref, raw.Layout)
+		out.CallID = call.CallID
+		out.Output = date
+		return out, nil
 	default:
 		fmt.Printf("Unknown function call: %s\n", call.Name)
 	}
 	return out, fmt.Errorf("unknown function call: %s", call.Name)
+}
+
+func (t *Tool) ShiftTime(years, months, weeks, days, hours int, ref time.Time, layout string) string {
+	req := datetime.RelativeRequest{
+		Years:  years,
+		Months: months,
+		Weeks:  weeks,
+		Days:   days,
+		Hours:  hours,
+		Ref:    ref,
+		Layout: layout,
+	}
+	_, date := datetime.Shift(req)
+	return date
 }
 
 func (t *Tool) SpeakToUser(agentQuestion string) (string, error) {
@@ -338,14 +415,16 @@ func (t *Tool) GenerateTuViChart(mm, hh, DD, MM, YY int, isBirthDateSolar, isMal
 		if ddAsking != 0 {
 			askForDate = true
 		}
-	} else {
-		// Assume current date
-		ddAsking, mmAsking, yyAsking = time.Now().Day(), int(time.Now().Month()), time.Now().Year()
-		ddAsking, mmAsking, yyAsking, _ = lunar_solar.SolarToLunar(ddAsking, mmAsking, yyAsking, 7.0)
 	}
+	// else {
+	// 	// Assume current date
+	// 	ddAsking, mmAsking, yyAsking = time.Now().Day(), int(time.Now().Month()), time.Now().Year()
+	// 	ddAsking, mmAsking, yyAsking, _ = lunar_solar.SolarToLunar(ddAsking, mmAsking, yyAsking, 7.0)
+	// }
 
 	log.Debug("[Tool] Generating Tu Vi chart", "ddAsking:", ddAsking, "mmAsking:", mmAsking, "yyAsking:", yyAsking, "isAskingDateSolar:", isAskingDateSolar)
 	cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail := c.GetChartDetailAtSpecificTime(ddAsking, mmAsking, yyAsking)
+	log.Trace("[Tool] Chart details", "cDetail", cDetail, "tvDetail", tvDetail, "nvDetail", nvDetail, "thDetail", thDetail, "lnDetail", lnDetail, "dvDetail", dvDetail)
 
 	if chartDetailOnly {
 		return cDetail, nil

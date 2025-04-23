@@ -49,6 +49,9 @@ func (tma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 		Effort: openai.ReasoningEffortMedium,
 		// GenerateSummary: openai.ReasoningGenerateSummaryConcise,
 	}
+	if tma.lastResponseId != "" {
+		param.PreviousResponseID = openai.String(tma.lastResponseId)
+	}
 
 	iteration := 0
 
@@ -66,7 +69,6 @@ func (tma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 		}
 
 		// Handle tool calls
-		log.Debug("[TuviMasterAgent] Handling tool calls")
 		ins, outs, err := tma.tool.HandleToolCalls(response.Output)
 		if err != nil {
 			return "", err
@@ -76,7 +78,7 @@ func (tma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 			return response.OutputText(), nil
 		}
 
-		log.Debug("[TuviMasterAgent] Tool calls handled successfully", "outs", outs)
+		log.Trace("[TuviMasterAgent] Tool calls handled successfully", "outs", outs)
 		for _, call := range response.Output {
 			if call.Type == "reasoning" {
 				var reasoningParam responses.ResponseReasoningItemParam
@@ -104,10 +106,10 @@ func (tma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 				responses.ResponseInputItemUnionParam{OfFunctionCallOutput: &out})
 		}
 
-		log.Debug("[TuviMasterAgent] Tool calls added to input list", "inputList", param.Input.OfInputItemList)
+		log.Trace("[TuviMasterAgent] Tool calls added to input list", "inputList", param.Input.OfInputItemList)
 
 		b, _ := json.MarshalIndent(param, "", "  ")
-		log.Debug("payload", "json", string(b))
+		log.Trace("payload", "json", string(b))
 
 		// param.PreviousResponseID = openai.String(response.ID)
 	}

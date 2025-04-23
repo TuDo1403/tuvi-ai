@@ -68,6 +68,8 @@ var (
 		{Name: "Tam Thai Bát Tọa", Stars: []Star{TamThai, BatToa}, Methods: []CombineMethod{Trine, Conjunction}, EvalStars: []Star{TamThai, BatToa}, EvaluateFn: hasAny},
 
 		{Name: "VCD Sát Tinh Đắc Địa hợp hành với mệnh", Stars: []Star{DiaKhong, Vcd}, Methods: []CombineMethod{Conjunction}, EvalStars: []Star{Vcd, DiaKhong}, EvaluateFn: matchElementAndDacDia},
+		{Name: "Thiên phủ song hao", Stars: []Star{ThienPhu, TieuHao}, Methods: []CombineMethod{Opposition, Trine, Conjunction}, EvalStars: []Star{ThienPhu}},
+		{Name: "Thiên phủ song hao", Stars: []Star{ThienPhu, DaiHao}, Methods: []CombineMethod{Conjunction, Trine, Opposition}, EvalStars: []Star{ThienPhu}},
 		{Name: "VCD Sát Tinh Đắc Địa hợp hành với mệnh", Stars: []Star{DiaKiep, Vcd}, Methods: []CombineMethod{Conjunction}, EvalStars: []Star{Vcd, DiaKiep}, EvaluateFn: matchElementAndDacDia},
 		{Name: "VCD Sát Tinh Đắc Địa hợp hành với mệnh", Stars: []Star{KinhDuong, Vcd}, Methods: []CombineMethod{Conjunction}, EvalStars: []Star{Vcd, KinhDuong}, EvaluateFn: matchElementAndDacDia},
 		{Name: "VCD Sát Tinh Đắc Địa hợp hành với mệnh", Stars: []Star{DaLa, Vcd}, Methods: []CombineMethod{Conjunction}, EvalStars: []Star{Vcd, DaLa}, EvaluateFn: matchElementAndDacDia},
