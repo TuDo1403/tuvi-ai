@@ -403,7 +403,7 @@ func (t *Tool) GenerateTuViChart(mm, hh, DD, MM, YY int, isBirthDateSolar, isMal
 	}
 
 	log.Debug("[Tool] Generating Tu Vi chart", "DD:", DD, "MM:", MM, "YY:", YY, "isBirthDateSolar:", isBirthDateSolar, "isMale:", isMale)
-	c := chart.NewChart(0, male, 0, hh, mm, DD, MM, YY, yyAsking)
+	c := chart.NewChart(0, male, hh, mm, DD, MM, YY, yyAsking)
 
 	if ddAsking != 0 || mmAsking != 0 {
 		if isAskingDateSolar {
@@ -426,17 +426,17 @@ func (t *Tool) GenerateTuViChart(mm, hh, DD, MM, YY int, isBirthDateSolar, isMal
 	cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail := c.GetChartDetailAtSpecificTime(ddAsking, mmAsking, yyAsking)
 	log.Trace("[Tool] Chart details", "cDetail", cDetail, "tvDetail", tvDetail, "nvDetail", nvDetail, "thDetail", thDetail, "lnDetail", lnDetail, "dvDetail", dvDetail)
 
-	if chartDetailOnly {
-		return cDetail, nil
-	}
-	if askForYear {
-		return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail), nil
+	if askForDate {
+		return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail, nvDetail, tvDetail), nil
 	}
 	if askForMonth {
 		return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail, nvDetail), nil
 	}
-	if askForDate {
-		return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail, nvDetail, tvDetail), nil
+	if askForYear {
+		return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail), nil
+	}
+	if chartDetailOnly {
+		return cDetail, nil
 	}
 
 	return util.Join("\n", cDetail, dvDetail, lnDetail, thDetail, nvDetail, tvDetail), nil

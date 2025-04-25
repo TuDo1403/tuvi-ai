@@ -59,9 +59,11 @@ type Chart struct {
 	userInfo UserInfo
 }
 
-func NewChart(solar, male, chi, hh, mm, DD, MM, YY, targetYear int) *Chart {
+func NewChart(solar, male, hh, mm, DD, MM, YY, targetYear int) *Chart {
 	endpoint := "https://tuvi.cohoc.net/Core.html"
 	name := "Anon"
+
+	chi, _ := chi.GetChiFromHourAndMinute(hh, mm)
 
 	url := fmt.Sprintf(
 		"%s?&hoten=%s&isDuong=%d&isNam=%d&gio=%d&ngay=%d&thang=%d&nam=%d&mau=%d&luuthaitue=%d&gioDH=%d&gioDM=%d&kieuls=%d&namHan=%d&anTuHoa=%d&check4Hoa=%d&checkLuuKhac=%d",
@@ -121,7 +123,7 @@ func (c *Chart) GetChartDetailAtSpecificTime(sdd int, smm int, syy int) (cDetail
 	info := c.userInfo
 
 	if syy != info.targetYear && syy != 0 {
-		c = NewChart(info.solar, info.male, info.chi, info.hh, info.mm, info.DD, info.MM, info.YY, syy)
+		c = NewChart(info.solar, info.male, info.hh, info.mm, info.DD, info.MM, info.YY, syy)
 	}
 	cDetail = c.GetFullChartDetail()
 

@@ -34,6 +34,21 @@ var (
 	}
 )
 
+func GetChiFromHourAndMinute(hour, minute int) (int, Chi) {
+	if hour < 0 || hour > 23 {
+		return -1, ""
+	}
+	if minute < 0 || minute > 59 {
+		return -1, ""
+	}
+
+	index := ((hour%24)*60 + minute + 60) % 1440 / 120
+	chi := chis[index]
+	n := len(chis)
+	index = ((index-8)%n + n) % n
+	return index, chi
+}
+
 func GetChi(index int) Chi {
 	if index < 0 {
 		return ""

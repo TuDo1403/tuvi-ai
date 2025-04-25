@@ -10,21 +10,20 @@ import (
 )
 
 func getExample() (c *chart.Chart) {
-	isGregorianDate := 1    // 1: Dương lịch, 0: Âm lịch
-	isMale := 1             // 1: Nam, 0: Nữ
-	earthlyBranchIndex := 0 // Non-zero if `isGregorianDate` == 0
-	birthDay := 15
-	birthMonth := 3
+	isGregorianDate := 1 // 1: Dương lịch, 0: Âm lịch
+	isMale := 0          // 1: Nam, 0: Nữ
+	birthDay := 21
+	birthMonth := 10
 	birthYear := 2000
 	// showLuuThaiTue := 1 // 1: Có Lưu Thái Tuế, 0: Không có
-	birthHour := 15
+	birthHour := 7
 	birthMinute := 45
 	targetYear := 2025
 	// autoPlaceTuHoa := 1
 	// showFourHoa := 1
 	// showOtherLuuStars := 1
 
-	return chart.NewChart(isGregorianDate, isMale, earthlyBranchIndex, birthHour, birthMinute, birthDay, birthMonth, birthYear, targetYear)
+	return chart.NewChart(isGregorianDate, isMale, birthHour, birthMinute, birthDay, birthMonth, birthYear, targetYear)
 }
 
 func TestGetChartDetailAtSpecificTime(t *testing.T) {
@@ -43,9 +42,9 @@ func TestGetChartDetailAtSpecificTime(t *testing.T) {
 
 	// fmt.Printf("Dai Van detail: \n%s\n", dvDetail)
 	// fmt.Printf("Luu Nien detail: \n%s\n", lnDetail)
-	fmt.Printf("Tieu Han detail: \n%s\n", thDetail)
+	// fmt.Printf("Tieu Han detail: \n%s\n", thDetail)
 
-	// fmt.Printf("Chart detail: \n%s\n", cDetail)
+	fmt.Printf("Chart detail: \n%s\n", cDetail)
 	// fmt.Printf("Nguyet Van detail: \n%s\n", nvDetail)
 	// fmt.Printf("Thoi Van detail: \n%s\n", tvDetail)
 }

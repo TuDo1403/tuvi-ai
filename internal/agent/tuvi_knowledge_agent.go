@@ -57,6 +57,7 @@ func (tka *TuviKnowledgeAgent) ProcessUserQuery(query string) (string, error) {
 
 	synthesizedResp, err := tka.client.Responses.New(tka.ctx, param)
 	if err != nil {
+		log.Error("Error synthesizing response:", "Error", err)
 		return "", err
 	}
 	if synthesizedResp == nil {

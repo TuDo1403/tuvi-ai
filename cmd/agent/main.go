@@ -38,12 +38,19 @@ func main() {
 		fmt.Println("OPENAI_API_KEY not set in environment variables")
 		return
 	}
+	semanticApiKey, ok := os.LookupEnv("SEMANTIC_SEARCH_API_KEY")
+	if !ok {
+		fmt.Println("SEMANTIC_SEARCH_API_KEY not set in environment variables")
+		return
+	}
+	
 	client := openai.NewClient(option.WithAPIKey(apiKey))
+	semanticClient := openai.NewClient(option.WithAPIKey(semanticApiKey))
 	ctx := context.Background()
 
 	/* ───── agents + tool registry ───── */
 	t := tool.NewTool()
-	knlAgent := agent.NewTuviKnowledgeAgent(&client, ctx, nil, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-nano", 50_000)
+	knlAgent := agent.NewTuviKnowledgeAgent(&semanticClient, ctx, nil, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-nano", 50_000)
 	mstAgent := agent.NewTuviMasterAgent(&client, ctx, t, "o4-mini", 50_000)
 
 	t.RegisterAgent("tuvi_knowledge_agent", knlAgent)

@@ -87,7 +87,7 @@ func (p *Palace) GetFlyingStars() []star.Star {
 		if *sao.Type != star.FlyingStar {
 			continue
 		}
-		if sao.Name != "L.Thái tuế" && sao.Name != "L.Tang môn" && sao.Name != "L.Thiên mã" && sao.Name != "L.Lộc tồn" {
+		if sao.Name != "L.Thái tuế" && sao.Name != "L.Tang môn" && sao.Name != "L.Đào hoa" && sao.Name != "L.Thiên mã" && sao.Name != "L.Lộc tồn" {
 			continue
 		}
 		stars = append(stars, sao)
@@ -97,7 +97,7 @@ func (p *Palace) GetFlyingStars() []star.Star {
 		if *sao.Type != star.FlyingStar {
 			continue
 		}
-		if sao.Name != "L.Thái tuế" && sao.Name != "L.Tang môn" && sao.Name != "L.Thiên mã" && sao.Name != "L.Lộc tồn" {
+		if sao.Name != "L.Thái tuế" && sao.Name != "L.Tang môn" && sao.Name != "L.Đào hoa" && sao.Name != "L.Thiên mã" && sao.Name != "L.Lộc tồn" {
 			continue
 		}
 		stars = append(stars, sao)
