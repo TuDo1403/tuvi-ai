@@ -2,22 +2,25 @@ package chart_test
 
 import (
 	"fmt"
+	"os"
 	"testing"
 	"time"
 	"tuvi/internal/tool/chart_inspect/chart"
 	"tuvi/internal/tool/chart_inspect/palace"
 	"tuvi/internal/tool/lunar_solar"
+
+	"github.com/ethereum/go-ethereum/log"
 )
 
 func getExample() (c *chart.Chart) {
 	isGregorianDate := 1 // 1: Dương lịch, 0: Âm lịch
-	isMale := 0          // 1: Nam, 0: Nữ
-	birthDay := 21
-	birthMonth := 10
+	isMale := 1          // 1: Nam, 0: Nữ
+	birthDay := 14
+	birthMonth := 3
 	birthYear := 2000
 	// showLuuThaiTue := 1 // 1: Có Lưu Thái Tuế, 0: Không có
-	birthHour := 7
-	birthMinute := 45
+	birthHour := 15
+	birthMinute := 30
 	targetYear := 2025
 	// autoPlaceTuHoa := 1
 	// showFourHoa := 1
@@ -27,12 +30,16 @@ func getExample() (c *chart.Chart) {
 }
 
 func TestGetChartDetailAtSpecificTime(t *testing.T) {
+	/* ───── logging ───── */
+	logger := log.NewLogger(log.NewTerminalHandlerWithLevel(os.Stdout, log.LevelTrace, true))
+	log.SetDefault(logger)
+
 	c := getExample()
 	if c == nil {
 		t.Fatal("Failed to get example chart")
 	}
 	// Example date: 21/04/2025 (solar date)
-	day, month, year := 21, 4, 2027
+	day, month, year := 0, 0, 2025
 	sdd, smm, syy, _ := lunar_solar.SolarToLunar(day, month, year, 7.0)
 	fmt.Printf("Lunar date: %d/%d/%d\n", sdd, smm, syy)
 	cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail := c.GetChartDetailAtSpecificTime(sdd, smm, syy)
@@ -40,13 +47,13 @@ func TestGetChartDetailAtSpecificTime(t *testing.T) {
 		t.Fatal("Expected chart details, got nil")
 	}
 
-	// fmt.Printf("Dai Van detail: \n%s\n", dvDetail)
-	// fmt.Printf("Luu Nien detail: \n%s\n", lnDetail)
-	// fmt.Printf("Tieu Han detail: \n%s\n", thDetail)
+	fmt.Printf("Dai Van detail: \n%s\n", dvDetail)
+	fmt.Printf("Luu Nien detail: \n%s\n", lnDetail)
+	fmt.Printf("Tieu Han detail: \n%s\n", thDetail)
 
 	fmt.Printf("Chart detail: \n%s\n", cDetail)
-	// fmt.Printf("Nguyet Van detail: \n%s\n", nvDetail)
-	// fmt.Printf("Thoi Van detail: \n%s\n", tvDetail)
+	fmt.Printf("Nguyet Van detail: \n%s\n", nvDetail)
+	fmt.Printf("Thoi Van detail: \n%s\n", tvDetail)
 }
 
 func TestFindThoiVanPalaceAtMonth(t *testing.T) {
@@ -144,6 +151,10 @@ func TestFindTieuHanPalaceAtYear(t *testing.T) {
 }
 
 func TestFindLuuNienPalaceAtAge(t *testing.T) {
+	/* ───── logging ───── */
+	logger := log.NewLogger(log.NewTerminalHandlerWithLevel(os.Stdout, log.LevelTrace, true))
+	log.SetDefault(logger)
+
 	curr := time.Now()
 	c := getExample()
 	fmt.Println("Fetching example chart data took:", time.Since(curr))

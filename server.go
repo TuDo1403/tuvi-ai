@@ -62,7 +62,7 @@ func NewTool() *tool.Tool {
 		fmt.Println("SEMANTIC_SEARCH_API_KEY not set in environment variables")
 		return nil
 	}
-	semanticClient := openai.NewClient(option.WithAPIKey(semanticApiKey))
+	semanticClient := openai.NewClient(option.WithAPIKey(semanticApiKey)) 
 	ctx := context.Background()
 
 	/* ───── agents + tool registry ───── */

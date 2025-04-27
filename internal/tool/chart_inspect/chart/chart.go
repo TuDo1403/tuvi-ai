@@ -176,11 +176,13 @@ func (c *Chart) FindLuuNienPalaceAtYear(lyy int) (idx int, p *palace.Palace) {
 	if lAge < 1 {
 		return -1, nil
 	}
-	return c.FindLuuNienPalaceAtAge(lAge)
+	idx, p = c.FindLuuNienPalaceAtAge(lAge)
+	return idx, p
 }
 
 func (c *Chart) FindDaiVanPalaceAtAge(lAge int) (idx int, p *palace.Palace) {
-	for i := 0; i < len(c.Palaces); i++ {
+
+	for i := range c.Palaces {
 		if lAge >= c.Palaces[i].DaiVan && lAge < c.Palaces[i].DaiVan+10 {
 			return i, &c.Palaces[i]
 		}
@@ -193,6 +195,9 @@ func (c *Chart) FindLuuNienPalaceAtAge(lAge int) (idx int, p *palace.Palace) {
 	if dvi == -1 {
 		return -1, nil
 	}
+	steps := make([]string, 0)
+	steps = append(steps, dvp.Name)
+
 	step := lAge - c.Palaces[dvi].DaiVan
 	if step == 0 {
 		return dvi, dvp
@@ -204,19 +209,26 @@ func (c *Chart) FindLuuNienPalaceAtAge(lAge int) (idx int, p *palace.Palace) {
 	for i := range step {
 		if i == 0 {
 			lnI = getOppositeIdx(lnI)
+			steps = append(steps, c.Palaces[lnI].Name)
 			continue
 		}
 		if i == 1 {
 			direction = 1
-			if c.Palaces[(lnI+direction)%12].DaiVan == dvp.DaiVan-1 {
+			if c.Palaces[(lnI+direction)%12].DaiVan < c.Palaces[lnI].DaiVan {
 				direction = -1
 			}
-			lnI = (lnI - direction) % 12
+			lnI = (lnI - direction + 12) % 12
+			steps = append(steps, c.Palaces[lnI].Name)
+
 			continue
 		}
 
-		lnI = (lnI + direction) % 12
+		lnI = (lnI + direction + 12) % 12
+		log.Trace("FindDaiVanPalaceAtYear", "lAge", lAge, "steps", steps, "idx", lnI)
+		steps = append(steps, c.Palaces[lnI].Name)
 	}
+
+	log.Trace("FindDaiVanPalaceAtYear", "lAge", lAge, "steps", steps)
 
 	return lnI, &c.Palaces[lnI]
 }
@@ -278,7 +290,7 @@ func (c *Chart) GetAllFlyingStars() []string {
 func (c *Chart) GetFullChartDetail() string {
 	details := make([]string, 0)
 	for _, p := range c.Palaces {
-		details = append(details, fmt.Sprintf("\nCung %s:\n%s", p.Name, c.IntoDetail(&p)))
+		details = append(details, fmt.Sprintf("\nCung %s:\nCung Đại Vận %d-%d:\n%s", p.Name, p.DaiVan, p.DaiVan+9, c.IntoDetail(&p)))
 	}
 	return util.Join("\n", details...)
 }
