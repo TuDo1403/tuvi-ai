@@ -1,66 +1,27 @@
-python tools/srt2text.py -o knowledge/6-sao.txt -a -s data/6-sao.srt &&
-python tools/srt2text.py -o knowledge/luan-han-bai-1.txt -a -s data/luan-han-bai-1.srt &&
-python tools/srt2text.py -o knowledge/sao-that-sat.txt -a -s data/sao-that-sat.srt &&
-python tools/srt2text.py -o knowledge/bandicam.txt -a -s data/bandicam.srt &&
-python tools/srt2text.py -o knowledge/muon-hoc-tu-vi-nen-nghe-video-nay.txt -a -s data/muon-hoc-tu-vi-nen-nghe-video-nay.srt &&
-python tools/srt2text.py -o knowledge/sao-thien-co.txt -a -s data/sao-thien-co.srt &&
-python tools/srt2text.py -o knowledge/bo-tu-linh.txt -a -s data/bo-tu-linh.srt &&
-python tools/srt2text.py -o knowledge/nghiem-ly-thuc-chien.txt -a -s data/nghiem-ly-thuc-chien.srt &&
-python tools/srt2text.py -o knowledge/sao-thien-dong.txt -a -s data/sao-thien-dong.srt &&
-python tools/srt2text.py -o knowledge/cac-bo-sao-luu.txt -a -s data/cac-bo-sao-luu.srt &&
-python tools/srt2text.py -o knowledge/phep-hoi-sao.txt -a -s data/phep-hoi-sao.srt &&
-python tools/srt2text.py -o knowledge/sao-thien-khoi-va-thien-viet.txt -a -s data/sao-thien-khoi-va-thien-viet.srt &&
-python tools/srt2text.py -o knowledge/cach-xem-han.txt -a -s data/cach-xem-han.srt &&
-python tools/srt2text.py -o knowledge/phuong-phap-luan.txt -a -s data/phuong-phap-luan.srt &&
-python tools/srt2text.py -o knowledge/sao-thien-luong.txt -a -s data/sao-thien-luong.srt &&
-python tools/srt2text.py -o knowledge/cung-no-boc.txt -a -s data/cung-no-boc.srt &&
-python tools/srt2text.py -o knowledge/sao-an-quang-va-thien-quy.txt -a -s data/sao-an-quang-va-thien-quy.srt &&
-python tools/srt2text.py -o knowledge/sao-thien-phuc.txt -a -s data/sao-thien-phuc.srt &&
-python tools/srt2text.py -o knowledge/cung-phu-the.txt -a -s data/cung-phu-the.srt &&
-python tools/srt2text.py -o knowledge/sao-co-than-va-qua-tu.txt -a -s data/sao-co-than-va-qua-tu.srt &&
-python tools/srt2text.py -o knowledge/sao-thien-quan-va-thien-phuc.txt -a -s data/sao-thien-quan-va-thien-phuc.srt &&
-python tools/srt2text.py -o knowledge/cung-quan-loc.txt -a -s data/cung-quan-loc.srt &&
-python tools/srt2text.py -o knowledge/sao-cu-mon.txt -a -s data/sao-cu-mon.srt &&
-python tools/srt2text.py -o knowledge/sao-thien-tuong.txt -a -s data/sao-thien-tuong.srt &&
-python tools/srt2text.py -o knowledge/cung-tai.txt -a -s data/cung-tai.srt &&
-python tools/srt2text.py -o knowledge/sao-dao-hoa-va-hong-loan.txt -a -s data/sao-dao-hoa-va-hong-loan.srt &&
-python tools/srt2text.py -o knowledge/sao-tu-vi.txt -a -s data/sao-tu-vi.srt &&
-python tools/srt2text.py -o knowledge/cung-tat-ach.txt -a -s data/cung-tat-ach.srt &&
-python tools/srt2text.py -o knowledge/sao-hoa-ky.txt -a -s data/sao-hoa-ky.srt &&
-python tools/srt2text.py -o knowledge/sao-van-xuong-va-van-khuc.txt -a -s data/sao-van-xuong-va-van-khuc.srt &&
-python tools/srt2text.py -o knowledge/cung-vcd.txt -a -s data/cung-vcd.srt &&
-python tools/srt2text.py -o knowledge/sao-hoa-loc.txt -a -s data/sao-hoa-loc.srt &&
-python tools/srt2text.py -o knowledge/sao-vu-khuc.txt -a -s data/sao-vu-khuc.srt &&
-python tools/srt2text.py -o knowledge/han-chet-tu.txt -a -s data/han-chet-tu.srt &&
-python tools/srt2text.py -o knowledge/sao-hoa-quyen.txt -a -s data/sao-hoa-quyen.srt &&
-python tools/srt2text.py -o knowledge/so-buon-ban.txt -a -s data/so-buon-ban.srt &&
-python tools/srt2text.py -o knowledge/han-chet.txt -a -s data/han-chet.srt &&
-python tools/srt2text.py -o knowledge/sao-liem-trinh.txt -a -s data/sao-liem-trinh.srt &&
-python tools/srt2text.py -o knowledge/so-chuyen-mon-nghien-cuu.txt -a -s data/so-chuyen-mon-nghien-cuu.srt &&
-python tools/srt2text.py -o knowledge/han-hi-tin.txt -a -s data/han-hi-tin.srt &&
-python tools/srt2text.py -o knowledge/sao-linh-tinh-va-hoa-tinh.txt -a -s data/sao-linh-tinh-va-hoa-tinh.srt &&
-python tools/srt2text.py -o knowledge/so-giau.txt -a -s data/so-giau.srt &&
-python tools/srt2text.py -o knowledge/han-ly-hon.txt -a -s data/han-ly-hon.srt &&
-python tools/srt2text.py -o knowledge/sao-loc-ton-va-kinh-duong-va-da-la.txt -a -s data/sao-loc-ton-va-kinh-duong-va-da-la.srt &&
-python tools/srt2text.py -o knowledge/song-hao.txt -a -s data/song-hao.srt &&
-python tools/srt2text.py -o knowledge/han-pha-san.txt -a -s data/han-pha-san.srt &&
-python tools/srt2text.py -o knowledge/sao-pha-quan.txt -a -s data/sao-pha-quan.srt &&
-python tools/srt2text.py -o knowledge/tuan-triet.txt -a -s data/tuan-triet.srt &&
-python tools/srt2text.py -o knowledge/han-tu-toi.txt -a -s data/han-tu-toi.srt &&
-python tools/srt2text.py -o knowledge/sao-quoc-an-va-tuong-quan.txt -a -s data/sao-quoc-an-va-tuong-quan.srt &&
-python tools/srt2text.py -o knowledge/vong-am-long-truc.txt -a -s data/vong-am-long-truc.srt &&
-python tools/srt2text.py -o knowledge/hinh-dieu-y.txt -a -s data/hinh-dieu-y.srt &&
-python tools/srt2text.py -o knowledge/sao-ta-phu-va-huu-bat.txt -a -s data/sao-ta-phu-va-huu-bat.srt &&
-python tools/srt2text.py -o knowledge/vong-dao-khong-sat.txt -a -s data/vong-dao-khong-sat.srt &&
-python tools/srt2text.py -o knowledge/khong-kiep.txt -a -s data/khong-kiep.srt &&
-python tools/srt2text.py -o knowledge/sao-tam-thai-bat-toa.txt -a -s data/sao-tam-thai-bat-toa.srt &&
-python tools/srt2text.py -o knowledge/vong-loc-ton.txt -a -s data/vong-loc-ton.srt &&
-python tools/srt2text.py -o knowledge/lam-quan-lon.txt -a -s data/lam-quan-lon.srt &&
-python tools/srt2text.py -o knowledge/sao-thai-am-va-thai-duong.txt -a -s data/sao-thai-am-va-thai-duong.srt &&
-python tools/srt2text.py -o knowledge/vong-tang-tue-dieu.txt -a -s data/vong-tang-tue-dieu.srt &&
-python tools/srt2text.py -o knowledge/lgbt.txt -a -s data/lgbt.srt &&
-python tools/srt2text.py -o knowledge/sao-thai-phu-va-phong-cao.txt -a -s data/sao-thai-phu-va-phong-cao.srt &&
-python tools/srt2text.py -o knowledge/vong-thai-tue.txt -a -s data/vong-thai-tue.srt &&
-python tools/srt2text.py -o knowledge/luan-dai-han-10-nam.txt -a -s data/luan-dai-han-10-nam.srt &&
-python tools/srt2text.py -o knowledge/sao-tham-lang.txt -a -s data/sao-tham-lang.srt &&
-python tools/srt2text.py -o knowledge/vong-trang-sinh.txt -a -s data/vong-trang-sinh.srt
+#!/usr/bin/env bash
+# batch_srt2text.sh  –  Convert every .srt in a folder to .txt
+
+set -euo pipefail
+
+if [[ $# -lt 2 ]]; then
+    echo "Usage: $0 <srt_folder> <output_folder>"
+    exit 1
+fi
+
+SRT_DIR=$1 # folder that holds the .srt files
+OUT_DIR=$2 # folder that will receive the .txt files
+
+mkdir -p "$OUT_DIR" # create output folder if it does not exist
+
+# ▶ Loop over every *.srt (non‑recursive – change below for recursion)
+for FILE in "$SRT_DIR"/*.srt; do
+    [[ -e "$FILE" ]] || continue # skip if no match
+
+    NAME=$(basename -- "$FILE") # e.g. "movie.srt"
+    STEM="${NAME%.*}"           # -> "movie"
+    echo "Processing $FILE..., outputting to $OUT_DIR/${STEM}.txt"
+
+    python tools/srt2text_v2.py \
+        "$FILE" \
+        "$OUT_DIR/${STEM}.txt"
+done

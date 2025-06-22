@@ -20,7 +20,7 @@ func matchElementAndDacDia(_, want []Star, opt any) bool {
 }
 
 func hasAny(a, b []Star, opt any) bool {
-	for i := 0; i < len(a); i++ {
+	for i := range a {
 		for j := 0; j < len(b); j++ {
 			if a[i].Name == b[j].Name {
 				return true
@@ -32,8 +32,8 @@ func hasAny(a, b []Star, opt any) bool {
 }
 
 func notHasAny(got, notWant []Star, _ any) bool {
-	for i := 0; i < len(got); i++ {
-		for j := 0; j < len(notWant); j++ {
+	for i := range got {
+		for j := range notWant {
 			if got[i].Name == notWant[j].Name {
 				return false
 			}
@@ -46,8 +46,8 @@ func notHasAny(got, notWant []Star, _ any) bool {
 func contains(a, b []Star, opt any) bool {
 	eqCount := 0
 
-	for i := 0; i < len(a); i++ {
-		for j := 0; j < len(b); j++ {
+	for i := range a {
+		for j := range b {
 			if a[i].Name == b[j].Name {
 				eqCount++
 			}

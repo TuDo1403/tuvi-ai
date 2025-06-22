@@ -14,11 +14,15 @@ import (
 
 type TuviKnowledgeAgent struct {
 	Agent
+	shouldSynthesize bool
+	maxReturnOutput  int
 }
 
-func NewTuviKnowledgeAgent(client *openai.Client, ctx context.Context, tool *tool.Tool, vectorStoreId string, model string, maxOutputTokens int) *TuviKnowledgeAgent {
+func NewTuviKnowledgeAgent(client *openai.Client, ctx context.Context, tool *tool.Tool, vectorStoreId string, model string, maxOutputTokens, maxReturnOutput int, shouldSynthesize bool) *TuviKnowledgeAgent {
 	return &TuviKnowledgeAgent{
-		Agent: *NewAgent(ctx, client, tool, "tuvi_knowledge_agent", make(chan string), false, model, vectorStoreId),
+		Agent:            *NewAgent(ctx, client, tool, "tuvi_knowledge_agent", make(chan string), false, model, vectorStoreId),
+		shouldSynthesize: shouldSynthesize,
+		maxReturnOutput:  maxReturnOutput,
 	}
 }
 
@@ -28,7 +32,9 @@ func (tka *TuviKnowledgeAgent) ProcessUserQuery(query string) (string, error) {
 	res, err := tka.client.VectorStores.Search(tka.ctx, tka.vectorStoreId, openai.VectorStoreSearchParams{
 		Query: openai.VectorStoreSearchParamsQueryUnion{
 			OfString: openai.String(query),
-		}})
+		},
+		MaxNumResults: openai.Int(int64(tka.maxReturnOutput)),
+	})
 
 	if err != nil {
 		var apierr *openai.Error
@@ -43,6 +49,11 @@ func (tka *TuviKnowledgeAgent) ProcessUserQuery(query string) (string, error) {
 	content, err := util.FormatVectorSearchResponse(res)
 	if err != nil {
 		log.Crit("err should be nil: %s", err.Error())
+	}
+
+	if !tka.shouldSynthesize {
+		log.Debug("[TuviKnowledgeAgent] No synthesis required, returning content directly:", "Content", content)
+		return content, nil
 	}
 
 	// fmt.Println("Search results:", content)

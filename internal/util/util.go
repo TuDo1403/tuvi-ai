@@ -6,6 +6,7 @@ import (
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/packages/pagination"
 	"github.com/openai/openai-go/responses"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -16,10 +17,6 @@ func GenerateResponse(ctx context.Context, client *openai.Client, instruction, q
 		Instructions:    openai.String(instruction),
 		Model:           model,
 		MaxOutputTokens: openai.Int(50000),
-		// Reasoning: openai.ReasoningParam{
-		// 	Effort: openai.ReasoningEffortMedium,
-		// 	// GenerateSummary: openai.ReasoningGenerateSummaryConcise,
-		// },
 	}
 
 	if prvResponseId != "" {
@@ -152,7 +149,7 @@ func Combine[T comparable](input []T, r int) [][]T {
 
 	// At the top level, spawn a goroutine for each initial element.
 	limit := n - r + 1
-	for i := 0; i < limit; i++ {
+	for i := range limit {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
@@ -209,12 +206,9 @@ func Match[T ~[][]E, E comparable](a T, b []E, opt any, cmpFn func(a, b []E, opt
 
 func Any[T comparable](a, b []T) bool {
 	matchCount := 0
-	for i := 0; i < len(a); i++ {
-		for j := 0; j < len(b); j++ {
-			if a[i] == b[j] {
-				matchCount++
-				break
-			}
+	for i := range a {
+		if slices.Contains(b, a[i]) {
+			matchCount++
 		}
 	}
 
@@ -226,14 +220,8 @@ func All[T comparable](a, b []T) bool {
 		return false
 	}
 
-	for i := 0; i < len(a); i++ {
-		found := false
-		for j := 0; j < len(b); j++ {
-			if a[i] == b[j] {
-				found = true
-				break
-			}
-		}
+	for i := range a {
+		found := slices.Contains(b, a[i])
 		if !found {
 			return false
 		}

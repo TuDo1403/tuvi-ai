@@ -59,9 +59,9 @@ func (t *Tool) GetTools() []responses.ToolUnionParam {
 			Description: openai.String("Prompts the user for an answer to a given question and retrieves their response"),
 			Strict:      true,
 			Parameters: map[string]any{
-				"type":     "object",
-				"required": []string{"agent_question"},
-				"properties": map[string]any{
+				"type":                 "object",
+				"required":             []string{"agent_question"},
+				"properties":           map[string]any{
 					"agent_question": map[string]any{
 						"type":        "string",
 						"description": "The question posed to the user",
@@ -72,19 +72,15 @@ func (t *Tool) GetTools() []responses.ToolUnionParam {
 		}},
 		{OfFunction: &responses.FunctionToolParam{
 			Name:        "look_up_tuvi_knowledge",
-			Description: openai.String("Retrieves responses from Tu Vi knowledge agent based on the provided questions."),
+			Description: openai.String("Retrieves a response from the Tu Vi knowledge agent for the provided question."),
 			Strict:      true,
 			Parameters: map[string]any{
 				"type":     "object",
-				"required": []string{"questions"},
+				"required": []string{"question"},
 				"properties": map[string]any{
-					"questions": map[string]any{
-						"type":        "array",
-						"description": "A list of questions to be processed by the Tu Vi knowledge agent.",
-						"items": map[string]any{
-							"type":        "string",
-							"description": "A single question to be answered.",
-						},
+					"question": map[string]any{
+						"type":        "string",
+						"description": "A single question to be processed by the Tu Vi knowledge agent.",
 					},
 				},
 				"additionalProperties": false,
@@ -95,20 +91,8 @@ func (t *Tool) GetTools() []responses.ToolUnionParam {
 			Description: openai.String("Generates a Tu Vi chart based on the provided parameters. It converts the date to lunar if the input is solar and returns the chart details. The function handles asking for specific dates and returns the chart details accordingly."),
 			Strict:      true,
 			Parameters: map[string]any{
-				"type": "object",
-				"required": []string{
-					"mm",
-					"hh",
-					"dd",
-					"MM",
-					"yy",
-					"isBirthDateSolar",
-					"isMale",
-					"ddAsking",
-					"mmAsking",
-					"yyAsking",
-					"isAskingDateSolar",
-				},
+				"type":     "object",
+				"required": []string{"mm", "hh", "dd", "MM", "yy", "isBirthDateSolar", "isMale", "ddAsking", "mmAsking", "yyAsking", "isAskingDateSolar"},
 				"properties": map[string]any{
 					"mm": map[string]any{
 						"type":        "integer",
@@ -132,67 +116,61 @@ func (t *Tool) GetTools() []responses.ToolUnionParam {
 					},
 					"isBirthDateSolar": map[string]any{
 						"type":        "boolean",
-						"description": "Indicates if the birth date is in solar calendar (0: lunar - 1: solar)",
+						"description": "Indicates if the birth date is in solar calendar",
 					},
 					"isMale": map[string]any{
 						"type":        "boolean",
-						"description": "Indicates if the person is male or female (0: female - 1: male)",
+						"description": "Indicates if the person is male",
 					},
 					"ddAsking": map[string]any{
 						"type":        "integer",
-						"description": "Day of asking (1-31). Specific date that user wants to ask about whether it is a good day or not. Day of asking is the day that user wants to ask about whether it is a good day or not. It is not the day of birth.",
+						"description": "Day of asking (1-31). The specific day to evaluate.",
 					},
 					"mmAsking": map[string]any{
 						"type":        "integer",
-						"description": "Month of asking (1-12). Specific month that user wants to ask about whether it is a good month or not. Month of asking is the day that user wants to ask about whether it is a good day or not. It is not the day of birth",
+						"description": "Month of asking (1-12). The specific month to evaluate.",
 					},
 					"yyAsking": map[string]any{
 						"type":        "integer",
-						"description": "Year of asking (4-digit). Specific year that user wants to ask about whether it is a good year or not. Year of asking is the day that user wants to ask about whether it is a good day or not. It is not the day of birth. If intended to ask about the current year, set `mmAsking` and `ddAsking` to 0. Don't EVER set `mmAsking` and `ddAsking` to 1.",
+						"description": "Year of asking (4-digit). The specific year to evaluate.",
 					},
 					"isAskingDateSolar": map[string]any{
 						"type":        "boolean",
-						"description": "Indicates if the asking date is in solar calendar (0: lunar - 1: solar)",
+						"description": "Indicates if the asking date is in solar calendar",
 					},
 				},
 				"additionalProperties": false,
 			},
-		},
-		}, {
-			OfFunction: &responses.FunctionToolParam{
-				Name:        "shift_time",
-				Description: openai.String("Return a date shifted relative to a reference date"),
-				Strict:      true,
-				Parameters: map[string]any{
-					"type": "object",
-					"required": []string{
-						"years",
-						"months",
-						"weeks",
-						"days",
-						"hours",
-						"ref",
-						"layout",
+		}},
+		{OfFunction: &responses.FunctionToolParam{
+			Name:        "shift_time",
+			Description: openai.String("Return a date shifted relative to a reference date"),
+			Strict:      true,
+			Parameters: map[string]any{
+				"type":     "object",
+				"required": []string{"years", "months", "weeks", "days", "hours", "ref", "layout"},
+				"properties": map[string]any{
+					"years": map[string]any{
+						"type":        "integer",
+						"description": "Years to add (negative → past)",
 					},
-					"properties": map[string]any{
-						"years":  map[string]any{"type": "integer", "description": "Years to add (negative → past)"},
-						"months": map[string]any{"type": "integer"},
-						"weeks":  map[string]any{"type": "integer"},
-						"days":   map[string]any{"type": "integer"},
-						"hours":  map[string]any{"type": "integer"},
-						"ref": map[string]any{
-							"type":        "string",
-							"description": "ISO-8601 reference timestamp; omit for now()",
-						},
-						"layout": map[string]any{
-							"type":        "string",
-							"description": "Optional Go time layout for formatted output",
-						},
+					"months": map[string]any{"type": "integer"},
+					"weeks":  map[string]any{"type": "integer"},
+					"days":   map[string]any{"type": "integer"},
+					"hours":  map[string]any{"type": "integer"},
+					"ref": map[string]any{
+						"type":        "string",
+						"description": "ISO-8601 reference timestamp; omit for now()",
 					},
-					"additionalProperties": false,
+					"layout": map[string]any{
+						"type":        "string",
+						"description": "Optional Go time layout for formatted output",
+					},
 				},
+				"additionalProperties": false,
 			},
-		}}
+		}},
+	}
 	return tools
 }
 
@@ -244,26 +222,19 @@ func (t *Tool) DispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 
 		return out, nil
 	case "look_up_tuvi_knowledge":
-		questionsInterface, ok := args["questions"].([]any)
+		question, ok := args["question"].(string)
 		if !ok {
 			return out, fmt.Errorf("invalid type for questions")
 		}
-		questions := make([]string, len(questionsInterface))
-		for i, q := range questionsInterface {
-			str, ok := q.(string)
-			if !ok {
-				return out, fmt.Errorf("non-string value found in questions")
-			}
-			questions[i] = str
-		}
-		log.Debug("[Tool] Processing function call: look_up_tuvi_knowledge", "questions:", questions)
 
-		responses, err := t.LookUpTuViKnowledge(questions)
+		log.Debug("[Tool] Processing function call: look_up_tuvi_knowledge", "question:", question)
+
+		response, err := t.LookUpTuViKnowledge(question)
 		if err != nil {
 			return out, err
 		}
 		out.CallID = call.CallID
-		out.Output = util.Join("\n", responses...)
+		out.Output = response
 
 		return out, nil
 	case "generate_tuvi_chart":
@@ -348,23 +319,20 @@ func (t *Tool) SpeakToUser(agentQuestion string) (string, error) {
 	return answer, nil
 }
 
-func (t *Tool) LookUpTuViKnowledge(questions []string) ([]string, error) {
-	responses := make([]string, len(questions))
+func (t *Tool) LookUpTuViKnowledge(question string) (string, error) {
 	agent, exists := t.agents["tuvi_knowledge_agent"]
 
 	if !exists {
-		return nil, ErrAgentNotFound
+		return "", ErrAgentNotFound
 	}
 
-	for i, question := range questions {
-		resp, err := agent.ProcessUserQuery(question)
-		if err != nil {
-			return nil, err
-		}
-		responses[i] = resp
+	resp, err := agent.ProcessUserQuery(question)
+	if err != nil {
+		log.Error("[Tool] Failed to process user query", "error", err)
+		return "", err
 	}
 
-	return responses, nil
+	return resp, nil
 }
 
 // GenerateTuViChart generates a Tu Vi chart based on the provided parameters.

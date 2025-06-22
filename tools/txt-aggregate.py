@@ -1,7 +1,7 @@
 import os
 
 # 🔧 Step 1: Set the path to your folder correctly
-folder_path = "knowledge"  # ⬅️ Replace this with your actual folder path
+folder_path = "data/preprocessed/0"  # ⬅️ Replace this with your actual folder path
 
 # 📂 Check if folder exists
 if not os.path.isdir(folder_path):

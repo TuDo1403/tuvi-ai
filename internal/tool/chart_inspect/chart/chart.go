@@ -181,7 +181,6 @@ func (c *Chart) FindLuuNienPalaceAtYear(lyy int) (idx int, p *palace.Palace) {
 }
 
 func (c *Chart) FindDaiVanPalaceAtAge(lAge int) (idx int, p *palace.Palace) {
-
 	for i := range c.Palaces {
 		if lAge >= c.Palaces[i].DaiVan && lAge < c.Palaces[i].DaiVan+10 {
 			return i, &c.Palaces[i]
@@ -483,7 +482,7 @@ func getOppositeIdx(pIdx int) int {
 }
 
 func (c *Chart) WherePalace(palaceType palace.PalaceType) *palace.Palace {
-	for i := 0; i < len(c.Palaces); i++ {
+	for i := range c.Palaces {
 		if c.Palaces[i].Name == palaceType.String() {
 			return &c.Palaces[i]
 		}
@@ -502,21 +501,13 @@ func (c *Chart) CalcLunarAge(lyy int) int {
 }
 
 func (c *Chart) indexOf(palace *palace.Palace) int {
-	for i := 0; i < len(c.Palaces); i++ {
+	for i := range c.Palaces {
 		if c.Palaces[i].Name == palace.Name {
 			return i
 		}
 	}
 
 	return -1
-}
-
-func asString(stss []star.Star) string {
-	strs := make([]string, len(stss))
-	for i, st := range stss {
-		strs[i] = st.String()
-	}
-	return util.Join(",", strs...)
 }
 
 func (c *Chart) markTuanTriet() {
