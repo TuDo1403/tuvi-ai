@@ -50,7 +50,7 @@ func main() {
 
 	/* ───── agents + tool registry ───── */
 	t := tool.NewTool()
-	knlAgent := agent.NewTuviKnowledgeAgent(&semanticClient, ctx, nil, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-nano", 50_000)
+	knlAgent := agent.NewTuviKnowledgeAgent(&semanticClient, ctx, t, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-nano", 50_000, 1000, false)
 	mstAgent := agent.NewTuviMasterAgent(&client, ctx, t, "o4-mini", 50_000)
 
 	t.RegisterAgent("tuvi_knowledge_agent", knlAgent)

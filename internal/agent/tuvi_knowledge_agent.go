@@ -39,16 +39,21 @@ func (tka *TuviKnowledgeAgent) ProcessUserQuery(query string) (string, error) {
 	if err != nil {
 		var apierr *openai.Error
 		if errors.As(err, &apierr) {
-			log.Crit(string(apierr.DumpRequest(true)))
+			log.Error("OpenAI API error", "error", string(apierr.DumpRequest(true)))
+			return "", err
 		}
+		log.Error("Vector store search failed", "error", err)
+		return "", err
 	}
 	if res == nil {
-		log.Crit("Res should not be nil")
+		log.Error("Vector store search returned nil response")
+		return "", fmt.Errorf("vector store search returned nil response")
 	}
 
 	content, err := util.FormatVectorSearchResponse(res)
 	if err != nil {
-		log.Crit("err should be nil: %s", err.Error())
+		log.Error("Failed to format vector search response", "error", err)
+		return "", err
 	}
 
 	if !tka.shouldSynthesize {

@@ -62,12 +62,12 @@ func NewTool() *tool.Tool {
 		fmt.Println("SEMANTIC_SEARCH_API_KEY not set in environment variables")
 		return nil
 	}
-	semanticClient := openai.NewClient(option.WithAPIKey(semanticApiKey)) 
+	semanticClient := openai.NewClient(option.WithAPIKey(semanticApiKey))
 	ctx := context.Background()
 
 	/* ───── agents + tool registry ───── */
 	t := tool.NewTool()
-	knlAgent := agent.NewTuviKnowledgeAgent(&semanticClient, ctx, nil, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-nano", 50_000)
+	knlAgent := agent.NewTuviKnowledgeAgent(&semanticClient, ctx, t, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-nano", 50_000, 10, false)
 	mstAgent := agent.NewTuviMasterAgent(&client, ctx, t, "o4-mini", 50_000)
 
 	t.RegisterAgent("tuvi_knowledge_agent", knlAgent)
@@ -140,11 +140,11 @@ func (s *Server) shiftTime(c *gin.Context) {
 }
 
 type LookupRequest struct {
-	Questions []string `json:"questions" binding:"required"`
+	Question string `json:"question" binding:"required,min=1"`
 }
 
 type LookupResponse struct {
-	Answers []string `json:"answers"`
+	Answer string `json:"answer"`
 }
 
 // @Summary      Query Tử Vi knowledge base
@@ -159,15 +159,17 @@ type LookupResponse struct {
 func (s *Server) lookupTuVi(c *gin.Context) {
 	var req LookupRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Error("Failed to bind JSON", "error", err, "body", c.Request.Body)
 		c.JSON(http.StatusBadRequest, ErrorResponse{Message: err.Error()})
 		return
 	}
-	ans, err := s.tool.LookUpTuViKnowledge(req.Questions)
+	log.Debug("Received lookup request", "question", req.Question)
+	ans, err := s.tool.LookUpTuViKnowledge(req.Question)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, LookupResponse{Answers: ans})
+	c.JSON(http.StatusOK, LookupResponse{Answer: ans})
 }
 
 type ChartRequest struct {
