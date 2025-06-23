@@ -1,0 +1,45 @@
+# ╔══════════════════════════════════════════╗
+# ║  TuVi CLI Tool Docker Image               ║
+# ╚══════════════════════════════════════════╝
+
+########## Build stage ##########
+FROM golang:1.23-alpine AS builder
+
+# Install build dependencies
+RUN apk add --no-cache git ca-certificates
+
+WORKDIR /src
+
+# Copy go.mod first for layer cache
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy the remainder of the source
+COPY . .
+
+# Build CLI binary
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o /bin/tuvi-cli ./cmd/cli
+
+########## Runtime stage ##########
+FROM alpine:latest
+
+# Install CA certificates for HTTPS requests
+RUN apk --no-cache add ca-certificates
+
+# Create non-root user
+RUN addgroup -g 1001 -S tuvi && \
+    adduser -u 1001 -S tuvi -G tuvi
+
+WORKDIR /app
+
+# Copy binary and required files
+COPY --from=builder /bin/tuvi-cli /app/tuvi-cli
+# Note: Instruction file is mounted dynamically via docker-compose volumes
+
+# Change ownership to non-root user
+RUN chown -R tuvi:tuvi /app
+
+USER tuvi
+
+# Default command (interactive mode)
+CMD ["./tuvi-cli"] 

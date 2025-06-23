@@ -136,7 +136,8 @@ func getExampleChart(t *testing.T) *chart.Chart {
 
 // Test Service functionality
 func TestNewService(t *testing.T) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 	if service == nil {
 		t.Fatal("Expected service to be created, got nil")
 	}
@@ -173,7 +174,8 @@ func TestGenerateChartMock(t *testing.T) {
 }
 
 func TestAnalyzeChart(t *testing.T) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 	chart := getExampleChart(t)
 
 	start := time.Now()
@@ -198,7 +200,8 @@ func TestAnalyzeChart(t *testing.T) {
 }
 
 func TestGetDestinyPalace(t *testing.T) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 	chart := getExampleChart(t)
 
 	destinyPalace := service.GetDestinyPalace(chart)
@@ -215,7 +218,8 @@ func TestGetDestinyPalace(t *testing.T) {
 }
 
 func TestGetPalaceByName(t *testing.T) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 	chart := getExampleChart(t)
 
 	testCases := []string{
@@ -265,11 +269,11 @@ func TestPalaceMethods(t *testing.T) {
 		fmt.Printf("All stars: %d, Main: %d, Good: %d, Bad: %d, Fixed: %d, Flying: %d\n",
 			len(allStars), len(mainStars), len(goodStars), len(badStars), len(fixedStars), len(flyingStars))
 
-		// Test star count
+		// Test star count - GetStarCount should match GetAllStars length
 		totalCount := palace.GetStarCount()
-		expectedCount := len(mainStars) + len(goodStars) + len(badStars)
-		if totalCount != expectedCount {
-			t.Fatalf("Star count mismatch: expected %d, got %d", expectedCount, totalCount)
+		allStarsCount := len(allStars)
+		if totalCount != allStarsCount {
+			t.Fatalf("Star count mismatch: GetStarCount() returned %d, but GetAllStars() has %d stars", totalCount, allStarsCount)
 		}
 
 		// Test empty palace check
@@ -492,7 +496,8 @@ func TestChartDetailsAtSpecificTime(t *testing.T) {
 	logger := log.NewLogger(log.NewTerminalHandlerWithLevel(os.Stdout, log.LevelTrace, true))
 	log.SetDefault(logger)
 
-	calculator := chart.NewChartCalculator()
+	cfg := getTestConfig()
+	calculator := chart.NewChartCalculator(cfg)
 	testChart := getExampleChart(t)
 
 	// Test with specific date: 21/04/2025 (solar date)
@@ -539,7 +544,8 @@ func TestChartDetailsAtSpecificTime(t *testing.T) {
 
 // Test Star Combinations
 func TestFindStarCombinations(t *testing.T) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 	testChart := getExampleChart(t)
 
 	start := time.Now()
@@ -574,7 +580,8 @@ func TestGenerateChartWithRealAPI(t *testing.T) {
 	logger := log.NewLogger(log.NewTerminalHandlerWithLevel(os.Stdout, log.LevelTrace, true))
 	log.SetDefault(logger)
 
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 	userInfo := getExampleUserInfo()
 
 	start := time.Now()
@@ -612,7 +619,8 @@ func BenchmarkGenerateChart(b *testing.B) {
 }
 
 func BenchmarkAnalyzeChart(b *testing.B) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 	testChart := getMockChart()
 
 	b.ResetTimer()
@@ -625,7 +633,8 @@ func BenchmarkAnalyzeChart(b *testing.B) {
 }
 
 func BenchmarkFindStarCombinations(b *testing.B) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 	testChart := getMockChart()
 
 	b.ResetTimer()
@@ -636,7 +645,8 @@ func BenchmarkFindStarCombinations(b *testing.B) {
 
 // Test error handling
 func TestErrorHandling(t *testing.T) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 
 	// Test with nil chart
 	details, err := service.AnalyzeChart(nil)

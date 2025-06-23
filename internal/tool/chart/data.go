@@ -7,30 +7,30 @@ func ptr[T any](a T) *T {
 	return &a
 }
 
-// Main stars (Chinh Tinh)
+// 14 Main stars (Thap Tu Chinh Tinh)
 var (
-	TuVi       = Star{Name: "Tử vi", Element: Earth, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThienPhu   = Star{Name: "Thiên phủ", Element: Earth, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThaiDuong  = Star{Name: "Thái dương", Element: Fire, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThaiAm     = Star{Name: "Thái âm", Element: Water, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThienCo    = Star{Name: "Thiên cơ", Element: Wood, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThienDong  = Star{Name: "Thiên đồng", Element: Water, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThienLuong = Star{Name: "Thiên lương", Element: Wood, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThatSat    = Star{Name: "Thất sát", Element: Metal, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	PhaQuan    = Star{Name: "Phá quân", Element: Water, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThamLang   = Star{Name: "Tham lang", Element: Water, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	CuMon      = Star{Name: "Cự môn", Element: Water, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	LiemTrinh  = Star{Name: "Liêm trinh", Element: Fire, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	ThienTuong = Star{Name: "Thiên tướng", Element: Water, Type: ptr(FixedStar), Highlight: nil, Status: nil}
-	VuKhuc     = Star{Name: "Vũ khúc", Element: Metal, Type: ptr(FixedStar), Highlight: nil, Status: nil}
+	TuVi       = Star{Name: "Tử vi", Element: Earth, Type: nil, Highlight: nil, Status: nil}
+	ThienPhu   = Star{Name: "Thiên phủ", Element: Earth, Type: nil, Highlight: nil, Status: nil}
+	ThaiDuong  = Star{Name: "Thái dương", Element: Fire, Type: nil, Highlight: nil, Status: nil}
+	ThaiAm     = Star{Name: "Thái âm", Element: Water, Type: nil, Highlight: nil, Status: nil}
+	ThienCo    = Star{Name: "Thiên cơ", Element: Wood, Type: nil, Highlight: nil, Status: nil}
+	ThienDong  = Star{Name: "Thiên đồng", Element: Water, Type: nil, Highlight: nil, Status: nil}
+	ThienLuong = Star{Name: "Thiên lương", Element: Wood, Type: nil, Highlight: nil, Status: nil}
+	ThatSat    = Star{Name: "Thất sát", Element: Metal, Type: nil, Highlight: nil, Status: nil}
+	PhaQuan    = Star{Name: "Phá quân", Element: Water, Type: nil, Highlight: nil, Status: nil}
+	ThamLang   = Star{Name: "Tham lang", Element: Water, Type: nil, Highlight: nil, Status: nil}
+	CuMon      = Star{Name: "Cự môn", Element: Water, Type: nil, Highlight: nil, Status: nil}
+	LiemTrinh  = Star{Name: "Liêm trinh", Element: Fire, Type: nil, Highlight: nil, Status: nil}
+	ThienTuong = Star{Name: "Thiên tướng", Element: Water, Type: nil, Highlight: nil, Status: nil}
+	VuKhuc     = Star{Name: "Vũ khúc", Element: Metal, Type: nil, Highlight: nil, Status: nil}
 )
 
 // Four transformation stars (Tu Hoa)
 var (
-	HoaLoc   = Star{Name: "Hóa lộc", Element: Wood, Type: nil, Highlight: nil, Status: nil}
-	HoaQuyen = Star{Name: "Hóa quyền", Element: Wood, Type: nil, Highlight: nil, Status: nil}
-	HoaKhoa  = Star{Name: "Hóa khoa", Element: Wood, Type: nil, Highlight: nil, Status: nil}
-	HoaKy    = Star{Name: "Hóa kỵ", Element: Water, Type: nil, Highlight: nil, Status: nil}
+	HoaLoc   = Star{Name: "Hóa lộc", Element: Wood, Type: ptr(FixedStar), Highlight: nil, Status: nil}
+	HoaQuyen = Star{Name: "Hóa quyền", Element: Wood, Type: ptr(FixedStar), Highlight: nil, Status: nil}
+	HoaKhoa  = Star{Name: "Hóa khoa", Element: Wood, Type: ptr(FixedStar), Highlight: nil, Status: nil}
+	HoaKy    = Star{Name: "Hóa kỵ", Element: Water, Type: ptr(FixedStar), Highlight: nil, Status: nil}
 )
 
 // Six harmful stars (Luc Sat)
@@ -82,7 +82,7 @@ var (
 
 // Special markers
 var (
-	Tuan  = Star{Name: "Tuần", Element: Water, Type: ptr(FixedStar), Highlight: nil, Status: nil}
+	Tuan  = Star{Name: "Tuần", Element: Unknown, Type: ptr(FixedStar), Highlight: nil, Status: nil}
 	Triet = Star{Name: "Triệt", Element: Unknown, Type: ptr(FixedStar), Highlight: nil, Status: nil}
 	Vcd   = Star{Name: "Vô chính diệu", Element: Unknown, Type: ptr(FixedStar), Highlight: nil, Status: nil}
 )

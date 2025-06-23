@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"tuvi/internal/config"
 
 	"github.com/ethereum/go-ethereum/log"
 )
@@ -14,13 +15,15 @@ import (
 type APIClient struct {
 	endpoint string
 	client   *http.Client
+	logger   log.Logger
 }
 
 // NewAPIClient creates a new API client
-func NewAPIClient() *APIClient {
+func NewAPIClient(cfg *config.Config) *APIClient {
 	return &APIClient{
 		endpoint: "https://tuvi.cohoc.net/Core.html",
 		client:   &http.Client{},
+		logger:   cfg.GetLoggerForComponent("APIClient"),
 	}
 }
 
@@ -48,7 +51,7 @@ func (api *APIClient) FetchChart(req ChartRequest) (*RawChartData, error) {
 		api.endpoint, encodedName, req.Solar, req.Male, req.EarthlyBranch, req.Day, req.Month, req.Year, 1, 0, req.Hour, req.Minute, 0, req.TargetYear, 1, 1, 1,
 	)
 
-	log.Debug("[APIClient] Requesting chart data", "url", requestURL)
+	api.logger.Debug("Requesting chart data", "url", requestURL)
 
 	httpReq, err := http.NewRequest("GET", requestURL, nil)
 	if err != nil {
@@ -68,7 +71,7 @@ func (api *APIClient) FetchChart(req ChartRequest) (*RawChartData, error) {
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		log.Debug("[APIClient] API response", "status", resp.StatusCode, "body", string(body))
+		api.logger.Debug("API response", "status", resp.StatusCode, "body", string(body))
 		return nil, fmt.Errorf("API returned status: %d", resp.StatusCode)
 	}
 

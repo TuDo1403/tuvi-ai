@@ -1,5 +1,19 @@
 .env
-tmp
+tmp/
 data/
 subs/
-data/
+
+# Build artifacts
+bin/
+*.test
+*.out
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log

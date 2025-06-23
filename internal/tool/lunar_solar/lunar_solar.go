@@ -257,13 +257,13 @@ func ParseZodiacYear(z string, lower, upper int) (int, error) {
 	canStr, chiStr := parts[0], parts[1]
 	canIdx, chiIdx := -1, -1
 	for i, v := range HEAVENLY_STEMS {
-		if v == canStr {
+		if strings.EqualFold(v, canStr) {
 			canIdx = i
 			break
 		}
 	}
 	for i, v := range EARTHLY_BRANCHES {
-		if v == chiStr {
+		if strings.EqualFold(v, chiStr) {
 			chiIdx = i
 			break
 		}

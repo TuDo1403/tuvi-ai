@@ -2,8 +2,8 @@ package chart
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"tuvi/internal/config"
 )
 
 // service.go - Clean service layer for chart operations
@@ -16,10 +16,10 @@ type Service struct {
 }
 
 // NewService creates a new chart service instance
-func NewService() *Service {
+func NewService(cfg *config.Config) *Service {
 	return &Service{
-		client:     NewAPIClient(),
-		calculator: NewChartCalculator(),
+		client:     NewAPIClient(cfg),
+		calculator: NewChartCalculator(cfg),
 	}
 }
 
@@ -121,21 +121,4 @@ func (s *Service) GetPalaceByName(chart *Chart, name string) *Palace {
 		}
 	}
 	return nil
-}
-
-// Legacy compatibility function for existing handlers
-func GetChart(info UserInfo) (string, error) {
-	service := NewService()
-	chart, err := service.GenerateChart(context.Background(), info)
-	if err != nil {
-		return "", err
-	}
-
-	// Convert to JSON for backward compatibility
-	data, err := json.Marshal(chart)
-	if err != nil {
-		return "", fmt.Errorf("failed to marshal chart: %w", err)
-	}
-
-	return string(data), nil
 }

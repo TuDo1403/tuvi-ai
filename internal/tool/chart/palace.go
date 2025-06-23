@@ -118,7 +118,22 @@ func (p *Palace) GetAllStars() []Star {
 	allStars = append(allStars, p.GetMainStars()...)
 	allStars = append(allStars, p.GetGoodStars()...)
 	allStars = append(allStars, p.GetBadStars()...)
-	allStars = append(allStars, p.GetLifeCycleStar())
+
+	// Only add lifecycle stars if lifecycle is explicitly set and meaningful
+	if p.LifeCycle != "" && p.LifeCycle != "Unknown" {
+		lifecycleStar := p.GetLifeCycleStar()
+		if lifecycleStar.Name != "" {
+			allStars = append(allStars, lifecycleStar)
+		}
+	}
+
+	if p.GetPatrol() == 1 {
+		allStars = append(allStars, Tuan)
+	}
+
+	if p.GetWithdrawal() == 1 {
+		allStars = append(allStars, Triet)
+	}
 
 	return allStars
 }
@@ -159,6 +174,8 @@ func (p *Palace) GetMainStars() []Star {
 	var mainStars []Star
 	mainStars = p.MainStars
 
+	// Add Vcd (Vô chính diệu) if this palace has no main stars
+	// This is standard TuVi behavior - empty palaces get VCD
 	if len(mainStars) == 0 {
 		mainStars = []Star{Vcd}
 	}
@@ -168,12 +185,24 @@ func (p *Palace) GetMainStars() []Star {
 
 // GetGoodStars returns the beneficial stars in this palace
 func (p *Palace) GetGoodStars() []Star {
-	return p.GoodStars
+	var goodStars []Star
+	for _, star := range p.GoodStars {
+		if !star.IsFlyingStar() {
+			goodStars = append(goodStars, star)
+		}
+	}
+	return goodStars
 }
 
 // GetBadStars returns the malefic stars in this palace
 func (p *Palace) GetBadStars() []Star {
-	return p.BadStars
+	var badStars []Star
+	for _, star := range p.BadStars {
+		if !star.IsFlyingStar() {
+			badStars = append(badStars, star)
+		}
+	}
+	return badStars
 }
 
 // HasStar checks if this palace contains a star with the given name
@@ -198,12 +227,12 @@ func (p *Palace) GetStarByName(starName string) *Star {
 
 // GetStarCount returns the total number of stars in this palace
 func (p *Palace) GetStarCount() int {
-	return len(p.MainStars) + len(p.GoodStars) + len(p.BadStars)
+	return len(p.GetAllStars())
 }
 
 // HasMainStar checks if this palace has any main stars
 func (p *Palace) HasMainStar() bool {
-	return len(p.MainStars) > 0
+	return len(p.GetMainStars()) > 0
 }
 
 // IsEmpty checks if this palace has no stars
@@ -247,6 +276,10 @@ func (pt PalaceType) String() string {
 		return name
 	}
 	return ""
+}
+
+func (p *Palace) IsType(pt PalaceType) bool {
+	return p.GetName() == pt.String()
 }
 
 // IsLifePalace checks if this is the main destiny palace

@@ -54,7 +54,7 @@ func (s *Star) IsMainStar() bool {
 
 // IsFixedStar checks if this is a fixed (non-flying) star
 func (s *Star) IsFixedStar() bool {
-	return !s.IsFlyingStar()
+	return s.Type != nil && *s.Type == FixedStar
 }
 
 // IsFlyingStar checks if this is a flying star

@@ -10,7 +10,8 @@ import (
 
 // TestChartCalculatorBasicFunctionality tests the core calculator functionality
 func TestChartCalculatorBasicFunctionality(t *testing.T) {
-	calculator := chart.NewChartCalculator()
+	cfg := getTestConfig()
+	calculator := chart.NewChartCalculator(cfg)
 	require.NotNil(t, calculator, "Calculator should be created")
 
 	t.Run("CreateChart", func(t *testing.T) {
@@ -38,16 +39,29 @@ func TestChartCalculatorBasicFunctionality(t *testing.T) {
 		}
 	})
 
+	t.Run("GetCombinationsForPalace", func(t *testing.T) {
+		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
+		require.NoError(t, err, "Chart creation should succeed")
+		palace := calculator.GetPalaceByType(chartResult, chart.BlessingPalace)
+		require.NotNil(t, palace, "Palace should not be nil")
+		combinations := calculator.GeneratePalaceDetail(chartResult, palace)
+		require.NotNil(t, combinations, "Combinations should not be nil")
+		t.Logf("Combinations: %s", combinations)
+	})
+
 	t.Run("CalculateChartDetails", func(t *testing.T) {
 		// Create a test chart
 		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
 		require.NoError(t, err, "Chart creation should succeed")
 
 		// Test chart details calculation with full date
-		details, err := calculator.CalculateChartDetails(chartResult, 15, 3, 2025)
+		details, err := calculator.CalculateChartDetails(chartResult, 24, 6, 2025)
 		require.NoError(t, err, "Chart details calculation should succeed")
 
-		t.Logf("Chart details: %s", details.ChartDetail)
+		t.Logf("\nChart details: %s", details.ChartDetail)
+		t.Logf("\nYearly detail: %s", details.YearlyPeriodDetail)
+		t.Logf("\nMonthly detail: %s", details.MonthlyPeriodDetail)
+		t.Logf("\nDaily detail: %s", details.DailyPeriodDetail)
 
 		// Validate details structure
 		assert.NotEmpty(t, details.ChartDetail, "Chart detail should not be empty")
@@ -92,7 +106,8 @@ func TestChartCalculatorBasicFunctionality(t *testing.T) {
 
 // TestGetChartDetailAtSpecificTime tests the comprehensive analysis function
 func TestGetChartDetailAtSpecificTime(t *testing.T) {
-	calculator := chart.NewChartCalculator()
+	cfg := getTestConfig()
+	calculator := chart.NewChartCalculator(cfg)
 
 	t.Run("FullAnalysisViaCreateChart", func(t *testing.T) {
 		// Create a test chart for full analysis
@@ -172,7 +187,7 @@ func TestGetChartDetailAtSpecificTime(t *testing.T) {
 
 // TestStarCombinationAnalysis tests star combination functionality
 func TestStarCombinationAnalysis(t *testing.T) {
-	calculator := chart.NewChartCalculator()
+	calculator := chart.NewChartCalculator(getTestConfig())
 
 	t.Run("ChartAnalysisContainsStarInfo", func(t *testing.T) {
 		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
@@ -217,7 +232,7 @@ func TestStarCombinationAnalysis(t *testing.T) {
 
 // TestChartPalaceStructure tests palace organization and relationships
 func TestChartPalaceStructure(t *testing.T) {
-	calculator := chart.NewChartCalculator()
+	calculator := chart.NewChartCalculator(getTestConfig())
 
 	t.Run("PalaceNameValidation", func(t *testing.T) {
 		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
@@ -267,7 +282,7 @@ func TestChartPalaceStructure(t *testing.T) {
 
 // TestCalculatorErrorHandling tests error conditions and edge cases
 func TestCalculatorErrorHandling(t *testing.T) {
-	calculator := chart.NewChartCalculator()
+	calculator := chart.NewChartCalculator(getTestConfig())
 
 	t.Run("InvalidParameters", func(t *testing.T) {
 		// Test with invalid hour (>23)

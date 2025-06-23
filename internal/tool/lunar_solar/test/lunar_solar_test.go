@@ -26,7 +26,7 @@ func TestSolarDataToZodiac(t *testing.T) {
 	fmt.Printf("Zodiac Year: %s\n", zodiacYY)
 
 	// Reverse to solar date
-	lyy, err := lunar_solar.ParseZodiacYear(zodiacYY, 1950, 2025)
+	lyy, err := lunar_solar.ParseZodiacYear(zodiacYY, 1950, 2055)
 	if err != nil {
 		t.Errorf("Error parsing Zodiac Year: %v", err)
 	}

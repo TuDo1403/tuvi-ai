@@ -3,6 +3,7 @@ package chart
 import (
 	"fmt"
 	"strings"
+	"tuvi/internal/config"
 
 	"github.com/ethereum/go-ethereum/log"
 )
@@ -10,12 +11,14 @@ import (
 // ChartCalculator handles chart calculations and transformations
 type ChartCalculator struct {
 	apiClient *APIClient
+	logger    log.Logger
 }
 
 // NewChartCalculator creates a new chart calculator
-func NewChartCalculator() *ChartCalculator {
+func NewChartCalculator(cfg *config.Config) *ChartCalculator {
 	return &ChartCalculator{
-		apiClient: NewAPIClient(),
+		apiClient: NewAPIClient(cfg),
+		logger:    cfg.GetLoggerForComponent("ChartCalculator"),
 	}
 }
 
@@ -156,69 +159,69 @@ func (cc *ChartCalculator) CalculateChartDetails(chart *Chart, day, month, year 
 
 // GetChartDetailAtSpecificTime provides comprehensive chart analysis for a specific time
 // Adapted from the original Vietnamese TuVi analysis logic
-func (cc *ChartCalculator) GetChartDetailAtSpecificTime(chart *Chart, day, month, year int) (cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail string) {
-	log.Debug("GetChartDetailAtSpecificTime", "day", day, "month", month, "year", year)
+func (cc *ChartCalculator) GetChartDetailAtSpecificTime(chart *Chart, day, month, year int) (fullChartDetail, dailyDetail, monthlyDetail, yearlyDetail, flowingYearDetail, decadeDetail string) {
+	cc.logger.Debug("GetChartDetailAtSpecificTime", "day", day, "month", month, "year", year)
 
 	// Generate base chart analysis
-	cDetail = cc.generateFullChartDetail(chart)
+	fullChartDetail = cc.generateFullChartDetail(chart)
 
 	if year != 0 {
 		lAge := cc.CalculateLunarAge(chart, year)
 
 		// Decade period analysis (Đại vận)
-		_, dvp := cc.findDecadePeriodPalaceAtAge(chart, lAge)
-		if dvp != nil {
-			dvDetail = fmt.Sprintf("Đại vận (Kết quả 10 năm thành bại) rơi vào cung %s\n", dvp.GetName()) + cc.generatePalaceDetail(chart, dvp)
+		_, decadePalace := cc.findDecadePeriodPalaceAtAge(chart, lAge)
+		if decadePalace != nil {
+			decadeDetail = fmt.Sprintf("Đại vận (Kết quả 10 năm) rơi vào cung %s\n", decadePalace.GetName()) + cc.GeneratePalaceDetail(chart, decadePalace)
 		}
 
 		// Flowing year analysis (Lưu niên)
-		_, lnp := cc.FindLuuNienPalaceAtAge(chart, lAge)
-		if lnp != nil {
-			lnDetail = fmt.Sprintf("Lưu niên (Kết quả 1 năm thành bại) rơi vào cung %s\n", lnp.GetName()) + cc.generatePalaceDetail(chart, lnp)
+		_, flowingYearPalace := cc.FindFlowingYearPalaceAtAge(chart, lAge)
+		if flowingYearPalace != nil {
+			flowingYearDetail = fmt.Sprintf("Lưu niên (Kết quả 1 năm) rơi vào cung %s\n", flowingYearPalace.GetName()) + cc.GeneratePalaceDetail(chart, flowingYearPalace)
 		}
 
 		// Yearly period analysis (Tiểu hạn)
-		thp := cc.findYearlyPeriodPalace(chart, year)
-		if thp != nil {
+		yearlyPalace := cc.findYearlyPeriodPalace(chart, year)
+		if yearlyPalace != nil {
 			fss := cc.GetAllFlyingStars(chart)
-			thDetail = fmt.Sprintf("Các sao lưu phát động trong năm %d: \n%s\n", year, strings.Join(fss, "\n"))
-			thDetail += fmt.Sprintf("\nTiểu hạn (Quá trình 1 năm biến động) rơi vào cung %s\n", thp.GetName()) + cc.generatePalaceDetail(chart, thp)
+			yearlyDetail = fmt.Sprintf("Các sao lưu phát động trong năm %d: \n%s\n", year, strings.Join(fss, "\n"))
+			yearlyDetail += fmt.Sprintf("\nTiểu hạn (Quá trình 1 năm biến động) rơi vào cung %s\n", yearlyPalace.GetName()) + cc.GeneratePalaceDetail(chart, yearlyPalace)
 		}
 
 		// Analyze palace relationships
-		if dvp != nil && lnp != nil {
-			if cc.IsOverlapping(chart, dvp, lnp) {
-				lnDetail = "Đại vận và lưu niên trùng phùng với nhau\n" + lnDetail
+		if decadePalace != nil && flowingYearPalace != nil {
+			if cc.IsOverlapping(chart, decadePalace, flowingYearPalace) {
+				flowingYearDetail = "Đại vận và lưu niên trùng phùng với nhau\n" + flowingYearDetail
 			}
-			if cc.IsInTriangle(chart, dvp, lnp) {
-				lnDetail = "Đại vận và lưu niên tam hợp với nhau\n" + lnDetail
+			if cc.IsInTriangle(chart, decadePalace, flowingYearPalace) {
+				flowingYearDetail = "Đại vận và lưu niên tam hợp với nhau\n" + flowingYearDetail
 			}
 		}
-		if thp != nil && dvp != nil {
-			if cc.IsInTriangle(chart, thp, dvp) {
-				thDetail = "Lưu niên và tiểu hạn tam hợp với nhau\n" + thDetail
+		if yearlyPalace != nil && decadePalace != nil {
+			if cc.IsInTriangle(chart, yearlyPalace, decadePalace) {
+				yearlyDetail = "Lưu niên và tiểu hạn tam hợp với nhau\n" + yearlyDetail
 			}
-			if cc.IsOverlapping(chart, thp, dvp) {
-				thDetail = "Lưu niên và tiểu hạn trùng phùng với nhau\n" + thDetail
+			if cc.IsOverlapping(chart, yearlyPalace, decadePalace) {
+				yearlyDetail = "Lưu niên và tiểu hạn trùng phùng với nhau\n" + yearlyDetail
 			}
 		}
 	}
 
 	if month != 0 {
-		nvp := cc.findMonthlyPeriodPalace(chart, month)
-		if nvp != nil {
-			nvDetail = fmt.Sprintf("Nguyệt vận (Quá trình 1 tháng biến động) rơi vào cung %s\n", nvp.GetName()) + cc.generatePalaceDetail(chart, nvp)
+		monthlyPalace := cc.findMonthlyPeriodPalace(chart, month)
+		if monthlyPalace != nil {
+			monthlyDetail = fmt.Sprintf("Nguyệt vận (Quá trình 1 tháng biến động) rơi vào cung %s\n", monthlyPalace.GetName()) + cc.GeneratePalaceDetail(chart, monthlyPalace)
 		}
 	}
 
 	if day != 0 && month != 0 {
-		tvp := cc.findDailyPeriodPalace(chart, day, month)
-		if tvp != nil {
-			tvDetail = fmt.Sprintf("Thời vận (Quá trình 1 ngày biến động) rơi vào cung %s\n", tvp.GetName()) + cc.generatePalaceDetail(chart, tvp)
+		dailyPalace := cc.findDailyPeriodPalace(chart, day, month)
+		if dailyPalace != nil {
+			dailyDetail = fmt.Sprintf("Thời vận (Quá trình 1 ngày biến động) rơi vào cung %s\n", dailyPalace.GetName()) + cc.GeneratePalaceDetail(chart, dailyPalace)
 		}
 	}
 
-	return cDetail, tvDetail, nvDetail, thDetail, lnDetail, dvDetail
+	return fullChartDetail, dailyDetail, monthlyDetail, yearlyDetail, flowingYearDetail, decadeDetail
 }
 
 // generateFullChartDetail creates comprehensive chart analysis
@@ -226,13 +229,13 @@ func (cc *ChartCalculator) generateFullChartDetail(chart *Chart) string {
 	details := make([]string, 0)
 	for _, p := range chart.Palaces {
 		details = append(details, fmt.Sprintf("\nCung %s:\nCung Đại Vận %d-%d:\n%s",
-			p.GetName(), p.GetDecadePeriod(), p.GetDecadePeriod()+9, cc.generatePalaceDetail(chart, &p)))
+			p.GetName(), p.GetDecadePeriod(), p.GetDecadePeriod()+9, cc.GeneratePalaceDetail(chart, &p)))
 	}
 	return strings.Join(details, "\n")
 }
 
-// generatePalaceDetail creates detailed analysis for a specific palace
-func (cc *ChartCalculator) generatePalaceDetail(chart *Chart, p *Palace) string {
+// GeneratePalaceDetail creates detailed analysis for a specific palace
+func (cc *ChartCalculator) GeneratePalaceDetail(chart *Chart, p *Palace) string {
 	mainStarPos := cc.GetMainStarStandingPosition(p)
 	subStars := p.GetSubStars()
 	combinations := cc.getCombinationsForPalace(chart, p)
@@ -273,7 +276,7 @@ func (cc *ChartCalculator) generatePalaceDetail(chart *Chart, p *Palace) string 
 func (cc *ChartCalculator) getCombinationsForPalace(chart *Chart, p *Palace) []StarCombination {
 	supportingPalaces := cc.GetSupportingPalaces(chart, p)
 	if len(supportingPalaces) != 4 {
-		log.Debug("Expected 4 supporting palaces", "got", len(supportingPalaces))
+		cc.logger.Debug("Expected 4 supporting palaces", "got", len(supportingPalaces))
 		return []StarCombination{}
 	}
 
@@ -291,14 +294,7 @@ func (cc *ChartCalculator) generateChartAnalysis(chart *Chart) string {
 	// Add detailed palace analysis
 	analysis += "\n=== Palace Analysis ===\n"
 	for _, palace := range chart.Palaces {
-		analysis += cc.generatePalaceDetail(chart, &palace)
-	}
-
-	// Add star combination analysis
-	analysis += "\n=== Star Combinations ===\n"
-	combinations := cc.findAllStarCombinations(chart)
-	for _, combo := range combinations {
-		analysis += fmt.Sprintf("- %s\n", combo.String())
+		analysis += cc.GeneratePalaceDetail(chart, &palace)
 	}
 
 	return analysis
@@ -314,7 +310,7 @@ func (cc *ChartCalculator) generateDecadePeriodAnalysis(chart *Chart, year int) 
 	}
 
 	analysis += fmt.Sprintf("Decade Period Palace: %s\n", decadePalace.Name)
-	analysis += cc.generatePalaceDetail(chart, decadePalace)
+	analysis += cc.GeneratePalaceDetail(chart, decadePalace)
 
 	return analysis
 }
@@ -329,7 +325,7 @@ func (cc *ChartCalculator) generateYearlyPeriodAnalysis(chart *Chart, year int) 
 	}
 
 	analysis += fmt.Sprintf("Yearly Period Palace (Tiểu Hạn): %s\n", yearlyPalace.Name)
-	analysis += cc.generatePalaceDetail(chart, yearlyPalace)
+	analysis += cc.GeneratePalaceDetail(chart, yearlyPalace)
 
 	return analysis
 }
@@ -344,7 +340,7 @@ func (cc *ChartCalculator) generateFlowingYearAnalysis(chart *Chart, year int) s
 	}
 
 	analysis += fmt.Sprintf("Flowing Year Palace (Lưu Niên): %s\n", flowingPalace.Name)
-	analysis += cc.generatePalaceDetail(chart, flowingPalace)
+	analysis += cc.GeneratePalaceDetail(chart, flowingPalace)
 
 	// Analyze flowing year influences
 	analysis += cc.analyzeFlowingYearInfluences(chart, flowingPalace, year)
@@ -362,7 +358,7 @@ func (cc *ChartCalculator) generateDailyPeriodAnalysis(chart *Chart, day, month,
 	}
 
 	analysis += fmt.Sprintf("Daily Period Palace (Thời Vận): %s\n", dailyPalace.Name)
-	analysis += cc.generatePalaceDetail(chart, dailyPalace)
+	analysis += cc.GeneratePalaceDetail(chart, dailyPalace)
 
 	return analysis
 }
@@ -377,22 +373,9 @@ func (cc *ChartCalculator) generateMonthlyPeriodAnalysis(chart *Chart, month, ye
 	}
 
 	analysis += fmt.Sprintf("Monthly Period Palace: %s\n", monthlyPalace.Name)
-	analysis += cc.generatePalaceDetail(chart, monthlyPalace)
+	analysis += cc.GeneratePalaceDetail(chart, monthlyPalace)
 
 	return analysis
-}
-
-// findAllStarCombinations finds significant star combinations in the chart
-func (cc *ChartCalculator) findAllStarCombinations(chart *Chart) []StarCombination {
-	var combinations []StarCombination
-
-	for _, palace := range chart.Palaces {
-		// Find combinations within each palace
-		palaceCombos := FindCombinations([]any{chart.Info.SelfElement}, palace.GetMainStars(), palace.GetBadStars(), palace.GetGoodStars())
-		combinations = append(combinations, palaceCombos...)
-	}
-
-	return combinations
 }
 
 // FindDecadePeriodPalace finds the palace governing the decade period for a given year
@@ -510,16 +493,16 @@ func (cc *ChartCalculator) analyzeFlowingYearInfluences(chart *Chart, palace *Pa
 
 // Advanced TuVi calculation methods adapted from the original logic
 
-// FindLuuNienPalaceAtAge finds the flowing year palace for a given age using TuVi calculation rules
-func (cc *ChartCalculator) FindLuuNienPalaceAtAge(chart *Chart, lAge int) (idx int, p *Palace) {
-	dvi, dvp := cc.findDecadePeriodPalaceAtAge(chart, lAge)
+// FindFlowingYearPalaceAtAge finds the flowing year palace for a given age using TuVi calculation rules
+func (cc *ChartCalculator) FindFlowingYearPalaceAtAge(chart *Chart, lAge int) (idx int, p *Palace) {
+	dvi, decadePalace := cc.findDecadePeriodPalaceAtAge(chart, lAge)
 	if dvi == -1 {
 		return -1, nil
 	}
 
 	step := lAge - chart.Palaces[dvi].GetDecadePeriod()
 	if step == 0 {
-		return dvi, dvp
+		return dvi, decadePalace
 	}
 
 	lnI := dvi
@@ -664,6 +647,15 @@ func (cc *ChartCalculator) markAdjacentPalacesForTuanTriet(chart *Chart) {
 			tuanFound = true
 		}
 	}
+}
+
+func (cc *ChartCalculator) GetPalaceByType(chart *Chart, pt PalaceType) *Palace {
+	for _, palace := range chart.Palaces {
+		if palace.IsType(pt) {
+			return &palace
+		}
+	}
+	return nil
 }
 
 // GetAllFlyingStars gets all flying stars in the chart for a specific year

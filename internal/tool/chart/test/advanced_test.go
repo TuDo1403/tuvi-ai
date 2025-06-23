@@ -111,30 +111,31 @@ func TestStarStatusEdgeCases(t *testing.T) {
 func TestEmptyPalace(t *testing.T) {
 	emptyPalace := chart.NewEmptyPalace("Empty Palace")
 
-	if !emptyPalace.IsEmpty() {
-		t.Error("Palace with no stars should be empty")
+	// In TuVi, empty palaces automatically get VCD (Vô chính diệu)
+	if emptyPalace.IsEmpty() {
+		t.Error("Palace should not be empty after TuVi processing (gets VCD)")
 	}
 
-	if emptyPalace.HasMainStar() {
-		t.Error("Empty palace should not have main stars")
+	if !emptyPalace.HasMainStar() {
+		t.Error("Empty palace should have VCD as main star")
 	}
 
-	if emptyPalace.GetStarCount() != 0 {
-		t.Errorf("Empty palace should have 0 stars, got %d", emptyPalace.GetStarCount())
+	if emptyPalace.GetStarCount() != 1 {
+		t.Errorf("Empty palace should have 1 star (VCD), got %d", emptyPalace.GetStarCount())
 	}
 
 	allStars := emptyPalace.GetAllStars()
-	if len(allStars) != 0 {
-		t.Errorf("Empty palace should return 0 stars, got %d", len(allStars))
+	if len(allStars) != 1 {
+		t.Errorf("Empty palace should return 1 star (VCD), got %d", len(allStars))
 	}
 
-	if emptyPalace.HasStar("Any Star") {
-		t.Error("Empty palace should not contain any stars")
+	if !emptyPalace.HasStar("Vô chính diệu") {
+		t.Error("Empty palace should contain VCD star")
 	}
 
-	foundStar := emptyPalace.GetStarByName("Any Star")
-	if foundStar != nil {
-		t.Error("Empty palace should not find any stars")
+	foundStar := emptyPalace.GetStarByName("Vô chính diệu")
+	if foundStar == nil {
+		t.Error("Empty palace should find VCD star")
 	}
 }
 
@@ -155,34 +156,34 @@ func TestSingleTypeStarPalace(t *testing.T) {
 		t.Errorf("Expected 2 stars, got %d", mainOnlyPalace.GetStarCount())
 	}
 
-	// Palace with only good stars
+	// Palace with only good stars - gets VCD automatically since no main stars
 	goodOnlyPalace := chart.NewPalace("Good Only Palace", []chart.Star{}, []chart.Star{chart.HoaLoc, chart.TaPhu}, []chart.Star{})
 
 	if goodOnlyPalace.IsEmpty() {
 		t.Error("Palace with good stars should not be empty")
 	}
 
-	if goodOnlyPalace.HasMainStar() {
-		t.Error("Palace should not have main stars")
+	if !goodOnlyPalace.HasMainStar() {
+		t.Error("Palace should have VCD as main star when no main stars present")
 	}
 
-	if goodOnlyPalace.GetStarCount() != 2 {
-		t.Errorf("Expected 2 stars, got %d", goodOnlyPalace.GetStarCount())
+	if goodOnlyPalace.GetStarCount() != 3 {
+		t.Errorf("Expected 3 stars (2 good + VCD), got %d", goodOnlyPalace.GetStarCount())
 	}
 
-	// Palace with only bad stars
+	// Palace with only bad stars - gets VCD automatically since no main stars
 	badOnlyPalace := chart.NewPalace("Bad Only Palace", []chart.Star{}, []chart.Star{}, []chart.Star{chart.HoaKy, chart.DiaKhong})
 
 	if badOnlyPalace.IsEmpty() {
 		t.Error("Palace with bad stars should not be empty")
 	}
 
-	if badOnlyPalace.HasMainStar() {
-		t.Error("Palace should not have main stars")
+	if !badOnlyPalace.HasMainStar() {
+		t.Error("Palace should have VCD as main star when no main stars present")
 	}
 
-	if badOnlyPalace.GetStarCount() != 2 {
-		t.Errorf("Expected 2 stars, got %d", badOnlyPalace.GetStarCount())
+	if badOnlyPalace.GetStarCount() != 3 {
+		t.Errorf("Expected 3 stars (2 bad + VCD), got %d", badOnlyPalace.GetStarCount())
 	}
 }
 
@@ -296,7 +297,8 @@ func TestExtremeChartConfigurations(t *testing.T) {
 		maxStarsChart.Palaces[i] = *palace
 	}
 
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 
 	// Test analysis with maximum stars
 	start := time.Now()
@@ -354,7 +356,8 @@ func TestExtremeChartConfigurations(t *testing.T) {
 // Test concurrent access to chart data
 func TestConcurrentChartAccess(t *testing.T) {
 	testChart := getMockChart()
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 
 	// Test concurrent analysis
 	const numGoroutines = 10
@@ -400,7 +403,8 @@ func TestMemoryUsage(t *testing.T) {
 
 	fmt.Printf("Created %d charts in %v\n", numCharts, elapsed)
 
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 
 	// Analyze all charts
 	start = time.Now()
@@ -426,7 +430,8 @@ func TestMemoryUsage(t *testing.T) {
 
 // Test error recovery and resilience
 func TestErrorRecovery(t *testing.T) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 
 	// Test with corrupted chart data
 	corruptedChart := &chart.Chart{
@@ -464,7 +469,8 @@ func TestErrorRecovery(t *testing.T) {
 
 // Test performance with different chart sizes
 func TestPerformanceScaling(t *testing.T) {
-	service := chart.NewService()
+	cfg := getTestConfig()
+	service := chart.NewService(cfg)
 
 	chartSizes := []int{1, 5, 12, 24, 50}
 

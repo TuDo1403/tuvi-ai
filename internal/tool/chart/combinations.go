@@ -37,6 +37,19 @@ type StarCombination struct {
 
 type EvaluateFn func(got, want []Star, opts []any) bool
 
+func (cm CombineMethod) String() string {
+	switch cm {
+	case Conjunction:
+		return "Conjunction"
+	case Opposition:
+		return "Opposition"
+	case Trine:
+		return "Trine"
+	default:
+		return "Unknown Combine Method"
+	}
+}
+
 func (ct CombinationType) String() string {
 	switch ct {
 	case SpecialEffect:
@@ -133,7 +146,7 @@ var StarCombinations = []StarCombination{
 	{Name: "Tả Phù Hữu Bật", Stars: []Star{TaPhu, HuuBat}, Methods: []CombineMethod{Conjunction, Trine}},
 	// TODO: Recheck Lộc Mã Giao Trì
 	{Name: "Lộc Mã Giao Trì", Stars: []Star{LocTon, ThienMa}, Methods: []CombineMethod{Conjunction, Opposition}, EvalStars: []Star{LocTon, ThienMa}, EvaluateFn: hasAny},
-	{Name: "Cô Thần Quả Tú", Stars: []Star{CoThan, QuaTu}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{CoThan, QuaTu}, EvaluateFn: hasAny},
+	{Name: "Cô Thần Quả Tú", Stars: []Star{CoThan, QuaTu}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{CoThan, QuaTu}},
 	{Name: "Ân Quang Thiên Quý", Stars: []Star{AnQuang, ThienQuy}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{AnQuang, ThienQuy}, EvaluateFn: hasAny},
 	{Name: "Tam Thai Bát Tọa", Stars: []Star{TamThai, BatToa}, Methods: []CombineMethod{Trine, Conjunction}, EvalStars: []Star{TamThai, BatToa}, EvaluateFn: hasAny},
 
@@ -247,9 +260,9 @@ func FindCombinations(opts []any, mainStars, opposingStars, supportingStars []St
 				if util.Match(allCombinations, comb.Stars, opts, contains) {
 					// Check if all required stars are present
 					if len(comb.EvalStars) > 0 {
-						if comb.EvaluateFn != nil && !comb.EvaluateFn(starIds, comb.EvalStars, opts) {
+						if comb.EvaluateFn != nil && !comb.EvaluateFn(mainStars, comb.EvalStars, opts) {
 							continue // Skip this method if required stars are not present
-						} else if comb.EvaluateFn == nil && !contains(starIds, comb.EvalStars, opts) {
+						} else if comb.EvaluateFn == nil && !contains(mainStars, comb.EvalStars, opts) {
 							continue // Skip if default has not been met
 						}
 					}

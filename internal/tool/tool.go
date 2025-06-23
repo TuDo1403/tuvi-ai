@@ -2,7 +2,9 @@ package tool
 
 import (
 	"errors"
+	"tuvi/internal/config"
 
+	"github.com/ethereum/go-ethereum/log"
 	"github.com/openai/openai-go/responses"
 )
 
@@ -14,12 +16,16 @@ var (
 // Tool manages agents and provides tool functionality
 type Tool struct {
 	agents map[string]AgentInterface
+	logger log.Logger
+	config *config.Config
 }
 
 // NewTool creates a new Tool instance
-func NewTool() *Tool {
+func NewTool(cfg *config.Config) *Tool {
 	return &Tool{
 		agents: make(map[string]AgentInterface),
+		logger: cfg.GetLoggerForComponent("Tool"),
+		config: cfg,
 	}
 }
 

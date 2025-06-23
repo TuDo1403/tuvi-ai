@@ -1274,7 +1274,7 @@ func TestAPIClientIntegration(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	client := chart.NewAPIClient()
+	client := chart.NewAPIClient(getTestConfig())
 	require.NotNil(t, client, "APIClient should be created successfully")
 
 	// Create request matching the curl command parameters
@@ -1320,25 +1320,52 @@ func TestAPIClientIntegration(t *testing.T) {
 			assert.NotEmpty(t, palace.YearlyPeriod, "Palace %d should have a YearlyPeriod", i)
 
 			// Validate star arrays consistency
-			assert.GreaterOrEqual(t, palace.NumMainStars, len(palace.GetMainStars()),
-				"NumMainStars should be >= actual MainStars length for palace %s", palace.Name)
+			// Special case: If API has 0 main stars but GetMainStars() returns VCD, that's correct TuVi behavior
+			if palace.NumMainStars == 0 && len(palace.GetMainStars()) == 1 && palace.GetMainStars()[0].Name == "Vô chính diệu" {
+				// This is expected - empty palaces get VCD automatically
+			} else {
+				assert.GreaterOrEqual(t, palace.NumMainStars, len(palace.GetMainStars()),
+					"NumMainStars should be >= actual MainStars length for palace %s", palace.Name)
+			}
 			assert.GreaterOrEqual(t, palace.GetNumGoodStars(), len(palace.GetGoodStars()),
 				"NumGoodStars should be >= actual GoodStars length for palace %s", palace.Name)
 			assert.GreaterOrEqual(t, palace.GetNumBadStars(), len(palace.GetBadStars()),
 				"NumBadStars should be >= actual BadStars length for palace %s", palace.Name)
 
+			// Special stars that can have Unknown element (value 7)
+			specialStars := map[string]bool{
+				"Vô chính diệu": true,
+				"Tuần":          true,
+				"Triệt":         true,
+			}
+
 			// Validate all stars have valid elements
 			for _, star := range palace.GetMainStars() {
-				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
-					"Main star %s element should be between 1-6", star.Name)
+				if specialStars[star.Name] {
+					assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 7,
+						"Special main star %s element should be between 1-7", star.Name)
+				} else {
+					assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
+						"Main star %s element should be between 1-6", star.Name)
+				}
 			}
 			for _, star := range palace.GetGoodStars() {
-				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
-					"Good star %s element should be between 1-6", star.Name)
+				if specialStars[star.Name] {
+					assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 7,
+						"Special good star %s element should be between 1-7", star.Name)
+				} else {
+					assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
+						"Good star %s element should be between 1-6", star.Name)
+				}
 			}
 			for _, star := range palace.GetBadStars() {
-				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
-					"Bad star %s element should be between 1-6", star.Name)
+				if specialStars[star.Name] {
+					assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 7,
+						"Special bad star %s element should be between 1-7", star.Name)
+				} else {
+					assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
+						"Bad star %s element should be between 1-6", star.Name)
+				}
 			}
 		}
 
@@ -1478,7 +1505,7 @@ func TestAPIClientErrorHandling(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	client := chart.NewAPIClient()
+	client := chart.NewAPIClient(getTestConfig())
 
 	t.Run("InvalidDate", func(t *testing.T) {
 		// Test with invalid date
@@ -1513,7 +1540,7 @@ func TestChartServiceIntegration(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	service := chart.NewService()
+	service := chart.NewService(getTestConfig())
 	require.NotNil(t, service, "Service should be created successfully")
 
 	// Create UserInfo matching the curl command

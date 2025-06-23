@@ -250,8 +250,9 @@ func TestParseAPIResponse(t *testing.T) {
 		// Test second palace (Mệnh - Destiny palace)
 		palace2 := palaces[1]
 		assert.Equal(t, "Mệnh", palace2.GetName(), "Second palace name should be correct")
-		assert.Equal(t, 0, palace2.GetNumMainStars(), "Destiny palace should have 0 main stars in this sample")
-		assert.Empty(t, palace2.GetMainStars(), "MainStars should be empty")
+		assert.Equal(t, 1, palace2.GetNumMainStars(), "Destiny palace should have 1 main star (VCD when empty)")
+		assert.Len(t, palace2.GetMainStars(), 1, "MainStars should have VCD when no main stars present")
+		assert.Equal(t, "Vô chính diệu", palace2.GetMainStars()[0].Name, "Should have VCD as main star when empty")
 		assert.Equal(t, 1, palace2.GetNumGoodStars(), "Should have 1 good star")
 		assert.Equal(t, 4, palace2.GetNumBadStars(), "Should have 4 bad stars")
 		assert.Equal(t, "Mộ", palace2.GetLifeCycle(), "LifeCycle should be correct")
@@ -305,24 +306,46 @@ func TestStarElementValidation(t *testing.T) {
 	err := json.Unmarshal([]byte(SampleAPIResponse), &rawData)
 	require.NoError(t, err)
 
+	// Special stars that can have Unknown element (value 7)
+	specialStars := map[string]bool{
+		"Vô chính diệu": true,
+		"Tuần":          true,
+		"Triệt":         true,
+	}
+
 	// Test that all star elements are valid
 	for _, palace := range rawData.Palaces {
 		// Check main stars
 		for _, star := range palace.GetMainStars() {
-			assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
-				"Star element should be between 1-6, got %d for star %s", star.Element, star.Name)
+			if specialStars[star.Name] {
+				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 7,
+					"Special star element should be between 1-7, got %d for star %s", star.Element, star.Name)
+			} else {
+				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
+					"Star element should be between 1-6, got %d for star %s", star.Element, star.Name)
+			}
 		}
 
 		// Check good stars
 		for _, star := range palace.GetGoodStars() {
-			assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
-				"Star element should be between 1-6, got %d for star %s", star.Element, star.Name)
+			if specialStars[star.Name] {
+				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 7,
+					"Special star element should be between 1-7, got %d for star %s", star.Element, star.Name)
+			} else {
+				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
+					"Star element should be between 1-6, got %d for star %s", star.Element, star.Name)
+			}
 		}
 
 		// Check bad stars
 		for _, star := range palace.GetBadStars() {
-			assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
-				"Star element should be between 1-6, got %d for star %s", star.Element, star.Name)
+			if specialStars[star.Name] {
+				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 7,
+					"Special star element should be between 1-7, got %d for star %s", star.Element, star.Name)
+			} else {
+				assert.True(t, int(star.Element) >= 1 && int(star.Element) <= 6,
+					"Star element should be between 1-6, got %d for star %s", star.Element, star.Name)
+			}
 		}
 	}
 }
@@ -337,8 +360,15 @@ func TestPalaceCountValidation(t *testing.T) {
 		t.Run(palace.GetName(), func(t *testing.T) {
 			// Note: The API sometimes returns different counts than actual arrays
 			// This is a known behavior where nSaoTot might show total count but Saotot shows partial
-			assert.GreaterOrEqual(t, palace.NumMainStars, len(palace.GetMainStars()),
-				"NumMainStars should be >= actual MainStars length for palace %d (%s)", i, palace.GetName())
+
+			// Special case: If API has 0 main stars but GetMainStars() returns VCD, that's correct TuVi behavior
+			if palace.NumMainStars == 0 && len(palace.GetMainStars()) == 1 && palace.GetMainStars()[0].Name == "Vô chính diệu" {
+				// This is expected - empty palaces get VCD automatically
+			} else {
+				assert.GreaterOrEqual(t, palace.NumMainStars, len(palace.GetMainStars()),
+					"NumMainStars should be >= actual MainStars length for palace %d (%s)", i, palace.GetName())
+			}
+
 			assert.GreaterOrEqual(t, palace.GetNumGoodStars(), len(palace.GetGoodStars()),
 				"NumGoodStars should be >= actual GoodStars length for palace %d (%s)", i, palace.GetName())
 			assert.GreaterOrEqual(t, palace.GetNumBadStars(), len(palace.GetBadStars()),

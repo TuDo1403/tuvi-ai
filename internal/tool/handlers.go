@@ -46,7 +46,7 @@ func (t *Tool) dispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 
 	var args map[string]any
 	if err := json.Unmarshal([]byte(call.Arguments), &args); err != nil {
-		log.Crit("[Tool] Failed to unmarshal function call arguments", "error", err)
+		t.logger.Crit("Failed to unmarshal function call arguments", "error", err)
 		return responses.ResponseInputItemFunctionCallOutputParam{}, err
 	}
 
@@ -215,7 +215,7 @@ func (t *Tool) lookUpAstrologyKnowledge(question string) (string, error) {
 
 	response, err := agent.ProcessUserQuery(question)
 	if err != nil {
-		log.Error("[Tool] Failed to process user query", "error", err)
+		t.logger.Error("Failed to process user query", "error", err)
 		return "", err
 	}
 
@@ -228,7 +228,7 @@ func (t *Tool) generateAstrologyChart(params TuViChartParams) (string, error) {
 	birthDay, birthMonth, birthYear := params.Birth.Day, params.Birth.Month, params.Birth.Year
 	if params.Birth.IsSolar {
 		birthDay, birthMonth, birthYear, _ = lunar_solar.SolarToLunar(birthDay, birthMonth, birthYear, 7.0)
-		log.Debug("[Tool] Converting birth date to lunar", "day", birthDay, "month", birthMonth, "year", birthYear)
+		t.logger.Debug("Converting birth date to lunar", "day", birthDay, "month", birthMonth, "year", birthYear)
 	}
 
 	// Handle query date
@@ -248,12 +248,12 @@ func (t *Tool) generateAstrologyChart(params TuViChartParams) (string, error) {
 		male = 1
 	}
 
-	log.Debug("[Tool] Generating TuVi chart",
+	t.logger.Debug("Generating TuVi chart",
 		"birthDay", birthDay, "birthMonth", birthMonth, "birthYear", birthYear,
 		"queryDay", queryDay, "queryMonth", queryMonth, "queryYear", queryYear,
 		"isMale", params.IsMale)
 
-	service := chart.NewService()
+	service := chart.NewService(t.config)
 
 	// Create UserInfo from parameters
 	userInfo := chart.UserInfo{

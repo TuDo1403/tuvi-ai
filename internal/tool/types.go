@@ -4,29 +4,33 @@ import (
 	"time"
 )
 
-// AgentInterface defines the contract for agents that can process user queries
+// AgentInterface defines the interface that agents must implement for tool integration
 type AgentInterface interface {
 	ProcessUserQuery(query string) (string, error)
+	GetName() string
+	Close() error
 }
 
-// DateParams represents date and time parameters in a more structured way
-type DateParams struct {
-	Day     int
-	Month   int
-	Year    int
-	Hour    int
-	Minute  int
-	IsSolar bool
-}
-
-// TuViChartParams represents all parameters needed to generate a TuVi chart
+// TuViChartParams holds parameters for generating a TuVi chart
 type TuViChartParams struct {
-	Birth  DateParams
-	Query  DateParams
+	Birth struct {
+		Minute  int
+		Hour    int
+		Day     int
+		Month   int
+		Year    int
+		IsSolar bool
+	}
+	Query struct {
+		Day     int
+		Month   int
+		Year    int
+		IsSolar bool
+	}
 	IsMale bool
 }
 
-// TimeShiftParams represents parameters for time shifting operations
+// TimeShiftParams holds parameters for time shifting operations
 type TimeShiftParams struct {
 	Years   int
 	Months  int
