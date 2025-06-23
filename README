@@ -1,5 +1,0 @@
-```docker
-docker-compose up -d
-
-docker compose logs -f --tail=20 ngrok | grep -Eo 'https://[^"]+ngrok.[a-z]+'
-```

@@ -32,12 +32,13 @@ import (
 	_ "tuvi/docs" // ← replace with your real module path
 	"tuvi/internal/agent"
 	"tuvi/internal/tool"
+	"tuvi/internal/tool/datetime"
 
 	"github.com/ethereum/go-ethereum/log"
 	"github.com/joho/godotenv"
 )
 
-// NewTool is a placeholder factory – wire the real implementation in main.
+// NewTool creates a new tool instance with registered agents
 func NewTool() *tool.Tool {
 	/* ───── logging ───── */
 	logger := log.NewLogger(log.NewTerminalHandlerWithLevel(os.Stdout, log.LevelTrace, true))
@@ -133,9 +134,27 @@ func (s *Server) shiftTime(c *gin.Context) {
 		ref = *req.Ref
 	}
 
-	formatted := s.tool.ShiftTime( // nolint:govet
-		req.Years, req.Months, req.Weeks, req.Days, req.Hours, ref, req.Layout,
-	)
+	// Create time shift parameters
+	params := tool.TimeShiftParams{
+		Years:   req.Years,
+		Months:  req.Months,
+		Weeks:   req.Weeks,
+		Days:    req.Days,
+		Hours:   req.Hours,
+		RefTime: ref,
+		Layout:  req.Layout,
+	}
+
+	// Use the internal shift time logic
+	_, formatted := datetime.Shift(datetime.RelativeRequest{
+		Years:  params.Years,
+		Months: params.Months,
+		Weeks:  params.Weeks,
+		Days:   params.Days,
+		Hours:  params.Hours,
+		Ref:    params.RefTime,
+		Layout: params.Layout,
+	})
 	c.JSON(http.StatusOK, ShiftTimeResponse{Formatted: formatted})
 }
 
@@ -163,8 +182,14 @@ func (s *Server) lookupTuVi(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Message: err.Error()})
 		return
 	}
-	log.Debug("Received lookup request", "question", req.Question)
-	ans, err := s.tool.LookUpTuViKnowledge(req.Question)
+	// Get the knowledge agent and process the query
+	agent, err := s.tool.GetAgent("tuvi_knowledge_agent")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: "Knowledge agent not available"})
+		return
+	}
+
+	ans, err := agent.ProcessUserQuery(req.Question)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: err.Error()})
 		return
@@ -205,8 +230,19 @@ func (s *Server) generateTuViChart(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Message: err.Error()})
 		return
 	}
-	detail, err := s.tool.GenerateTuViChart(req.Minute, req.Hour, req.Day, req.Month, req.Year,
-		req.BirthDateIsSolar, req.Male, req.AskingDay, req.AskingMonth, req.AskingYear, req.AskingDateIsSolar)
+	// Create a query for the master agent to generate the chart
+	query := fmt.Sprintf("Generate a TuVi chart for birth time %d:%d on %d/%d/%d (solar: %t), gender: male=%t, asking about %d/%d/%d (solar: %t)",
+		req.Hour, req.Minute, req.Day, req.Month, req.Year, req.BirthDateIsSolar, req.Male,
+		req.AskingDay, req.AskingMonth, req.AskingYear, req.AskingDateIsSolar)
+
+	// Get the master agent and process the query
+	agent, err := s.tool.GetAgent("tuvi_master_agent")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: "Master agent not available"})
+		return
+	}
+
+	detail, err := agent.ProcessUserQuery(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: err.Error()})
 		return

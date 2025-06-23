@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"fmt"
 	"tuvi/internal/tool"
 
 	"github.com/openai/openai-go"
@@ -46,7 +47,6 @@ func (a *Agent) String() string {
 }
 
 func (a *Agent) ProcessUserQuery(query string) (string, error) {
-	// Process the user query and return the response
-	// This is a placeholder implementation
-	return "Processed query: " + query, nil
+	// Base agent implementation - should be overridden by specific agent types
+	return fmt.Sprintf("Base agent processed query: %s", query), nil
 }

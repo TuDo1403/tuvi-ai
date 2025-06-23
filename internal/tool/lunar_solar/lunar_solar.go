@@ -9,18 +9,18 @@ import (
 	"strings"
 )
 
-var CAN = []string{"Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý"}
-var CHI = []string{"Tí", "Sửu", "Dần", "Mão", "Thìn", "Tị", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"}
-var CHI_MONTH = []string{"", "Dần", "Mão", "Thìn", "Tị", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi", "Tí", "Sửu"}
+var HEAVENLY_STEMS = []string{"Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý"}
+var EARTHLY_BRANCHES = []string{"Tí", "Sửu", "Dần", "Mão", "Thìn", "Tị", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"}
+var MONTHLY_BRANCHES = []string{"", "Dần", "Mão", "Thìn", "Tị", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi", "Tí", "Sửu"}
 
 // JulianDayFromDate computes the integral Julian day number for a given Gregorian date.
-func JulianDayFromDate(dd, mm, yy int) int {
-	tempA := (14 - mm) / 12
-	tempYear := yy + 4800 - tempA
-	tempMonth := mm + 12*tempA - 3
-	julian := dd + (153*tempMonth+2)/5 + 365*tempYear + tempYear/4 - tempYear/100 + tempYear/400 - 32045
+func JulianDayFromDate(day, month, year int) int {
+	tempA := (14 - month) / 12
+	tempYear := year + 4800 - tempA
+	tempMonth := month + 12*tempA - 3
+	julian := day + (153*tempMonth+2)/5 + 365*tempYear + tempYear/4 - tempYear/100 + tempYear/400 - 32045
 	if julian < 2299161 {
-		julian = dd + (153*tempMonth+2)/5 + 365*tempYear + tempYear/4 - 32083
+		julian = day + (153*tempMonth+2)/5 + 365*tempYear + tempYear/4 - 32083
 	}
 	return julian
 }
@@ -97,8 +97,8 @@ func getNewMoonDay(k int, timeZone float64) int {
 }
 
 // getLunarMonth11 finds the Julian day of the 11th lunar month of the given year.
-func getLunarMonth11(yy int, timeZone float64) int {
-	off := float64(JulianDayFromDate(31, 12, yy)) - 2415021.0
+func getLunarMonth11(year int, timeZone float64) int {
+	off := float64(JulianDayFromDate(31, 12, year)) - 2415021.0
 	k := int(off / 29.530588853)
 	nm := getNewMoonDay(k, timeZone)
 	sl := getSunLongitude(nm, timeZone)
@@ -122,22 +122,22 @@ func getLeapMonthOffset(a11 int, timeZone float64) int {
 }
 
 // SolarToLunar converts a solar date to its corresponding lunar date.
-func SolarToLunar(solarDD, solarMM, solarYY int, timeZone float64) (int, int, int, int) {
-	dayNumber := JulianDayFromDate(solarDD, solarMM, solarYY)
+func SolarToLunar(solarDay, solarMonth, solarYear int, timeZone float64) (int, int, int, int) {
+	dayNumber := JulianDayFromDate(solarDay, solarMonth, solarYear)
 	k := int((float64(dayNumber) - 2415021.076998695) / 29.530588853)
 	monthStart := getNewMoonDay(k+1, timeZone)
 	if monthStart > dayNumber {
 		monthStart = getNewMoonDay(k, timeZone)
 	}
-	a11 := getLunarMonth11(solarYY, timeZone)
+	a11 := getLunarMonth11(solarYear, timeZone)
 	b11 := a11
 	var lunarYear int
 	if a11 >= monthStart {
-		lunarYear = solarYY
-		a11 = getLunarMonth11(solarYY-1, timeZone)
+		lunarYear = solarYear
+		a11 = getLunarMonth11(solarYear-1, timeZone)
 	} else {
-		lunarYear = solarYY + 1
-		b11 = getLunarMonth11(solarYY+1, timeZone)
+		lunarYear = solarYear + 1
+		b11 = getLunarMonth11(solarYear+1, timeZone)
 	}
 	lunarDay := dayNumber - monthStart + 1
 	diff := int((float64(monthStart) - float64(a11)) / 29.0)
@@ -162,17 +162,17 @@ func SolarToLunar(solarDD, solarMM, solarYY int, timeZone float64) (int, int, in
 }
 
 // LunarToSolar converts a lunar date to its corresponding solar date.
-func LunarToSolar(lunarDD, lunarMM, lunarYY, lunarLeap int, timeZone float64) (int, int, int) {
+func LunarToSolar(lunarDay, lunarMonth, lunarYear, lunarLeap int, timeZone float64) (int, int, int) {
 	var a11, b11 int
-	if lunarMM < 11 {
-		a11 = getLunarMonth11(lunarYY-1, timeZone)
-		b11 = getLunarMonth11(lunarYY, timeZone)
+	if lunarMonth < 11 {
+		a11 = getLunarMonth11(lunarYear-1, timeZone)
+		b11 = getLunarMonth11(lunarYear, timeZone)
 	} else {
-		a11 = getLunarMonth11(lunarYY, timeZone)
-		b11 = getLunarMonth11(lunarYY+1, timeZone)
+		a11 = getLunarMonth11(lunarYear, timeZone)
+		b11 = getLunarMonth11(lunarYear+1, timeZone)
 	}
 	k := int(0.5 + (float64(a11)-2415021.076998695)/29.530588853)
-	off := lunarMM - 11
+	off := lunarMonth - 11
 	if off < 0 {
 		off += 12
 	}
@@ -182,53 +182,53 @@ func LunarToSolar(lunarDD, lunarMM, lunarYY, lunarLeap int, timeZone float64) (i
 		if leapMonth < 0 {
 			leapMonth += 12
 		}
-		if lunarLeap != 0 && lunarMM != leapMonth {
+		if lunarLeap != 0 && lunarMonth != leapMonth {
 			return 0, 0, 0
 		} else if lunarLeap != 0 || off >= leapOff {
 			off++
 		}
 	}
 	monthStart := getNewMoonDay(k+off, timeZone)
-	sd, sm, sy := JulianDayToDate(monthStart + lunarDD - 1)
+	sd, sm, sy := JulianDayToDate(monthStart + lunarDay - 1)
 	return sd, sm, sy
 }
 
 // DayInWeek returns the Vietnamese day name for a given Gregorian date.
-func DayInWeek(dd, mm, yy int) string {
+func DayInWeek(day, month, year int) string {
 	days := []string{"Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"}
-	jd := JulianDayFromDate(dd, mm, yy)
+	jd := JulianDayFromDate(day, month, year)
 	return days[jd%7]
 }
 
-// ZodiacYear returns the CAN-CHI name for a given year.
-func ZodiacYear(yy int) string {
-	can := CAN[(yy+6)%10]
-	chi := CHI[(yy+8)%12]
+// ZodiacYear returns the HEAVENLY_STEMS-EARTHLY_BRANCHES name for a given year.
+func ZodiacYear(year int) string {
+	can := HEAVENLY_STEMS[(year+6)%10]
+	chi := EARTHLY_BRANCHES[(year+8)%12]
 	return fmt.Sprintf("%s %s", can, chi)
 }
 
-// ZodiacMonth returns the CAN-CHI name for a lunar month.
+// ZodiacMonth returns the HEAVENLY_STEMS-EARTHLY_BRANCHES name for a lunar month.
 func ZodiacMonth(month, year int) string {
-	can := CAN[(year*12+month+3)%10]
-	chi := CHI_MONTH[month]
+	can := HEAVENLY_STEMS[(year*12+month+3)%10]
+	chi := MONTHLY_BRANCHES[month]
 	return fmt.Sprintf("%s %s", can, chi)
 }
 
 // ZodiacDay returns the CAN-CHI name for a given date.
-func ZodiacDay(dd, mm, yy int) string {
-	jd := JulianDayFromDate(dd, mm, yy)
-	can := CAN[(jd+9)%10]
-	chi := CHI[(jd+1)%12]
+func ZodiacDay(day, month, year int) string {
+	jd := JulianDayFromDate(day, month, year)
+	can := HEAVENLY_STEMS[(jd+9)%10]
+	chi := EARTHLY_BRANCHES[(jd+1)%12]
 	return fmt.Sprintf("%s %s", can, chi)
 }
 
 // SolarToLunarString returns a formatted string for a solar date and its lunar equivalent.
-func SolarToLunarString(dd, mm, yy int, timeZone float64) string {
-	lDay, lMonth, lYear, leap := SolarToLunar(dd, mm, yy, timeZone)
-	weekday := DayInWeek(dd, mm, yy)
-	yearZ := ZodiacYear(yy)
+func SolarToLunarString(day, month, year int, timeZone float64) string {
+	lDay, lMonth, lYear, leap := SolarToLunar(day, month, year, timeZone)
+	weekday := DayInWeek(day, month, year)
+	yearZ := ZodiacYear(year)
 	monthZ := ZodiacMonth(lMonth, lYear)
-	dayZ := ZodiacDay(dd, mm, yy)
+	dayZ := ZodiacDay(day, month, year)
 	leapStr := ""
 	if leap == 1 {
 		leapStr = " (Nhuận)"
@@ -238,9 +238,9 @@ func SolarToLunarString(dd, mm, yy int, timeZone float64) string {
 }
 
 // GetLunarAge calculates the lunar age from a birth date to a reference date.
-func GetLunarAge(birthDD, birthMM, birthYY, refDD, refMM, refYY int, timeZone float64) int {
-	_, _, bYear, _ := SolarToLunar(birthDD, birthMM, birthYY, timeZone)
-	_, _, cYear, _ := SolarToLunar(refDD, refMM, refYY, timeZone)
+func GetLunarAge(birthDay, birthMonth, birthYear, refDay, refMonth, refYear int, timeZone float64) int {
+	_, _, bYear, _ := SolarToLunar(birthDay, birthMonth, birthYear, timeZone)
+	_, _, cYear, _ := SolarToLunar(refDay, refMonth, refYear, timeZone)
 	age := cYear - bYear
 	// if cMonth < bMonth || (cMonth == bMonth && cDay < bDay) {
 	// 	age--
@@ -256,13 +256,13 @@ func ParseZodiacYear(z string, lower, upper int) (int, error) {
 	}
 	canStr, chiStr := parts[0], parts[1]
 	canIdx, chiIdx := -1, -1
-	for i, v := range CAN {
+	for i, v := range HEAVENLY_STEMS {
 		if v == canStr {
 			canIdx = i
 			break
 		}
 	}
-	for i, v := range CHI {
+	for i, v := range EARTHLY_BRANCHES {
 		if v == chiStr {
 			chiIdx = i
 			break

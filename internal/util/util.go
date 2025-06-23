@@ -3,12 +3,13 @@ package util
 import (
 	"context"
 	"encoding/json"
-	"github.com/openai/openai-go"
-	"github.com/openai/openai-go/packages/pagination"
-	"github.com/openai/openai-go/responses"
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/packages/pagination"
+	"github.com/openai/openai-go/responses"
 )
 
 func GenerateResponse(ctx context.Context, client *openai.Client, instruction, query, model, prvResponseId string) (resp string, respId string, err error) {
@@ -174,30 +175,31 @@ func Join(delimiter string, a ...string) string {
 	return sb.String()
 }
 
-// func BinarySearch[T ~[]E, E any, U comparable](arr T, target U, cmp func(a E, b U) int) int {
-// 	low, high := 0, len(arr)-1
-// 	for low <= high {
-// 		mid := low + (high-low)/2
-// 		compare := cmp(arr[mid], target)
-// 		if compare == 0 {
-// 			return mid
-// 		}
-// 		if compare < 0 {
-// 			low = mid + 1
-// 		} else {
-// 			high = mid - 1
-// 		}
-// 	}
-// 	return -1
-// }
+// BinarySearch performs binary search on a slice with custom comparison
+func BinarySearch[T ~[]E, E any, U comparable](arr T, target U, cmp func(a E, b U) int) int {
+	low, high := 0, len(arr)-1
+	for low <= high {
+		mid := low + (high-low)/2
+		compare := cmp(arr[mid], target)
+		if compare == 0 {
+			return mid
+		}
+		if compare < 0 {
+			low = mid + 1
+		} else {
+			high = mid - 1
+		}
+	}
+	return -1
+}
 
 func ToString(a int) string {
 	return string(rune(a))
 }
 
-func Match[T ~[][]E, E comparable](a T, b []E, opt any, cmpFn func(a, b []E, opt any) bool) bool {
+func Match[T ~[][]E, E comparable](a T, b []E, opts []any, cmpFn func(a, b []E, opts []any) bool) bool {
 	for _, item := range a {
-		if cmpFn(item, b, opt) {
+		if cmpFn(item, b, opts) {
 			return true
 		}
 	}

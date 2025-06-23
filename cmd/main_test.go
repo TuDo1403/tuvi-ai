@@ -28,7 +28,7 @@ func TestGPTApi(t *testing.T) {
 		fmt.Println("Failed to load .env file", "err", err)
 	}
 
-	apiKey, ok := os.LookupEnv("OPENAI_API_KEY")
+	apiKey, ok := os.LookupEnv("SEMANTIC_SEARCH_API_KEY")
 	if !ok {
 		fmt.Println("OPENAI_API_KEY not set in environment variables")
 		return
@@ -41,7 +41,7 @@ func TestGPTApi(t *testing.T) {
 	interval := 15 * time.Second
 
 	t.Run("PreprocessKnowledge", func(t *testing.T) {
-		queriesPath := "../data/tag/0/"
+		queriesPath := "../data/transcript/1/"
 		// Get all files in the directory
 		files, err := os.ReadDir(queriesPath)
 		if err != nil {
@@ -70,7 +70,7 @@ func TestGPTApi(t *testing.T) {
 		id := ""
 
 		for i, question := range queries {
-			if i <= 23 {
+			if i <= 83 {
 				continue
 			}
 			// if i >= 52 {
@@ -83,12 +83,8 @@ func TestGPTApi(t *testing.T) {
 			param := responses.ResponseNewParams{
 				Input:           responses.ResponseNewParamsInputUnion{OfString: openai.String(question)},
 				Instructions:    openai.String(instruction),
-				Model:           "gpt-4.1",
+				Model:           "o4-mini",
 				MaxOutputTokens: openai.Int(50000),
-				// Reasoning: openai.ReasoningParam{
-				// 	Effort: openai.ReasoningEffortMedium,
-				// 	// GenerateSummary: openai.ReasoningGenerateSummaryConcise,
-				// },
 			}
 
 			// if id != "" {
@@ -119,7 +115,7 @@ func TestGPTApi(t *testing.T) {
 			fmt.Println("Response ID:", id, "Processed:", i+1, "/", len(queries))
 
 			// Save the complete text to a file
-			outputFilePath := fmt.Sprintf("../data/tag/latest/%s", files[i].Name())
+			outputFilePath := fmt.Sprintf("../data/preprocessed/1/%s", files[i].Name())
 			err = os.WriteFile(outputFilePath, []byte(completeText), 0644)
 			if err != nil {
 				fmt.Println("Error writing to file:", err)
@@ -295,7 +291,7 @@ func TestAgent(t *testing.T) {
 	ctx := context.Background()
 	tool := tool.NewTool()
 	t.Run("FunctionCalling", func(t *testing.T) {
-		knlAgent := agent.NewTuviKnowledgeAgent(&client, ctx, tool, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-mini", 50000, 50000, false)
+		knlAgent := agent.NewTuviKnowledgeAgent(&client, ctx, nil, "vs_6803b810c2ec8191a0f2ae8d5477657f", "gpt-4.1-mini", 50000, 5, false)
 		mstAgent := agent.NewTuviMasterAgent(&client, ctx, tool, "o4-mini", 50000)
 
 		tool.RegisterAgent("tuvi_knowledge_agent", knlAgent)
