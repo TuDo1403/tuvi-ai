@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 	"tuvi/internal/tool/chart"
 	"tuvi/internal/tool/datetime"
@@ -16,27 +17,149 @@ import (
 	"github.com/openai/openai-go/responses"
 )
 
-// HandleToolCalls processes multiple tool calls and returns filtered calls and outputs
-func (t *Tool) HandleToolCalls(calls []responses.ResponseOutputItemUnion) ([]responses.ResponseFunctionToolCall, []responses.ResponseInputItemFunctionCallOutputParam, error) {
-	var outputs []responses.ResponseInputItemFunctionCallOutputParam
-	var filteredCalls []responses.ResponseFunctionToolCall
+// toolCallResult holds the result of a single tool call execution
+type toolCallResult struct {
+	index  int
+	call   responses.ResponseFunctionToolCall
+	output responses.ResponseInputItemFunctionCallOutputParam
+	err    error
+}
 
-	for _, call := range calls {
+// HandleToolCalls processes multiple tool calls in parallel and returns filtered calls and outputs
+func (t *Tool) HandleToolCalls(calls []responses.ResponseOutputItemUnion) ([]responses.ResponseFunctionToolCall, []responses.ResponseInputItemFunctionCallOutputParam, error) {
+	// Filter function calls
+	var functionCalls []responses.ResponseFunctionToolCall
+	var callIndices []int
+
+	for i, call := range calls {
 		if call.Type == "function_call" {
 			functionCall := call.AsFunctionCall()
-			filteredCalls = append(filteredCalls, functionCall)
-
-			output, err := t.dispatchFunctionCall(functionCall)
-			if err != nil {
-				return nil, nil, err
-			}
-			outputs = append(outputs, output)
-		} else {
-			// Ignoring non-function call
+			functionCalls = append(functionCalls, functionCall)
+			callIndices = append(callIndices, i)
 		}
 	}
 
+	if len(functionCalls) == 0 {
+		return nil, nil, nil
+	}
+
+	t.logger.Info("Processing tool calls in parallel", "count", len(functionCalls), "maxParallel", t.config.MaxParallelToolCalls)
+
+	// Process calls in parallel
+	results, err := t.executeToolCallsInParallel(functionCalls)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// Extract outputs and filtered calls in original order
+	var outputs []responses.ResponseInputItemFunctionCallOutputParam
+	var filteredCalls []responses.ResponseFunctionToolCall
+
+	for _, result := range results {
+		if result.err != nil {
+			return nil, nil, fmt.Errorf("tool call %d failed: %w", result.index, result.err)
+		}
+		filteredCalls = append(filteredCalls, result.call)
+		outputs = append(outputs, result.output)
+	}
+
+	t.logger.Debug("All tool calls completed successfully", "count", len(outputs))
 	return filteredCalls, outputs, nil
+}
+
+// executeToolCallsInParallel executes tool calls concurrently with proper coordination
+func (t *Tool) executeToolCallsInParallel(calls []responses.ResponseFunctionToolCall) ([]toolCallResult, error) {
+	numCalls := len(calls)
+	if numCalls == 0 {
+		return nil, nil
+	}
+
+	// Limit concurrent execution
+	maxParallel := t.config.MaxParallelToolCalls
+	if maxParallel <= 0 {
+		maxParallel = 1 // Fallback to sequential execution
+	}
+	if numCalls < maxParallel {
+		maxParallel = numCalls
+	}
+
+	// Create channels for coordination
+	semaphore := make(chan struct{}, maxParallel)
+	results := make([]toolCallResult, numCalls)
+
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+
+	t.logger.Debug("Starting parallel tool execution", "totalCalls", numCalls, "maxParallel", maxParallel)
+
+	// Execute calls in parallel
+	for i, call := range calls {
+		wg.Add(1)
+		go func(index int, functionCall responses.ResponseFunctionToolCall) {
+			defer wg.Done()
+
+			// Acquire semaphore slot
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			t.logger.Trace("Starting tool call execution", "index", index, "toolName", functionCall.Name, "callID", functionCall.CallID)
+
+			// Create context with timeout for individual tool call
+			ctx, cancel := context.WithTimeout(context.Background(), t.config.ToolCallTimeout)
+			defer cancel()
+
+			// Execute the tool call
+			output, err := t.dispatchFunctionCallWithContext(ctx, functionCall)
+
+			// Store result
+			mu.Lock()
+			results[index] = toolCallResult{
+				index:  index,
+				call:   functionCall,
+				output: output,
+				err:    err,
+			}
+			mu.Unlock()
+
+			if err != nil {
+				t.logger.Error("Tool call execution failed", "index", index, "toolName", functionCall.Name, "error", err)
+			} else {
+				t.logger.Debug("Tool call execution completed", "index", index, "toolName", functionCall.Name, "callID", functionCall.CallID)
+			}
+		}(i, call)
+	}
+
+	// Wait for all goroutines to complete
+	wg.Wait()
+
+	t.logger.Debug("Parallel tool execution completed", "totalCalls", numCalls)
+	return results, nil
+}
+
+// dispatchFunctionCallWithContext routes function calls to appropriate handlers with context
+func (t *Tool) dispatchFunctionCallWithContext(ctx context.Context, call responses.ResponseFunctionToolCall) (responses.ResponseInputItemFunctionCallOutputParam, error) {
+	// Create a channel to receive the result
+	resultCh := make(chan struct {
+		output responses.ResponseInputItemFunctionCallOutputParam
+		err    error
+	}, 1)
+
+	// Execute the call in a goroutine to handle context cancellation
+	go func() {
+		output, err := t.dispatchFunctionCall(call)
+		resultCh <- struct {
+			output responses.ResponseInputItemFunctionCallOutputParam
+			err    error
+		}{output, err}
+	}()
+
+	// Wait for either completion or context cancellation
+	select {
+	case result := <-resultCh:
+		return result.output, result.err
+	case <-ctx.Done():
+		return responses.ResponseInputItemFunctionCallOutputParam{}, ctx.Err()
+	}
 }
 
 // dispatchFunctionCall routes function calls to appropriate handlers

@@ -52,6 +52,16 @@ type Config struct {
 	MaxIterations   int
 	ReasoningEffort string
 
+	// Rate Limiting Configuration
+	KnowledgeAgentMaxConcurrent int
+	KnowledgeAgentRateLimit     int           // requests per second
+	KnowledgeAgentBurstLimit    int           // burst capacity
+	KnowledgeAgentQueueTimeout  time.Duration // max time to wait for rate limit
+
+	// Parallel Tool Execution Configuration
+	MaxParallelToolCalls int           // maximum concurrent tool calls
+	ToolCallTimeout      time.Duration // timeout for individual tool calls
+
 	// Logging Configuration
 	LogLevel          string
 	LogFormat         string
@@ -101,6 +111,16 @@ func DefaultConfig() *Config {
 		// Agent Configuration
 		MaxIterations:   100,
 		ReasoningEffort: "medium",
+
+		// Rate Limiting Configuration
+		KnowledgeAgentMaxConcurrent: 3,                // Max 3 concurrent requests
+		KnowledgeAgentRateLimit:     10,               // 10 requests per second
+		KnowledgeAgentBurstLimit:    5,                // Allow bursts of 5
+		KnowledgeAgentQueueTimeout:  30 * time.Second, // Wait up to 30s for rate limit
+
+		// Parallel Tool Execution Configuration
+		MaxParallelToolCalls: 5,               // Max 5 concurrent tool calls
+		ToolCallTimeout:      2 * time.Minute, // 2 minute timeout per tool call
 
 		// Logging Configuration
 		LogLevel:          "info",
@@ -227,6 +247,40 @@ func LoadConfig() (*Config, error) {
 	}
 	if val := os.Getenv("TUVI_REASONING_EFFORT"); val != "" {
 		config.ReasoningEffort = val
+	}
+
+	// Rate Limiting Configuration
+	if val := os.Getenv("TUVI_KNOWLEDGE_AGENT_MAX_CONCURRENT"); val != "" {
+		if maxConcurrent, err := strconv.Atoi(val); err == nil {
+			config.KnowledgeAgentMaxConcurrent = maxConcurrent
+		}
+	}
+	if val := os.Getenv("TUVI_KNOWLEDGE_AGENT_RATE_LIMIT"); val != "" {
+		if rateLimit, err := strconv.Atoi(val); err == nil {
+			config.KnowledgeAgentRateLimit = rateLimit
+		}
+	}
+	if val := os.Getenv("TUVI_KNOWLEDGE_AGENT_BURST_LIMIT"); val != "" {
+		if burstLimit, err := strconv.Atoi(val); err == nil {
+			config.KnowledgeAgentBurstLimit = burstLimit
+		}
+	}
+	if val := os.Getenv("TUVI_KNOWLEDGE_AGENT_QUEUE_TIMEOUT"); val != "" {
+		if timeout, err := time.ParseDuration(val); err == nil {
+			config.KnowledgeAgentQueueTimeout = timeout
+		}
+	}
+
+	// Parallel Tool Execution Configuration
+	if val := os.Getenv("TUVI_MAX_PARALLEL_TOOL_CALLS"); val != "" {
+		if maxParallel, err := strconv.Atoi(val); err == nil {
+			config.MaxParallelToolCalls = maxParallel
+		}
+	}
+	if val := os.Getenv("TUVI_TOOL_CALL_TIMEOUT"); val != "" {
+		if timeout, err := time.ParseDuration(val); err == nil {
+			config.ToolCallTimeout = timeout
+		}
 	}
 
 	// Logging Configuration

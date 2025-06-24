@@ -14,6 +14,7 @@ import (
 // TuviKnowledgeAgent handles knowledge-based queries using vector store search
 type TuviKnowledgeAgent struct {
 	*BaseAgent
+	rateLimiter *RateLimiter
 }
 
 // NewTuviKnowledgeAgent creates a new TuVi knowledge agent
@@ -34,8 +35,18 @@ func NewTuviKnowledgeAgent(ctx context.Context, client *openai.Client, tool Tool
 
 	baseAgent := NewBaseAgent(ctx, client, tool, config, globalConfig)
 
+	// Initialize rate limiter
+	rateLimiter := NewRateLimiter(
+		globalConfig.KnowledgeAgentMaxConcurrent,
+		globalConfig.KnowledgeAgentRateLimit,
+		globalConfig.KnowledgeAgentBurstLimit,
+		globalConfig.KnowledgeAgentQueueTimeout,
+		globalConfig.GetLoggerForComponent("KnowledgeAgentRateLimiter"),
+	)
+
 	return &TuviKnowledgeAgent{
-		BaseAgent: baseAgent,
+		BaseAgent:   baseAgent,
+		rateLimiter: rateLimiter,
 	}, nil
 }
 
@@ -51,6 +62,18 @@ func (ka *TuviKnowledgeAgent) ProcessUserQuery(query string) (string, error) {
 	// Create context with timeout
 	ctx, cancel := context.WithTimeout(ka.ctx, ka.config.Timeout)
 	defer cancel()
+
+	// Acquire rate limiter permit
+	ka.sendStream("⏳ Waiting for rate limit permit...")
+	if err := ka.rateLimiter.Acquire(ctx); err != nil {
+		ka.logError("Failed to acquire rate limiter permit", "error", err)
+		return "", fmt.Errorf("rate limiter: %w", err)
+	}
+	defer ka.rateLimiter.Release()
+
+	ka.sendStream("🔓 Rate limit permit acquired, processing request...")
+	concurrent, tokens := ka.rateLimiter.GetStats()
+	ka.logDebug("Rate limiter stats", "concurrentSlots", concurrent, "tokenCount", tokens)
 
 	// Search vector store
 	content, err := ka.searchVectorStore(ctx, query)
@@ -77,6 +100,29 @@ func (ka *TuviKnowledgeAgent) ProcessUserQuery(query string) (string, error) {
 	ka.sendDebug("Response synthesized successfully")
 
 	return synthesizedResponse, nil
+}
+
+// Close closes the knowledge agent and cleans up resources
+func (ka *TuviKnowledgeAgent) Close() error {
+	ka.logDebug("Closing knowledge agent")
+
+	// Close rate limiter
+	if ka.rateLimiter != nil {
+		if err := ka.rateLimiter.Close(); err != nil {
+			ka.logError("Failed to close rate limiter", "error", err)
+		}
+	}
+
+	// Close base agent
+	return ka.BaseAgent.Close()
+}
+
+// GetRateLimiterStats returns current rate limiter statistics
+func (ka *TuviKnowledgeAgent) GetRateLimiterStats() (int, int) {
+	if ka.rateLimiter != nil {
+		return ka.rateLimiter.GetStats()
+	}
+	return 0, 0
 }
 
 // searchVectorStore performs the vector store search

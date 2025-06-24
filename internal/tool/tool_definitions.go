@@ -11,7 +11,7 @@ func GetTools() []responses.ToolUnionParam {
 		{OfFunction: &responses.FunctionToolParam{
 			Name:        "speak_to_user",
 			Description: openai.String("Prompts the user for an answer to a given question and retrieves their response"),
-			Strict:      true,
+			Strict:      openai.Bool(true),
 			Parameters: map[string]any{
 				"type":     "object",
 				"required": []string{"agent_question"},
@@ -27,7 +27,7 @@ func GetTools() []responses.ToolUnionParam {
 		{OfFunction: &responses.FunctionToolParam{
 			Name:        "look_up_tuvi_knowledge",
 			Description: openai.String("Retrieves a response from the Tu Vi knowledge agent for the provided question."),
-			Strict:      true,
+			Strict:      openai.Bool(true),
 			Parameters: map[string]any{
 				"type":     "object",
 				"required": []string{"question"},
@@ -43,7 +43,7 @@ func GetTools() []responses.ToolUnionParam {
 		{OfFunction: &responses.FunctionToolParam{
 			Name:        "generate_tuvi_chart",
 			Description: openai.String("Generates a Tu Vi chart based on the provided parameters. It converts the date to lunar if the input is solar and returns the chart details. The function handles asking for specific dates and returns the chart details accordingly."),
-			Strict:      true,
+			Strict:      openai.Bool(true),
 			Parameters: map[string]any{
 				"type":     "object",
 				"required": []string{"mm", "hh", "dd", "MM", "yy", "isBirthDateSolar", "isMale", "ddAsking", "mmAsking", "yyAsking", "isAskingDateSolar"},
@@ -99,7 +99,7 @@ func GetTools() []responses.ToolUnionParam {
 		{OfFunction: &responses.FunctionToolParam{
 			Name:        "shift_time",
 			Description: openai.String("Return a date shifted relative to a reference date"),
-			Strict:      true,
+			Strict:      openai.Bool(true),
 			Parameters: map[string]any{
 				"type":     "object",
 				"required": []string{"years", "months", "weeks", "days", "hours", "ref", "layout"},

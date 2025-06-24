@@ -68,7 +68,16 @@ func main() {
 		}
 
 		log.Debug("Processing question", "question", q)
+
+		// Start streaming consumer
+		done := make(chan bool)
+		go consumeAgentStreams(masterAgent, done)
+
 		answer, err := masterAgent.ProcessUserQuery(q)
+
+		// Stop streaming consumer
+		close(done)
+
 		if err != nil {
 			log.Error("Failed to process user query", "error", err, "question", q)
 
@@ -87,7 +96,7 @@ func main() {
 		}
 
 		log.Debug("Question processed successfully", "question", q)
-		fmt.Println("Answer:", answer)
+		fmt.Println("\nFinal Answer:", answer)
 	}
 
 	// Run once for -q if provided
@@ -110,6 +119,54 @@ func main() {
 			return
 		}
 		ask(line)
+	}
+}
+
+// consumeAgentStreams consumes and displays streaming output from agents
+func consumeAgentStreams(masterAgent agent.Agent, done <-chan bool) {
+	// Check if agent supports streaming (has BaseAgent methods)
+	type StreamingAgent interface {
+		GetStreamChannel() <-chan string
+		GetDebugChannel() <-chan string
+	}
+
+	streamingAgent, ok := masterAgent.(StreamingAgent)
+	if !ok {
+		return // Agent doesn't support streaming
+	}
+
+	streamCh := streamingAgent.GetStreamChannel()
+	debugCh := streamingAgent.GetDebugChannel()
+
+	for {
+		select {
+		case msg, ok := <-streamCh:
+			if ok {
+				fmt.Printf("💡 %s\n", msg)
+			}
+		case debug, ok := <-debugCh:
+			if ok {
+				log.Debug("Agent debug", "message", debug)
+			}
+		case <-done:
+			// Drain remaining messages
+			for {
+				select {
+				case msg, ok := <-streamCh:
+					if ok {
+						fmt.Printf("💡 %s\n", msg)
+					} else {
+						return
+					}
+				case debug, ok := <-debugCh:
+					if ok {
+						log.Debug("Agent debug", "message", debug)
+					}
+				default:
+					return
+				}
+			}
+		}
 	}
 }
 

@@ -192,9 +192,6 @@ func (ba *BaseAgent) logCrit(msg string, keyvals ...interface{}) {
 
 // sendDebug sends a debug message if debug channel is available
 func (ba *BaseAgent) sendDebug(message string) {
-	// Also log it using structured logger
-	ba.logDebug("Debug message", "message", message)
-
 	select {
 	case ba.debugCh <- message:
 	default:

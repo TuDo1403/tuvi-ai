@@ -176,7 +176,15 @@ func (s *Server) lookupTuVi(c *gin.Context) {
 		return
 	}
 
+	// Start streaming consumer
+	done := make(chan bool)
+	go s.consumeAgentStreams(agent, "knowledge_agent", done)
+
 	ans, err := agent.ProcessUserQuery(req.Question)
+
+	// Stop streaming consumer
+	close(done)
+
 	if err != nil {
 		s.logger.Error("Failed to process knowledge query", "error", err, "question", req.Question)
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: err.Error()})
@@ -217,7 +225,15 @@ func (s *Server) generateTuViChart(c *gin.Context) {
 		return
 	}
 
+	// Start streaming consumer
+	done := make(chan bool)
+	go s.consumeAgentStreams(agent, "master_agent", done)
+
 	detail, err := agent.ProcessUserQuery(query)
+
+	// Stop streaming consumer
+	close(done)
+
 	if err != nil {
 		s.logger.Error("Failed to process chart generation query", "error", err, "query", query)
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: err.Error()})
@@ -226,4 +242,52 @@ func (s *Server) generateTuViChart(c *gin.Context) {
 
 	s.logger.Debug("Chart generation query processed successfully", "query", query)
 	c.JSON(http.StatusOK, ChartResponse{Detail: detail})
+}
+
+// consumeAgentStreams consumes and logs streaming output from agents
+func (s *Server) consumeAgentStreams(agent tool.AgentInterface, agentName string, done <-chan bool) {
+	// Check if agent supports streaming (has BaseAgent methods)
+	type StreamingAgent interface {
+		GetStreamChannel() <-chan string
+		GetDebugChannel() <-chan string
+	}
+
+	streamingAgent, ok := agent.(StreamingAgent)
+	if !ok {
+		return // Agent doesn't support streaming
+	}
+
+	streamCh := streamingAgent.GetStreamChannel()
+	debugCh := streamingAgent.GetDebugChannel()
+
+	for {
+		select {
+		case msg, ok := <-streamCh:
+			if ok {
+				s.logger.Info("Agent stream", "agent", agentName, "message", msg)
+			}
+		case debug, ok := <-debugCh:
+			if ok {
+				s.logger.Debug("Agent debug", "agent", agentName, "message", debug)
+			}
+		case <-done:
+			// Drain remaining messages
+			for {
+				select {
+				case msg, ok := <-streamCh:
+					if ok {
+						s.logger.Info("Agent stream", "agent", agentName, "message", msg)
+					} else {
+						return
+					}
+				case debug, ok := <-debugCh:
+					if ok {
+						s.logger.Debug("Agent debug", "agent", agentName, "message", debug)
+					}
+				default:
+					return
+				}
+			}
+		}
+	}
 }

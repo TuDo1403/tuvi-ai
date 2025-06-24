@@ -89,9 +89,6 @@ func (ma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 		return "", fmt.Errorf("processing failed: %w", err)
 	}
 
-	ma.logDebug("Successfully processed query")
-	ma.sendDebug("Query processed successfully")
-
 	return result, nil
 }
 
@@ -106,7 +103,8 @@ func (ma *TuviMasterAgent) buildInitialParams(query string) (*responses.Response
 			OfToolChoiceMode: openai.Opt(responses.ToolChoiceOptionsAuto),
 		},
 		Reasoning: openai.ReasoningParam{
-			Effort: ma.reasoningEffort,
+			Effort:  ma.reasoningEffort,
+			Summary: openai.ReasoningSummaryAuto, // Enable reasoning summaries
 		},
 		MaxOutputTokens: ma.GetMaxOutputTokens(),
 	}
@@ -137,7 +135,7 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 	for iteration := 1; iteration <= ma.maxIterations; iteration++ {
 		ma.logDebug("Starting iteration", "iteration", iteration)
 		ma.sendDebug(fmt.Sprintf("Processing iteration %d", iteration))
-		ma.sendStream(fmt.Sprintf("Processing... (iteration %d)", iteration))
+		ma.sendStream(fmt.Sprintf("🔄 Processing... (iteration %d)", iteration))
 
 		// Make API call
 		response, err := ma.client.Responses.New(ctx, *params)
@@ -151,7 +149,10 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 			return "", fmt.Errorf("received nil response on iteration %d", iteration)
 		}
 
-		// Handle tool calls
+		// Stream reasoning content (model's thoughts)
+		ma.streamReasoningContent(response)
+
+		// Handle tool calls and stream their plans
 		shouldContinue, err := ma.handleToolCalls(params, response)
 		if err != nil {
 			ma.logError("Tool call handling failed", "iteration", iteration, "error", err)
@@ -165,7 +166,7 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 			ma.logInfo("Processing completed successfully",
 				"iteration", iteration,
 				"resultLength", len(result))
-			ma.sendStream("Processing completed")
+			ma.sendStream("✅ Processing completed")
 			return result, nil
 		}
 
@@ -177,7 +178,64 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 	return "", fmt.Errorf("exceeded maximum iterations (%d) without completion", ma.maxIterations)
 }
 
-// handleToolCalls processes tool calls from the response
+// streamReasoningContent extracts and streams the model's reasoning/thoughts
+func (ma *TuviMasterAgent) streamReasoningContent(response *responses.Response) {
+	reasoningCount := 0
+	totalOutputItems := len(response.Output)
+
+	ma.logDebug("Checking response for reasoning content",
+		"totalOutputItems", totalOutputItems)
+
+	for i, outputItem := range response.Output {
+		ma.logDebug("Processing output item",
+			"index", i,
+			"type", outputItem.Type)
+
+		if outputItem.Type == "reasoning" {
+			reasoningItem := outputItem.AsReasoning()
+			reasoningCount++
+
+			ma.logDebug("Found reasoning item",
+				"id", reasoningItem.ID,
+				"status", reasoningItem.Status,
+				"summaryCount", len(reasoningItem.Summary))
+
+			// Stream the reasoning summary if available
+			hasReasoningContent := false
+			if len(reasoningItem.Summary) > 0 {
+				ma.sendStream("💭 Model's thought process:")
+				for j, summary := range reasoningItem.Summary {
+					ma.logDebug("Processing reasoning summary",
+						"index", j,
+						"type", summary.Type,
+						"textLength", len(summary.Text))
+
+					if summary.Type == "summary_text" && summary.Text != "" {
+						// Stream reasoning summary text
+						ma.sendStream(fmt.Sprintf("   %s", summary.Text))
+						ma.logDebug("Streamed reasoning summary", "text", summary.Text)
+						hasReasoningContent = true
+					}
+				}
+			}
+
+			// If no detailed reasoning is available, provide a helpful message
+			if !hasReasoningContent {
+				ma.logDebug("Reasoning item has no accessible summary content")
+				ma.sendStream("💭 Model is analyzing the request and planning response...")
+				ma.sendStream("   (Detailed reasoning content not available in current API response)")
+			}
+		}
+	}
+
+	if reasoningCount > 0 {
+		ma.logTrace("Streamed reasoning content", "reasoningItemCount", reasoningCount)
+	} else {
+		ma.logDebug("No reasoning content found in response")
+	}
+}
+
+// handleToolCalls processes tool calls from the response and streams tool call plans
 func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, response *responses.Response) (bool, error) {
 	// Handle tool calls
 	toolInputs, toolOutputs, err := ma.tool.HandleToolCalls(response.Output)
@@ -192,8 +250,16 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 		return false, nil
 	}
 
+	// Stream tool call plan
+	ma.streamToolCallPlan(toolInputs)
+
 	// Add reasoning items to the input list
 	ma.addReasoningItems(params, response)
+
+	// Stream parallel execution status
+	if len(toolInputs) > 1 {
+		ma.sendStream("⚡ Executing tools in parallel...")
+	}
 
 	// Add function calls and their outputs to the input list
 	for i, output := range toolOutputs {
@@ -207,6 +273,9 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 		input := toolInputs[i]
 
 		ma.logTrace("Processing function call", "functionCallID", input.ID, "callID", input.CallID)
+
+		// Stream tool execution result
+		ma.streamToolCallResult(input.Name, output)
 
 		// Add function call parameter
 		functionCallParam := responses.ResponseFunctionToolCallParam{
@@ -228,7 +297,80 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 			"callID", input.CallID)
 	}
 
+	// Stream completion status for parallel execution
+	if len(toolInputs) > 1 {
+		ma.sendStream("🎯 All parallel tool executions completed")
+	}
+
 	return true, nil
+}
+
+// streamToolCallPlan streams information about the tool calls the model plans to make
+func (ma *TuviMasterAgent) streamToolCallPlan(toolInputs []responses.ResponseFunctionToolCall) {
+	if len(toolInputs) == 0 {
+		return
+	}
+
+	ma.sendStream("🔧 Model's tool execution plan:")
+
+	if len(toolInputs) > 1 {
+		ma.sendStream(fmt.Sprintf("⚡ Executing %d tools in parallel:", len(toolInputs)))
+	}
+
+	for i, input := range toolInputs {
+		// Stream the tool call plan
+		toolName := input.Name
+		if len(toolInputs) > 1 {
+			ma.sendStream(fmt.Sprintf("   %d. [Parallel] Calling tool: %s", i+1, toolName))
+		} else {
+			ma.sendStream(fmt.Sprintf("   %d. Calling tool: %s", i+1, toolName))
+		}
+
+		// Try to parse and display tool arguments in a readable format
+		if input.Arguments != "" {
+			// Try to format JSON arguments nicely
+			var args map[string]interface{}
+			if err := json.Unmarshal([]byte(input.Arguments), &args); err == nil {
+				// Successfully parsed JSON, display key-value pairs
+				ma.sendStream("      With parameters:")
+				for key, value := range args {
+					ma.sendStream(fmt.Sprintf("        %s: %v", key, value))
+				}
+			} else {
+				// Not valid JSON or failed to parse, display as is
+				ma.sendStream(fmt.Sprintf("      Arguments: %s", input.Arguments))
+			}
+		}
+
+		ma.logDebug("Streamed tool call plan",
+			"toolName", toolName,
+			"callID", input.CallID,
+			"arguments", input.Arguments)
+	}
+
+	if len(toolInputs) > 1 {
+		ma.sendStream(fmt.Sprintf("📋 Total tools to execute in parallel: %d", len(toolInputs)))
+	} else {
+		ma.sendStream(fmt.Sprintf("📋 Total tools to execute: %d", len(toolInputs)))
+	}
+}
+
+// streamToolCallResult streams the result of a tool call execution
+func (ma *TuviMasterAgent) streamToolCallResult(toolName string, output responses.ResponseInputItemFunctionCallOutputParam) {
+	ma.sendStream(fmt.Sprintf("✅ Tool '%s' executed successfully", toolName))
+
+	// Stream a summary of the output if it's not too long
+	if output.Output != "" {
+		outputStr := output.Output
+		// Truncate very long outputs for streaming
+		const maxOutputLength = 200
+		if len(outputStr) > maxOutputLength {
+			outputStr = outputStr[:maxOutputLength] + "... [truncated]"
+		}
+		ma.sendStream(fmt.Sprintf("   Result: %s", outputStr))
+	}
+
+	ma.logDebug("Streamed tool call result", "toolName", toolName)
 }
 
 // addReasoningItems adds reasoning items from the response to the input list
