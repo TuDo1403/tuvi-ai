@@ -73,7 +73,7 @@ func NewBaseAgent(ctx context.Context, client *openai.Client, tool ToolInterface
 		agentConfig.Timeout = globalConfig.DefaultTimeout
 	}
 
-	logger := globalConfig.GetLoggerForComponent("BaseAgent")
+	logger := globalConfig.GetLoggerForComponent(agentConfig.Name)
 
 	return &BaseAgent{
 		ctx:       ctx,

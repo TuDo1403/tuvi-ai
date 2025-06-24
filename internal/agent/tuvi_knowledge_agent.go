@@ -49,7 +49,7 @@ func (ka *TuviKnowledgeAgent) ProcessUserQuery(query string) (string, error) {
 	ka.sendDebug(fmt.Sprintf("Processing query: %s", query))
 
 	// Create context with timeout
-	ctx, cancel := ka.WithTimeout()
+	ctx, cancel := context.WithTimeout(ka.ctx, ka.config.Timeout)
 	defer cancel()
 
 	// Search vector store
@@ -88,6 +88,7 @@ func (ka *TuviKnowledgeAgent) searchVectorStore(ctx context.Context, query strin
 			OfString: openai.String(query),
 		},
 		MaxNumResults: openai.Int(int64(ka.config.MaxReturnOutput)),
+		RewriteQuery:  openai.Bool(true),
 	}
 
 	ka.logTrace("Executing vector store search",

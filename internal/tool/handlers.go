@@ -13,7 +13,6 @@ import (
 	"tuvi/internal/tool/lunar_solar"
 	"tuvi/internal/util"
 
-	"github.com/ethereum/go-ethereum/log"
 	"github.com/openai/openai-go/responses"
 )
 
@@ -61,6 +60,7 @@ func (t *Tool) dispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 			return output, err
 		}
 		output.Output = result
+		t.logger.Debug("Speaking to user", "args", args, "result", result)
 
 	case "look_up_tuvi_knowledge":
 		result, err := t.handleLookUpAstrologyKnowledge(args)
@@ -68,6 +68,7 @@ func (t *Tool) dispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 			return output, err
 		}
 		output.Output = result
+		t.logger.Debug("Looking up astrology knowledge", "args", args, "result", result)
 
 	case "generate_tuvi_chart":
 		result, err := t.handleGenerateAstrologyChart(args)
@@ -75,6 +76,7 @@ func (t *Tool) dispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 			return output, err
 		}
 		output.Output = result
+		t.logger.Debug("Generating astrology chart", "args", args, "result", result)
 
 	case "shift_time":
 		result, err := t.handleShiftTime(args)
@@ -82,6 +84,7 @@ func (t *Tool) dispatchFunctionCall(call responses.ResponseFunctionToolCall) (re
 			return output, err
 		}
 		output.Output = result
+		t.logger.Debug("Shifting time", "args", args, "result", result)
 
 	default:
 		return output, fmt.Errorf("unknown function call: %s", call.Name)
@@ -256,10 +259,11 @@ func (t *Tool) generateAstrologyChart(params TuViChartParams) (string, error) {
 	service := chart.NewService(t.config)
 
 	// Create UserInfo from parameters
+	earthlyBranch, _ := chart.GetEarthlyBranchFromHourAndMinute(params.Birth.Hour, params.Birth.Minute)
 	userInfo := chart.UserInfo{
 		Solar:         0, // Assuming lunar calendar
 		Male:          male,
-		EarthlyBranch: params.Birth.Hour, // EarthlyBranch hour
+		EarthlyBranch: earthlyBranch, // EarthlyBranch hour
 		Hour:          params.Birth.Hour,
 		Minute:        params.Birth.Minute,
 		Day:           birthDay,
@@ -287,7 +291,9 @@ func (t *Tool) generateAstrologyChart(params TuViChartParams) (string, error) {
 	flowingYearDetail := chartDetails.FlowingYearDetail
 	decadePeriodDetail := chartDetails.DecadePeriodDetail
 
-	log.Trace("[Tool] Chart details", "chartDetail", chartDetail, "dailyPeriodDetail", dailyPeriodDetail,
+	t.logger.Debug("Chart details", "chartDetail", chartDetail)
+
+	t.logger.Trace("[Tool] Chart details", "chartDetail", chartDetail, "dailyPeriodDetail", dailyPeriodDetail,
 		"monthlyPeriodDetail", monthlyPeriodDetail, "yearlyPeriodDetail", yearlyPeriodDetail,
 		"flowingYearDetail", flowingYearDetail, "decadePeriodDetail", decadePeriodDetail)
 

@@ -72,7 +72,7 @@ func (ma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 	ma.sendDebug(fmt.Sprintf("Processing query: %s", query))
 
 	// Create context with timeout
-	ctx, cancel := ma.WithTimeout()
+	ctx, cancel := context.WithTimeout(ma.ctx, ma.config.Timeout)
 	defer cancel()
 
 	// Build initial parameters
@@ -151,11 +151,6 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 			return "", fmt.Errorf("received nil response on iteration %d", iteration)
 		}
 
-		ma.logTrace("Received API response",
-			"iteration", iteration,
-			"responseID", response.ID,
-			"outputCount", len(response.Output))
-
 		// Handle tool calls
 		shouldContinue, err := ma.handleToolCalls(params, response)
 		if err != nil {
@@ -173,9 +168,6 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 			ma.sendStream("Processing completed")
 			return result, nil
 		}
-
-		// Add reasoning items to the input list
-		ma.addReasoningItems(params, response)
 
 		// Log the current state for debugging
 		ma.logDebugInfo(params, iteration)
@@ -200,10 +192,10 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 		return false, nil
 	}
 
-	ma.logTrace("Tool calls handled successfully", "toolCount", len(toolOutputs))
-	ma.sendDebug(fmt.Sprintf("Handled %d tool calls", len(toolOutputs)))
+	// Add reasoning items to the input list
+	ma.addReasoningItems(params, response)
 
-	// Add tool call inputs and outputs to the parameter list
+	// Add function calls and their outputs to the input list
 	for i, output := range toolOutputs {
 		if i >= len(toolInputs) {
 			ma.logError("Mismatch between tool inputs and outputs",
@@ -213,6 +205,8 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 		}
 
 		input := toolInputs[i]
+
+		ma.logTrace("Processing function call", "functionCallID", input.ID, "callID", input.CallID)
 
 		// Add function call parameter
 		functionCallParam := responses.ResponseFunctionToolCallParam{

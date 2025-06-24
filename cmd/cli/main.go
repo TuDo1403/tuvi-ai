@@ -141,13 +141,14 @@ func createToolWithAgents(globalConfig *config.Config) (*tool.Tool, *agent.Agent
 
 	// Create knowledge agent configuration with custom max return output for CLI
 	knowledgeConfig := &agent.AgentConfig{
-		Name:            "tuvi_knowledge_agent",
-		Type:            agent.AgentTypeKnowledge,
-		Model:           globalConfig.KnowledgeModel,
-		VectorStoreID:   globalConfig.VectorStoreID,
-		MaxOutputTokens: int64(globalConfig.KnowledgeMaxTokens),
-		MaxReturnOutput: 20, // Override default for CLI usage
-		Timeout:         globalConfig.KnowledgeTimeout,
+		Name:             "tuvi_knowledge_agent",
+		Type:             agent.AgentTypeKnowledge,
+		Model:            globalConfig.KnowledgeModel,
+		VectorStoreID:    globalConfig.VectorStoreID,
+		MaxOutputTokens:  int64(globalConfig.KnowledgeMaxTokens),
+		MaxReturnOutput:  20, // Override default for CLI usage
+		Timeout:          globalConfig.KnowledgeTimeout,
+		ShouldSynthesize: true,
 	}
 
 	err = manager.CreateAndRegisterAgent("tuvi_knowledge_agent", knowledgeConfig)

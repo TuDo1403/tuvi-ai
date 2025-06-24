@@ -80,8 +80,8 @@ func DefaultConfig() *Config {
 
 		// Timeout Configuration
 		DefaultTimeout:   30 * time.Second,
-		KnowledgeTimeout: 30 * time.Second,
-		MasterTimeout:    60 * time.Second,
+		KnowledgeTimeout: 15 * time.Minute,
+		MasterTimeout:    15 * time.Minute,
 
 		// Server Configuration
 		Production:        false,
@@ -99,7 +99,7 @@ func DefaultConfig() *Config {
 		DebugBufferSize:  100,
 
 		// Agent Configuration
-		MaxIterations:   10,
+		MaxIterations:   100,
 		ReasoningEffort: "medium",
 
 		// Logging Configuration
