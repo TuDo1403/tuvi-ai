@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 	"tuvi/internal/tool/chart"
+
+	"github.com/ethereum/go-ethereum/log"
 )
 
 // Advanced tests for edge cases and complex scenarios
@@ -297,7 +299,7 @@ func TestExtremeChartConfigurations(t *testing.T) {
 		maxStarsChart.Palaces[i] = *palace
 	}
 
-	cfg := getTestConfig()
+	cfg := getTestConfig(log.LevelInfo)
 	service := chart.NewService(cfg)
 
 	// Test analysis with maximum stars
@@ -356,7 +358,7 @@ func TestExtremeChartConfigurations(t *testing.T) {
 // Test concurrent access to chart data
 func TestConcurrentChartAccess(t *testing.T) {
 	testChart := getMockChart()
-	cfg := getTestConfig()
+	cfg := getTestConfig(log.LevelInfo)
 	service := chart.NewService(cfg)
 
 	// Test concurrent analysis
@@ -403,7 +405,7 @@ func TestMemoryUsage(t *testing.T) {
 
 	fmt.Printf("Created %d charts in %v\n", numCharts, elapsed)
 
-	cfg := getTestConfig()
+	cfg := getTestConfig(log.LevelInfo)
 	service := chart.NewService(cfg)
 
 	// Analyze all charts
@@ -430,7 +432,7 @@ func TestMemoryUsage(t *testing.T) {
 
 // Test error recovery and resilience
 func TestErrorRecovery(t *testing.T) {
-	cfg := getTestConfig()
+	cfg := getTestConfig(log.LevelInfo)
 	service := chart.NewService(cfg)
 
 	// Test with corrupted chart data
@@ -469,7 +471,7 @@ func TestErrorRecovery(t *testing.T) {
 
 // Test performance with different chart sizes
 func TestPerformanceScaling(t *testing.T) {
-	cfg := getTestConfig()
+	cfg := getTestConfig(log.LevelInfo)
 	service := chart.NewService(cfg)
 
 	chartSizes := []int{1, 5, 12, 24, 50}

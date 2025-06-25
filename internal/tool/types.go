@@ -6,7 +6,7 @@ import (
 
 // AgentInterface defines the interface that agents must implement for tool integration
 type AgentInterface interface {
-	ProcessUserQuery(query string) (string, error)
+	ProccessQuery(query string) (string, error)
 	GetName() string
 	Close() error
 }

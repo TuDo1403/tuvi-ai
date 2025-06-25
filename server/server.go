@@ -169,7 +169,7 @@ func (s *Server) lookupTuVi(c *gin.Context) {
 	}
 
 	// Get the knowledge agent and process the query
-	agent, err := s.tool.GetAgent("tuvi_knowledge_agent")
+	agent, err := s.tool.GetAgent("knowledge_agent")
 	if err != nil {
 		s.logger.Error("Knowledge agent not available", "error", err)
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: "Knowledge agent not available"})
@@ -180,7 +180,7 @@ func (s *Server) lookupTuVi(c *gin.Context) {
 	done := make(chan bool)
 	go s.consumeAgentStreams(agent, "knowledge_agent", done)
 
-	ans, err := agent.ProcessUserQuery(req.Question)
+	ans, err := agent.ProccessQuery(req.Question)
 
 	// Stop streaming consumer
 	close(done)
@@ -212,24 +212,24 @@ func (s *Server) generateTuViChart(c *gin.Context) {
 		return
 	}
 
-	// Create a query for the master agent to generate the chart
+	// Create a query for the planner agent to generate the chart
 	query := fmt.Sprintf("Generate a TuVi chart for birth time %d:%d on %d/%d/%d (solar: %t), gender: male=%t, asking about %d/%d/%d (solar: %t)",
 		req.Hour, req.Minute, req.Day, req.Month, req.Year, req.BirthDateIsSolar, req.Male,
 		req.AskingDay, req.AskingMonth, req.AskingYear, req.AskingDateIsSolar)
 
-	// Get the master agent and process the query
-	agent, err := s.tool.GetAgent("tuvi_master_agent")
+	// Get the planner agent and process the query
+	agent, err := s.tool.GetAgent("planner_agent")
 	if err != nil {
-		s.logger.Error("Master agent not available", "error", err)
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: "Master agent not available"})
+		s.logger.Error("Planner agent not available", "error", err)
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Message: "Planner agent not available"})
 		return
 	}
 
 	// Start streaming consumer
 	done := make(chan bool)
-	go s.consumeAgentStreams(agent, "master_agent", done)
+	go s.consumeAgentStreams(agent, "planner_agent", done)
 
-	detail, err := agent.ProcessUserQuery(query)
+	detail, err := agent.ProccessQuery(query)
 
 	// Stop streaming consumer
 	close(done)

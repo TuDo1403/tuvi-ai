@@ -12,24 +12,25 @@ import (
 )
 
 const (
-	// DefaultMaxIterations is the default maximum number of iterations for master agent processing
+	// DefaultMaxIterations is the default maximum number of iterations for planner agent processing
 	DefaultMaxIterations = 10 // This will be moved to config
 	// DefaultReasoningEffort defines the default reasoning effort level
 	DefaultReasoningEffort = openai.ReasoningEffortMedium
 )
 
-// TuviMasterAgent handles complex queries with tool calling and reasoning capabilities
-type TuviMasterAgent struct {
+// PlannerAgent handles complex multi-step planning and tool coordination
+type PlannerAgent struct {
 	*BaseAgent
 	instructions    string
 	maxIterations   int
 	reasoningEffort openai.ReasoningEffort
+	ctxLogger       *config.ContextualLogger // Enhanced logger with function context
 }
 
-// NewTuviMasterAgent creates a new TuVi master agent
-func NewTuviMasterAgent(ctx context.Context, client *openai.Client, tool ToolInterface, config *AgentConfig, globalConfig *config.Config) (*TuviMasterAgent, error) {
+// NewPlannerAgent creates a new TuVi planner agent
+func NewPlannerAgent(ctx context.Context, client *openai.Client, tool ToolInterface, config *AgentConfig, globalConfig *config.Config) (*PlannerAgent, error) {
 	if config.Type == "" {
-		config.Type = AgentTypeMaster
+		config.Type = AgentTypePlanner
 	}
 
 	baseAgent := NewBaseAgent(ctx, client, tool, config, globalConfig)
@@ -40,35 +41,39 @@ func NewTuviMasterAgent(ctx context.Context, client *openai.Client, tool ToolInt
 		return nil, fmt.Errorf("failed to load instruction file: %w", err)
 	}
 
-	return &TuviMasterAgent{
+	// Create contextual logger for enhanced logging
+	ctxLogger := globalConfig.GetContextualLoggerForComponent("PlannerAgent")
+
+	return &PlannerAgent{
 		BaseAgent:       baseAgent,
 		instructions:    instruction,
 		maxIterations:   globalConfig.MaxIterations,
 		reasoningEffort: DefaultReasoningEffort,
+		ctxLogger:       ctxLogger,
 	}, nil
 }
 
 // SetMaxIterations sets the maximum number of iterations for tool calls
-func (ma *TuviMasterAgent) SetMaxIterations(max int) {
+func (ma *PlannerAgent) SetMaxIterations(max int) {
 	if max > 0 {
 		ma.maxIterations = max
-		ma.logDebug("Updated max iterations", "maxIterations", max)
+		ma.ctxLogger.Debug("Updated max iterations", "maxIterations", max)
 	}
 }
 
 // SetReasoningEffort sets the reasoning effort level
-func (ma *TuviMasterAgent) SetReasoningEffort(effort openai.ReasoningEffort) {
+func (ma *PlannerAgent) SetReasoningEffort(effort openai.ReasoningEffort) {
 	ma.reasoningEffort = effort
-	ma.logDebug("Updated reasoning effort", "effort", effort)
+	ma.ctxLogger.Debug("Updated reasoning effort", "effort", effort)
 }
 
-// ProcessUserQuery processes a user query with tool calling and reasoning
-func (ma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
+// ProccessQuery processes a user query with tool calling and reasoning
+func (ma *PlannerAgent) ProccessQuery(query string) (string, error) {
 	if query == "" {
 		return "", fmt.Errorf("query cannot be empty")
 	}
 
-	ma.logDebug("Processing user query", "query", query)
+	ma.ctxLogger.Debug("Processing user query", "query", query)
 	ma.sendDebug(fmt.Sprintf("Processing query: %s", query))
 
 	// Create context with timeout
@@ -78,14 +83,14 @@ func (ma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 	// Build initial parameters
 	params, err := ma.buildInitialParams(query)
 	if err != nil {
-		ma.logError("Failed to build initial parameters", "error", err)
+		ma.ctxLogger.Error("Failed to build initial parameters", "error", err)
 		return "", fmt.Errorf("failed to build initial parameters: %w", err)
 	}
 
 	// Execute iterative processing
 	result, err := ma.executeIterativeProcessing(ctx, params)
 	if err != nil {
-		ma.logError("Iterative processing failed", "error", err)
+		ma.ctxLogger.Error("Iterative processing failed", "error", err)
 		return "", fmt.Errorf("processing failed: %w", err)
 	}
 
@@ -93,7 +98,7 @@ func (ma *TuviMasterAgent) ProcessUserQuery(query string) (string, error) {
 }
 
 // buildInitialParams builds the initial parameters for the OpenAI request
-func (ma *TuviMasterAgent) buildInitialParams(query string) (*responses.ResponseNewParams, error) {
+func (ma *PlannerAgent) buildInitialParams(query string) (*responses.ResponseNewParams, error) {
 	params := &responses.ResponseNewParams{
 		Store:        openai.Bool(true),
 		Instructions: openai.String(ma.instructions),
@@ -120,10 +125,10 @@ func (ma *TuviMasterAgent) buildInitialParams(query string) (*responses.Response
 	// Add previous response ID if available
 	if ma.lastResponseID != "" {
 		params.PreviousResponseID = openai.String(ma.lastResponseID)
-		ma.logTrace("Using previous response ID", "responseID", ma.lastResponseID)
+		ma.logger.Trace("Using previous response ID", "responseID", ma.lastResponseID)
 	}
 
-	ma.logTrace("Built initial parameters",
+	ma.logger.Trace("Built initial parameters",
 		"model", ma.config.Model,
 		"toolCount", len(params.Tools))
 
@@ -131,21 +136,21 @@ func (ma *TuviMasterAgent) buildInitialParams(query string) (*responses.Response
 }
 
 // executeIterativeProcessing handles the iterative tool calling process
-func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, params *responses.ResponseNewParams) (string, error) {
+func (ma *PlannerAgent) executeIterativeProcessing(ctx context.Context, params *responses.ResponseNewParams) (string, error) {
 	for iteration := 1; iteration <= ma.maxIterations; iteration++ {
-		ma.logDebug("Starting iteration", "iteration", iteration)
+		ma.logger.Debug("Starting iteration", "iteration", iteration)
 		ma.sendDebug(fmt.Sprintf("Processing iteration %d", iteration))
 		ma.sendStream(fmt.Sprintf("🔄 Processing... (iteration %d)", iteration))
 
 		// Make API call
 		response, err := ma.client.Responses.New(ctx, *params)
 		if err != nil {
-			ma.logError("API call failed", "iteration", iteration, "error", err)
+			ma.logger.Error("API call failed", "iteration", iteration, "error", err)
 			return "", fmt.Errorf("API call failed on iteration %d: %w", iteration, err)
 		}
 
 		if response == nil {
-			ma.logError("Received nil response", "iteration", iteration)
+			ma.logger.Error("Received nil response", "iteration", iteration)
 			return "", fmt.Errorf("received nil response on iteration %d", iteration)
 		}
 
@@ -155,7 +160,7 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 		// Handle tool calls and stream their plans
 		shouldContinue, err := ma.handleToolCalls(params, response)
 		if err != nil {
-			ma.logError("Tool call handling failed", "iteration", iteration, "error", err)
+			ma.logger.Error("Tool call handling failed", "iteration", iteration, "error", err)
 			return "", fmt.Errorf("tool call handling failed on iteration %d: %w", iteration, err)
 		}
 
@@ -163,7 +168,7 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 		if !shouldContinue {
 			ma.lastResponseID = response.ID
 			result := response.OutputText()
-			ma.logInfo("Processing completed successfully",
+			ma.logger.Info("Processing completed successfully",
 				"iteration", iteration,
 				"resultLength", len(result))
 			ma.sendStream("✅ Processing completed")
@@ -174,20 +179,20 @@ func (ma *TuviMasterAgent) executeIterativeProcessing(ctx context.Context, param
 		ma.logDebugInfo(params, iteration)
 	}
 
-	ma.logWarn("Exceeded maximum iterations", "maxIterations", ma.maxIterations)
+	ma.logger.Warn("Exceeded maximum iterations", "maxIterations", ma.maxIterations)
 	return "", fmt.Errorf("exceeded maximum iterations (%d) without completion", ma.maxIterations)
 }
 
 // streamReasoningContent extracts and streams the model's reasoning/thoughts
-func (ma *TuviMasterAgent) streamReasoningContent(response *responses.Response) {
+func (ma *PlannerAgent) streamReasoningContent(response *responses.Response) {
 	reasoningCount := 0
 	totalOutputItems := len(response.Output)
 
-	ma.logDebug("Checking response for reasoning content",
+	ma.logger.Debug("Checking response for reasoning content",
 		"totalOutputItems", totalOutputItems)
 
 	for i, outputItem := range response.Output {
-		ma.logDebug("Processing output item",
+		ma.logger.Debug("Processing output item",
 			"index", i,
 			"type", outputItem.Type)
 
@@ -195,7 +200,7 @@ func (ma *TuviMasterAgent) streamReasoningContent(response *responses.Response) 
 			reasoningItem := outputItem.AsReasoning()
 			reasoningCount++
 
-			ma.logDebug("Found reasoning item",
+			ma.logger.Debug("Found reasoning item",
 				"id", reasoningItem.ID,
 				"status", reasoningItem.Status,
 				"summaryCount", len(reasoningItem.Summary))
@@ -205,7 +210,7 @@ func (ma *TuviMasterAgent) streamReasoningContent(response *responses.Response) 
 			if len(reasoningItem.Summary) > 0 {
 				ma.sendStream("💭 Model's thought process:")
 				for j, summary := range reasoningItem.Summary {
-					ma.logDebug("Processing reasoning summary",
+					ma.logger.Debug("Processing reasoning summary",
 						"index", j,
 						"type", summary.Type,
 						"textLength", len(summary.Text))
@@ -213,7 +218,7 @@ func (ma *TuviMasterAgent) streamReasoningContent(response *responses.Response) 
 					if summary.Type == "summary_text" && summary.Text != "" {
 						// Stream reasoning summary text
 						ma.sendStream(fmt.Sprintf("   %s", summary.Text))
-						ma.logDebug("Streamed reasoning summary", "text", summary.Text)
+						ma.logger.Debug("Streamed reasoning summary", "text", summary.Text)
 						hasReasoningContent = true
 					}
 				}
@@ -221,7 +226,7 @@ func (ma *TuviMasterAgent) streamReasoningContent(response *responses.Response) 
 
 			// If no detailed reasoning is available, provide a helpful message
 			if !hasReasoningContent {
-				ma.logDebug("Reasoning item has no accessible summary content")
+				ma.logger.Debug("Reasoning item has no accessible summary content")
 				ma.sendStream("💭 Model is analyzing the request and planning response...")
 				ma.sendStream("   (Detailed reasoning content not available in current API response)")
 			}
@@ -229,24 +234,24 @@ func (ma *TuviMasterAgent) streamReasoningContent(response *responses.Response) 
 	}
 
 	if reasoningCount > 0 {
-		ma.logTrace("Streamed reasoning content", "reasoningItemCount", reasoningCount)
+		ma.logger.Trace("Streamed reasoning content", "reasoningItemCount", reasoningCount)
 	} else {
-		ma.logDebug("No reasoning content found in response")
+		ma.logger.Debug("No reasoning content found in response")
 	}
 }
 
 // handleToolCalls processes tool calls from the response and streams tool call plans
-func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, response *responses.Response) (bool, error) {
+func (ma *PlannerAgent) handleToolCalls(params *responses.ResponseNewParams, response *responses.Response) (bool, error) {
 	// Handle tool calls
 	toolInputs, toolOutputs, err := ma.tool.HandleToolCalls(response.Output)
 	if err != nil {
-		ma.logError("Tool handling failed", "error", err)
+		ma.logger.Error("Tool handling failed", "error", err)
 		return false, fmt.Errorf("tool handling failed: %w", err)
 	}
 
 	// If no tool calls were made, processing is complete
 	if len(toolOutputs) == 0 {
-		ma.logTrace("No tool calls found, processing complete")
+		ma.logger.Trace("No tool calls found, processing complete")
 		return false, nil
 	}
 
@@ -264,7 +269,7 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 	// Add function calls and their outputs to the input list
 	for i, output := range toolOutputs {
 		if i >= len(toolInputs) {
-			ma.logError("Mismatch between tool inputs and outputs",
+			ma.logger.Error("Mismatch between tool inputs and outputs",
 				"inputCount", len(toolInputs),
 				"outputCount", len(toolOutputs))
 			return false, fmt.Errorf("mismatch between tool inputs and outputs")
@@ -272,7 +277,7 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 
 		input := toolInputs[i]
 
-		ma.logTrace("Processing function call", "functionCallID", input.ID, "callID", input.CallID)
+		ma.logger.Trace("Processing function call", "functionCallID", input.ID, "callID", input.CallID)
 
 		// Stream tool execution result
 		ma.streamToolCallResult(input.Name, output)
@@ -292,7 +297,7 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 		params.Input.OfInputItemList = append(params.Input.OfInputItemList,
 			responses.ResponseInputItemUnionParam{OfFunctionCallOutput: &output})
 
-		ma.logTrace("Added tool call to input list",
+		ma.logger.Trace("Added tool call to input list",
 			"toolName", input.Name,
 			"callID", input.CallID)
 	}
@@ -306,7 +311,7 @@ func (ma *TuviMasterAgent) handleToolCalls(params *responses.ResponseNewParams, 
 }
 
 // streamToolCallPlan streams information about the tool calls the model plans to make
-func (ma *TuviMasterAgent) streamToolCallPlan(toolInputs []responses.ResponseFunctionToolCall) {
+func (ma *PlannerAgent) streamToolCallPlan(toolInputs []responses.ResponseFunctionToolCall) {
 	if len(toolInputs) == 0 {
 		return
 	}
@@ -342,7 +347,7 @@ func (ma *TuviMasterAgent) streamToolCallPlan(toolInputs []responses.ResponseFun
 			}
 		}
 
-		ma.logDebug("Streamed tool call plan",
+		ma.logger.Debug("Streamed tool call plan",
 			"toolName", toolName,
 			"callID", input.CallID,
 			"arguments", input.Arguments)
@@ -356,7 +361,7 @@ func (ma *TuviMasterAgent) streamToolCallPlan(toolInputs []responses.ResponseFun
 }
 
 // streamToolCallResult streams the result of a tool call execution
-func (ma *TuviMasterAgent) streamToolCallResult(toolName string, output responses.ResponseInputItemFunctionCallOutputParam) {
+func (ma *PlannerAgent) streamToolCallResult(toolName string, output responses.ResponseInputItemFunctionCallOutputParam) {
 	ma.sendStream(fmt.Sprintf("✅ Tool '%s' executed successfully", toolName))
 
 	// Stream a summary of the output if it's not too long
@@ -370,11 +375,11 @@ func (ma *TuviMasterAgent) streamToolCallResult(toolName string, output response
 		ma.sendStream(fmt.Sprintf("   Result: %s", outputStr))
 	}
 
-	ma.logDebug("Streamed tool call result", "toolName", toolName)
+	ma.logger.Debug("Streamed tool call result", "toolName", toolName)
 }
 
 // addReasoningItems adds reasoning items from the response to the input list
-func (ma *TuviMasterAgent) addReasoningItems(params *responses.ResponseNewParams, response *responses.Response) {
+func (ma *PlannerAgent) addReasoningItems(params *responses.ResponseNewParams, response *responses.Response) {
 	reasoningCount := 0
 	for _, outputItem := range response.Output {
 		if outputItem.Type == "reasoning" {
@@ -392,15 +397,15 @@ func (ma *TuviMasterAgent) addReasoningItems(params *responses.ResponseNewParams
 	}
 
 	if reasoningCount > 0 {
-		ma.logTrace("Added reasoning items to input list", "count", reasoningCount)
+		ma.logger.Trace("Added reasoning items to input list", "count", reasoningCount)
 	}
 }
 
 // logDebugInfo logs debug information about the current processing state
-func (ma *TuviMasterAgent) logDebugInfo(params *responses.ResponseNewParams, iteration int) {
+func (ma *PlannerAgent) logDebugInfo(params *responses.ResponseNewParams, iteration int) {
 	jsonData, err := json.MarshalIndent(params, "", "  ")
 	if err == nil {
-		ma.logTrace("Request payload",
+		ma.logger.Trace("Request payload",
 			"iteration", iteration,
 			"payload", string(jsonData))
 	}

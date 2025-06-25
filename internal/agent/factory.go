@@ -72,8 +72,8 @@ func (af *AgentFactory) CreateAgent(config *AgentConfig) (Agent, error) {
 	switch config.Type {
 	case AgentTypeKnowledge:
 		return af.createKnowledgeAgent(config)
-	case AgentTypeMaster:
-		return af.createMasterAgent(config)
+	case AgentTypePlanner:
+		return af.createPlannerAgent(config)
 	case AgentTypeBase:
 		agent := af.createBaseAgent(config)
 		af.logger.Info("Base agent created successfully", "name", config.Name)
@@ -110,20 +110,20 @@ func (af *AgentFactory) CreateKnowledgeAgent(name, model, vectorStoreID string, 
 	return af.CreateAgent(config)
 }
 
-// CreateMasterAgent creates a master agent with simplified parameters
-func (af *AgentFactory) CreateMasterAgent(name, model string, maxOutputTokens int64) (Agent, error) {
+// CreatePlannerAgent creates a planner agent with simplified parameters
+func (af *AgentFactory) CreatePlannerAgent(name, model string, maxOutputTokens int64) (Agent, error) {
 	// Get global configuration for defaults
 	globalConfig := af.globalConfig
 
 	config := &AgentConfig{
 		Name:            name,
-		Type:            AgentTypeMaster,
+		Type:            AgentTypePlanner,
 		Model:           model,
 		MaxOutputTokens: maxOutputTokens,
-		Timeout:         globalConfig.MasterTimeout,
+		Timeout:         globalConfig.PlannerTimeout,
 	}
 
-	af.logger.Debug("Creating master agent with simplified parameters",
+	af.logger.Debug("Creating planner agent with simplified parameters",
 		"name", name,
 		"model", model,
 		"maxOutputTokens", maxOutputTokens)
@@ -160,7 +160,7 @@ func (af *AgentFactory) createKnowledgeAgent(config *AgentConfig) (Agent, error)
 			"name", config.Name)
 	}
 
-	agent, err := NewTuviKnowledgeAgent(af.ctx, client, af.tool, config, af.globalConfig)
+	agent, err := NewKnowledgeAgent(af.ctx, client, af.tool, config, af.globalConfig)
 	if err != nil {
 		af.logger.Error("Failed to create knowledge agent",
 			"name", config.Name,
@@ -180,17 +180,17 @@ func (af *AgentFactory) createKnowledgeAgent(config *AgentConfig) (Agent, error)
 	return agent, nil
 }
 
-// createMasterAgent creates a master agent using the default client
-func (af *AgentFactory) createMasterAgent(config *AgentConfig) (Agent, error) {
-	agent, err := NewTuviMasterAgent(af.ctx, af.defaultClient, af.tool, config, af.globalConfig)
+// createPlannerAgent creates a planner agent using the default client
+func (af *AgentFactory) createPlannerAgent(config *AgentConfig) (Agent, error) {
+	agent, err := NewPlannerAgent(af.ctx, af.defaultClient, af.tool, config, af.globalConfig)
 	if err != nil {
-		af.logger.Error("Failed to create master agent",
+		af.logger.Error("Failed to create planner agent",
 			"name", config.Name,
 			"error", err)
 		return nil, err
 	}
 
-	af.logger.Info("Master agent created successfully",
+	af.logger.Info("Planner agent created successfully",
 		"name", config.Name)
 	return agent, nil
 }
@@ -230,12 +230,12 @@ func (af *AgentFactory) validateConfig(config *AgentConfig) error {
 			config.Timeout = globalConfig.KnowledgeTimeout
 		}
 
-	case AgentTypeMaster:
+	case AgentTypePlanner:
 		if config.MaxOutputTokens == 0 {
-			config.MaxOutputTokens = int64(globalConfig.MasterMaxTokens)
+			config.MaxOutputTokens = int64(globalConfig.PlannerMaxTokens)
 		}
 		if config.Timeout == 0 {
-			config.Timeout = globalConfig.MasterTimeout
+			config.Timeout = globalConfig.PlannerTimeout
 		}
 
 	case AgentTypeBase:

@@ -4,13 +4,14 @@ import (
 	"testing"
 	"tuvi/internal/tool/chart"
 
+	"github.com/ethereum/go-ethereum/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // TestChartCalculatorBasicFunctionality tests the core calculator functionality
 func TestChartCalculatorBasicFunctionality(t *testing.T) {
-	cfg := getTestConfig()
+	cfg := getTestConfig(log.LevelTrace)
 	calculator := chart.NewChartCalculator(cfg)
 	require.NotNil(t, calculator, "Calculator should be created")
 
@@ -106,7 +107,7 @@ func TestChartCalculatorBasicFunctionality(t *testing.T) {
 
 // TestGetChartDetailAtSpecificTime tests the comprehensive analysis function
 func TestGetChartDetailAtSpecificTime(t *testing.T) {
-	cfg := getTestConfig()
+	cfg := getTestConfig(log.LevelInfo)
 	calculator := chart.NewChartCalculator(cfg)
 
 	t.Run("FullAnalysisViaCreateChart", func(t *testing.T) {
@@ -187,7 +188,8 @@ func TestGetChartDetailAtSpecificTime(t *testing.T) {
 
 // TestStarCombinationAnalysis tests star combination functionality
 func TestStarCombinationAnalysis(t *testing.T) {
-	calculator := chart.NewChartCalculator(getTestConfig())
+	cfg := getTestConfig(log.LevelInfo)
+	calculator := chart.NewChartCalculator(cfg)
 
 	t.Run("ChartAnalysisContainsStarInfo", func(t *testing.T) {
 		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
@@ -232,7 +234,8 @@ func TestStarCombinationAnalysis(t *testing.T) {
 
 // TestChartPalaceStructure tests palace organization and relationships
 func TestChartPalaceStructure(t *testing.T) {
-	calculator := chart.NewChartCalculator(getTestConfig())
+	cfg := getTestConfig(log.LevelInfo)
+	calculator := chart.NewChartCalculator(cfg)
 
 	t.Run("PalaceNameValidation", func(t *testing.T) {
 		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
@@ -282,7 +285,8 @@ func TestChartPalaceStructure(t *testing.T) {
 
 // TestCalculatorErrorHandling tests error conditions and edge cases
 func TestCalculatorErrorHandling(t *testing.T) {
-	calculator := chart.NewChartCalculator(getTestConfig())
+		cfg := getTestConfig(log.LevelInfo)
+	calculator := chart.NewChartCalculator(cfg)
 
 	t.Run("InvalidParameters", func(t *testing.T) {
 		// Test with invalid hour (>23)

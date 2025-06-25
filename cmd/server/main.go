@@ -152,7 +152,7 @@ func createToolWithAgents(globalConfig *config.Config) (*tool.Tool, error) {
 
 	// Create and register knowledge agent
 	knowledgeConfig := &agent.AgentConfig{
-		Name:            "tuvi_knowledge_agent",
+		Name:            "knowledge_agent",
 		Type:            agent.AgentTypeKnowledge,
 		Model:           globalConfig.KnowledgeModel,
 		VectorStoreID:   globalConfig.VectorStoreID,
@@ -164,27 +164,27 @@ func createToolWithAgents(globalConfig *config.Config) (*tool.Tool, error) {
 		return nil, fmt.Errorf("failed to create knowledge agent: %w", err)
 	}
 
-	// Create and register master agent
-	masterConfig := &agent.AgentConfig{
-		Name:            "tuvi_master_agent",
-		Type:            agent.AgentTypeMaster,
-		Model:           globalConfig.MasterModel,
-		MaxOutputTokens: int64(globalConfig.MasterMaxTokens),
+	// Create and register planner agent
+	plannerConfig := &agent.AgentConfig{
+		Name:            "planner_agent",
+		Type:            agent.AgentTypePlanner,
+		Model:           globalConfig.PlannerModel,
+		MaxOutputTokens: int64(globalConfig.PlannerMaxTokens),
 
-		Timeout: globalConfig.MasterTimeout,
+		Timeout: globalConfig.PlannerTimeout,
 	}
-	mstAgent, err := factory.CreateAgent(masterConfig)
+	plannerAgent, err := factory.CreateAgent(plannerConfig)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create master agent: %w", err)
+		return nil, fmt.Errorf("failed to create planner agent: %w", err)
 	}
 
 	// Register agents with tool
-	t.RegisterAgent("tuvi_knowledge_agent", knlAgent)
-	t.RegisterAgent("tuvi_master_agent", mstAgent)
+	t.RegisterAgent("knowledge_agent", knlAgent)
+	t.RegisterAgent("planner_agent", plannerAgent)
 
 	log.Info("Agents initialized successfully",
 		"knowledgeAgent", knlAgent.GetName(),
-		"masterAgent", mstAgent.GetName())
+		"plannerAgent", plannerAgent.GetName())
 
 	return t, nil
 }

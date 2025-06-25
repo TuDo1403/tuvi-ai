@@ -339,7 +339,7 @@ func (t *Tool) lookUpAstrologyKnowledge(question string) (string, error) {
 		return "", ErrAgentNotFound
 	}
 
-	response, err := agent.ProcessUserQuery(question)
+	response, err := agent.ProccessQuery(question)
 	if err != nil {
 		t.logger.Error("Failed to process user query", "error", err)
 		return "", err

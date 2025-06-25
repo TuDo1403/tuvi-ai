@@ -16,28 +16,6 @@ type UserInfo struct {
 	TargetYear    int
 }
 
-// Star represents a TuVi astrological star
-type Star struct {
-	Name      string      `json:"Name"`
-	Element   Element     `json:"NguHanh"`
-	Type      *StarType   `json:"Type,omitempty"`
-	Highlight *int        `json:"Highline,omitempty"`
-	Status    *StarStatus `json:"Status,omitempty"`
-}
-
-// StarType categorizes stars as fixed or flying
-type StarType int
-
-const (
-	_ StarType = iota + 2
-	FixedStar
-	_ StarType = iota + 3
-	FlyingStar
-)
-
-// StarStatus represents the positional status of a star
-type StarStatus string
-
 // Palace represents a house/palace in the TuVi chart
 type Palace struct {
 	Name           string        `json:"Name"`

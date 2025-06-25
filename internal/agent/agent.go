@@ -15,7 +15,7 @@ import (
 
 // Agent represents the interface all agents must implement
 type Agent interface {
-	ProcessUserQuery(query string) (string, error)
+	ProccessQuery(query string) (string, error)
 	GetName() string
 	GetType() AgentType
 	Close() error
@@ -27,7 +27,7 @@ type AgentType string
 const (
 	AgentTypeBase      AgentType = "base"
 	AgentTypeKnowledge AgentType = "knowledge"
-	AgentTypeMaster    AgentType = "master"
+	AgentTypePlanner   AgentType = "planner"
 )
 
 // AgentConfig holds configuration for all agent types
@@ -129,8 +129,8 @@ func (ba *BaseAgent) Close() error {
 	return nil
 }
 
-// ProcessUserQuery provides a default implementation that should be overridden
-func (ba *BaseAgent) ProcessUserQuery(query string) (string, error) {
+// ProccessQuery provides a default implementation that should be overridden
+func (ba *BaseAgent) ProccessQuery(query string) (string, error) {
 	ba.logger.Debug("Processing query", "query", query)
 	return fmt.Sprintf("Base agent (%s) processed query: %s", ba.config.Name, query), nil
 }
@@ -146,48 +146,6 @@ func (ba *BaseAgent) GetMaxOutputTokens() param.Opt[int64] {
 // WithTimeout creates a context with timeout for operations
 func (ba *BaseAgent) WithTimeout() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ba.ctx, ba.config.Timeout)
-}
-
-// logTrace logs a trace message if trace level is enabled
-func (ba *BaseAgent) logTrace(msg string, keyvals ...interface{}) {
-	if ba.globalCfg.IsLogLevelEnabled("trace") {
-		ba.logger.Trace(msg, keyvals...)
-	}
-}
-
-// logDebug logs a debug message if debug level is enabled
-func (ba *BaseAgent) logDebug(msg string, keyvals ...interface{}) {
-	if ba.globalCfg.IsLogLevelEnabled("debug") {
-		ba.logger.Debug(msg, keyvals...)
-	}
-}
-
-// logInfo logs an info message if info level is enabled
-func (ba *BaseAgent) logInfo(msg string, keyvals ...interface{}) {
-	if ba.globalCfg.IsLogLevelEnabled("info") {
-		ba.logger.Info(msg, keyvals...)
-	}
-}
-
-// logWarn logs a warning message if warn level is enabled
-func (ba *BaseAgent) logWarn(msg string, keyvals ...interface{}) {
-	if ba.globalCfg.IsLogLevelEnabled("warn") {
-		ba.logger.Warn(msg, keyvals...)
-	}
-}
-
-// logError logs an error message if error level is enabled
-func (ba *BaseAgent) logError(msg string, keyvals ...interface{}) {
-	if ba.globalCfg.IsLogLevelEnabled("error") {
-		ba.logger.Error(msg, keyvals...)
-	}
-}
-
-// logCrit logs a critical message if crit level is enabled
-func (ba *BaseAgent) logCrit(msg string, keyvals ...interface{}) {
-	if ba.globalCfg.IsLogLevelEnabled("crit") {
-		ba.logger.Crit(msg, keyvals...)
-	}
 }
 
 // sendDebug sends a debug message if debug channel is available

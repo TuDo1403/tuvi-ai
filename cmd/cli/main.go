@@ -54,10 +54,10 @@ func main() {
 		}
 	}()
 
-	// Get master agent for processing queries
-	masterAgent, exists := agentManager.GetAgent("tuvi_master_agent")
+	// Get planner agent for processing queries
+	plannerAgent, exists := agentManager.GetAgent("planner_agent")
 	if !exists {
-		log.Crit("Master agent not found")
+		log.Crit("Planner agent not found")
 		os.Exit(1)
 	}
 
@@ -71,9 +71,9 @@ func main() {
 
 		// Start streaming consumer
 		done := make(chan bool)
-		go consumeAgentStreams(masterAgent, done)
+		go consumeAgentStreams(plannerAgent, done)
 
-		answer, err := masterAgent.ProcessUserQuery(q)
+		answer, err := plannerAgent.ProccessQuery(q)
 
 		// Stop streaming consumer
 		close(done)
@@ -123,14 +123,14 @@ func main() {
 }
 
 // consumeAgentStreams consumes and displays streaming output from agents
-func consumeAgentStreams(masterAgent agent.Agent, done <-chan bool) {
+func consumeAgentStreams(plannerAgent agent.Agent, done <-chan bool) {
 	// Check if agent supports streaming (has BaseAgent methods)
 	type StreamingAgent interface {
 		GetStreamChannel() <-chan string
 		GetDebugChannel() <-chan string
 	}
 
-	streamingAgent, ok := masterAgent.(StreamingAgent)
+	streamingAgent, ok := plannerAgent.(StreamingAgent)
 	if !ok {
 		return // Agent doesn't support streaming
 	}
@@ -198,7 +198,7 @@ func createToolWithAgents(globalConfig *config.Config) (*tool.Tool, *agent.Agent
 
 	// Create knowledge agent configuration with custom max return output for CLI
 	knowledgeConfig := &agent.AgentConfig{
-		Name:             "tuvi_knowledge_agent",
+		Name:             "knowledge_agent",
 		Type:             agent.AgentTypeKnowledge,
 		Model:            globalConfig.KnowledgeModel,
 		VectorStoreID:    globalConfig.VectorStoreID,
@@ -208,45 +208,45 @@ func createToolWithAgents(globalConfig *config.Config) (*tool.Tool, *agent.Agent
 		ShouldSynthesize: true,
 	}
 
-	err = manager.CreateAndRegisterAgent("tuvi_knowledge_agent", knowledgeConfig)
+	err = manager.CreateAndRegisterAgent("knowledge_agent", knowledgeConfig)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create knowledge agent: %w", err)
 	}
 
-	// Create master agent configuration
-	masterConfig := &agent.AgentConfig{
-		Name:            "tuvi_master_agent",
-		Type:            agent.AgentTypeMaster,
-		Model:           globalConfig.MasterModel,
-		MaxOutputTokens: int64(globalConfig.MasterMaxTokens),
+	// Create planner agent configuration
+	plannerConfig := &agent.AgentConfig{
+		Name:            "planner_agent",
+		Type:            agent.AgentTypePlanner,
+		Model:           globalConfig.PlannerModel,
+		MaxOutputTokens: int64(globalConfig.PlannerMaxTokens),
 
-		Timeout: globalConfig.MasterTimeout,
+		Timeout: globalConfig.PlannerTimeout,
 	}
 
-	mstAgent, err := factory.CreateAgent(masterConfig)
+	plannerAgent, err := factory.CreateAgent(plannerConfig)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to create master agent: %w", err)
+		return nil, nil, fmt.Errorf("failed to create planner agent: %w", err)
 	}
 
-	// Register master agent with manager for cleanup
-	err = manager.RegisterAgent("tuvi_master_agent", mstAgent)
+	// Register planner agent with manager for cleanup
+	err = manager.RegisterAgent("planner_agent", plannerAgent)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to register master agent with manager: %w", err)
+		return nil, nil, fmt.Errorf("failed to register planner agent with manager: %w", err)
 	}
 
 	// Get knowledge agent and register with tool
-	knlAgent, exists := manager.GetAgent("tuvi_knowledge_agent")
+	knlAgent, exists := manager.GetAgent("knowledge_agent")
 	if !exists {
 		return nil, nil, fmt.Errorf("knowledge agent not found in manager")
 	}
 
 	// Register agents with tool
-	t.RegisterAgent("tuvi_knowledge_agent", knlAgent)
-	t.RegisterAgent("tuvi_master_agent", mstAgent)
+	t.RegisterAgent("knowledge_agent", knlAgent)
+	t.RegisterAgent("planner_agent", plannerAgent)
 
 	log.Info("Agents initialized successfully",
 		"knowledgeAgent", knlAgent.GetName(),
-		"masterAgent", mstAgent.GetName())
+		"plannerAgent", plannerAgent.GetName())
 
 	return t, manager, nil
 }

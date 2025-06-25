@@ -1,12 +1,45 @@
 package chart
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
-// star.go - Star-related behavior and methods
-// Contains all star-specific business logic
+// Star represents a TuVi astrological star
+type Star struct {
+	Name      string      `json:"Name"`
+	Element   Element     `json:"NguHanh"`
+	Type      *StarType   `json:"Type,omitempty"`
+	Highlight *int        `json:"Highline,omitempty"`
+	Status    *StarStatus `json:"Status,omitempty"`
+}
+
+type Stars []Star
+
+// StarType categorizes stars as fixed or flying
+type StarType int
+
+const (
+	_ StarType = iota + 2
+	FixedStar
+	_ StarType = iota + 3
+	FlyingStar
+)
+
+// StarStatus represents the positional status of a star
+type StarStatus string
+
+// String returns a formatted string representation of the stars
+func (ss Stars) String() string {
+	stars := make([]string, len(ss))
+	for i, star := range ss {
+		stars[i] = star.String()
+	}
+	return strings.Join(stars, ", ")
+}
 
 // String returns a formatted string representation of the star
-func (s *Star) String() string {
+func (s Star) String() string {
 	status := ""
 	if s.Status != nil && *s.Status != "" {
 		status = fmt.Sprintf(" (%s)", *s.Status)
@@ -54,7 +87,7 @@ func (s *Star) IsMainStar() bool {
 
 // IsFixedStar checks if this is a fixed (non-flying) star
 func (s *Star) IsFixedStar() bool {
-	return s.Type != nil && *s.Type == FixedStar
+	return !s.IsFlyingStar()
 }
 
 // IsFlyingStar checks if this is a flying star

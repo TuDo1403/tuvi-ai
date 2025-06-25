@@ -6,6 +6,7 @@ import (
 	"testing"
 	"tuvi/internal/tool/chart"
 
+	"github.com/ethereum/go-ethereum/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -1274,7 +1275,7 @@ func TestAPIClientIntegration(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	client := chart.NewAPIClient(getTestConfig())
+	client := chart.NewAPIClient(getTestConfig(log.LevelInfo))
 	require.NotNil(t, client, "APIClient should be created successfully")
 
 	// Create request matching the curl command parameters
@@ -1505,7 +1506,7 @@ func TestAPIClientErrorHandling(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	client := chart.NewAPIClient(getTestConfig())
+	client := chart.NewAPIClient(getTestConfig(log.LevelInfo))
 
 	t.Run("InvalidDate", func(t *testing.T) {
 		// Test with invalid date
@@ -1540,7 +1541,7 @@ func TestChartServiceIntegration(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	service := chart.NewService(getTestConfig())
+	service := chart.NewService(getTestConfig(log.LevelInfo))
 	require.NotNil(t, service, "Service should be created successfully")
 
 	// Create UserInfo matching the curl command

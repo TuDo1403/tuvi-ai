@@ -193,12 +193,12 @@ func (cc *ChartCalculator) GetChartDetailAtSpecificTime(chart *Chart, day, month
 			if cc.IsOverlapping(chart, decadePalace, flowingYearPalace) {
 				flowingYearDetail = "Đại vận và lưu niên trùng phùng với nhau\n" + flowingYearDetail
 			}
-			if cc.IsInTriangle(chart, decadePalace, flowingYearPalace) {
+			if cc.IsInTrine(chart, decadePalace, flowingYearPalace) {
 				flowingYearDetail = "Đại vận và lưu niên tam hợp với nhau\n" + flowingYearDetail
 			}
 		}
 		if yearlyPalace != nil && decadePalace != nil {
-			if cc.IsInTriangle(chart, yearlyPalace, decadePalace) {
+			if cc.IsInTrine(chart, yearlyPalace, decadePalace) {
 				yearlyDetail = "Lưu niên và tiểu hạn tam hợp với nhau\n" + yearlyDetail
 			}
 			if cc.IsOverlapping(chart, yearlyPalace, decadePalace) {
@@ -241,21 +241,7 @@ func (cc *ChartCalculator) GeneratePalaceDetail(chart *Chart, p *Palace) string 
 	combinations := cc.getCombinationsForPalace(chart, p)
 
 	// Determine palace group
-	supportingPalaces := cc.GetSupportingPalaces(chart, p)
-	mainCombStr := "Nhóm:"
-	if len(supportingPalaces) >= 2 {
-		refPalace := supportingPalaces[1]
-		switch refPalace.GetName() {
-		case "Mệnh", "Tài bạch", "Quan lộc":
-			mainCombStr += " Mệnh - Tài - Quan"
-		case "Nô bộc", "Tử tức", "Phụ mẫu":
-			mainCombStr += " Phụ - Tử - Nô"
-		case "Phúc đức", "Thiên di", "Phu thê":
-			mainCombStr += " Phúc - Di - Phối"
-		case "Điền trạch", "Tật ách", "Huynh đệ":
-			mainCombStr += " Điền - Tật - Huynh"
-		}
-	}
+	mainCombStr := "Nhóm: " + p.GetTrineGroup()
 
 	combStrs := make([]string, len(combinations))
 	for i, comb := range combinations {
@@ -553,8 +539,8 @@ func (cc *ChartCalculator) IsOverlapping(chart *Chart, p1, p2 *Palace) bool {
 	return p1Idx == p2Idx
 }
 
-// IsInTriangle checks if two palaces form a triangular relationship (tam hợp)
-func (cc *ChartCalculator) IsInTriangle(chart *Chart, p1, p2 *Palace) bool {
+// IsInTrine checks if two palaces form a triangular relationship (tam hợp)
+func (cc *ChartCalculator) IsInTrine(chart *Chart, p1, p2 *Palace) bool {
 	p1Idx := cc.indexOf(chart, p1)
 	p2Idx := cc.indexOf(chart, p2)
 	if p1Idx == -1 || p2Idx == -1 || p1Idx == p2Idx {

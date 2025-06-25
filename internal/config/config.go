@@ -9,6 +9,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/log"
 	"github.com/joho/godotenv"
+	"slices"
 )
 
 // Config holds all application configuration
@@ -20,18 +21,18 @@ type Config struct {
 
 	// Model Configuration
 	KnowledgeModel string
-	MasterModel    string
+	PlannerModel   string
 	BaseModel      string
 
 	// Token Limits
 	MaxOutputTokens    int
 	KnowledgeMaxTokens int
-	MasterMaxTokens    int
+	PlannerMaxTokens   int
 
 	// Timeout Configuration
 	DefaultTimeout   time.Duration
 	KnowledgeTimeout time.Duration
-	MasterTimeout    time.Duration
+	PlannerTimeout   time.Duration
 
 	// Server Configuration
 	Production        bool
@@ -80,18 +81,18 @@ func DefaultConfig() *Config {
 
 		// Model Configuration
 		KnowledgeModel: "gpt-4.1-nano",
-		MasterModel:    "o4-mini",
+		PlannerModel:   "o4-mini",
 		BaseModel:      "gpt-4o-mini",
 
 		// Token Limits
 		MaxOutputTokens:    50000,
 		KnowledgeMaxTokens: 50000,
-		MasterMaxTokens:    50000,
+		PlannerMaxTokens:   50000,
 
 		// Timeout Configuration
 		DefaultTimeout:   30 * time.Second,
 		KnowledgeTimeout: 15 * time.Minute,
-		MasterTimeout:    15 * time.Minute,
+		PlannerTimeout:   15 * time.Minute,
 
 		// Server Configuration
 		Production:        false,
@@ -102,7 +103,7 @@ func DefaultConfig() *Config {
 		IdleTimeout:       60 * time.Second,
 
 		// File Paths
-		InstructionFilePath: "prompts/tuvi_master_instruction.txt",
+		InstructionFilePath: "prompts/planner_instruction.txt",
 
 		// Buffer Sizes
 		StreamBufferSize: 100,
@@ -153,8 +154,8 @@ func LoadConfig() (*Config, error) {
 	if val := os.Getenv("TUVI_KNOWLEDGE_MODEL"); val != "" {
 		config.KnowledgeModel = val
 	}
-	if val := os.Getenv("TUVI_MASTER_MODEL"); val != "" {
-		config.MasterModel = val
+	if val := os.Getenv("TUVI_PLANNER_MODEL"); val != "" {
+		config.PlannerModel = val
 	}
 	if val := os.Getenv("TUVI_BASE_MODEL"); val != "" {
 		config.BaseModel = val
@@ -171,9 +172,9 @@ func LoadConfig() (*Config, error) {
 			config.KnowledgeMaxTokens = tokens
 		}
 	}
-	if val := os.Getenv("TUVI_MASTER_MAX_TOKENS"); val != "" {
+	if val := os.Getenv("TUVI_PLANNER_MAX_TOKENS"); val != "" {
 		if tokens, err := strconv.Atoi(val); err == nil {
-			config.MasterMaxTokens = tokens
+			config.PlannerMaxTokens = tokens
 		}
 	}
 
@@ -188,9 +189,9 @@ func LoadConfig() (*Config, error) {
 			config.KnowledgeTimeout = timeout
 		}
 	}
-	if val := os.Getenv("TUVI_MASTER_TIMEOUT"); val != "" {
+	if val := os.Getenv("TUVI_PLANNER_TIMEOUT"); val != "" {
 		if timeout, err := time.ParseDuration(val); err == nil {
-			config.MasterTimeout = timeout
+			config.PlannerTimeout = timeout
 		}
 	}
 
@@ -399,13 +400,7 @@ func (c *Config) Validate() error {
 
 	// Validate log level
 	validLogLevels := []string{"trace", "debug", "info", "warn", "error", "crit"}
-	levelValid := false
-	for _, validLevel := range validLogLevels {
-		if strings.ToLower(c.LogLevel) == validLevel {
-			levelValid = true
-			break
-		}
-	}
+	levelValid := slices.Contains(validLogLevels, strings.ToLower(c.LogLevel))
 	if !levelValid {
 		return fmt.Errorf("invalid log level: %s, must be one of: %s", c.LogLevel, strings.Join(validLogLevels, ", "))
 	}

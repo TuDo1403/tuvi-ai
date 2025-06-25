@@ -282,19 +282,40 @@ func (p *Palace) IsType(pt PalaceType) bool {
 	return p.GetName() == pt.String()
 }
 
-// IsLifePalace checks if this is the main destiny palace
-func (pt PalaceType) IsLifePalace() bool {
-	return pt == DestinyPalace
+func (p *Palace) GetTrineGroup() string {
+	if p.IsInSelfWealthCareerTrine() {
+		return "Mệnh - Tài - Quan"
+	}
+	if p.IsInParentChildServantTrine() {
+		return "Phụ - Tử - Nô"
+	}
+	if p.IsInBlessingTravelTrine() {
+		return "Phúc - Di - Phối"
+	}
+	if p.IsInPropertyBrotherHealthTrine() {
+		return "Điền - Tật - Huynh"
+	}
+	return ""
 }
 
-// IsWealthRelated checks if this palace is related to wealth/money
-func (pt PalaceType) IsWealthRelated() bool {
-	return pt == WealthPalace || pt == PropertyPalace || pt == CareerPalace
+// IsInSelfWealthCareerTrine checks if this palace is in a trine with self, wealth, and career
+func (p *Palace) IsInSelfWealthCareerTrine() bool {
+	return p.IsType(DestinyPalace) || p.IsType(WealthPalace) || p.IsType(CareerPalace)
 }
 
-// IsRelationshipRelated checks if this palace is related to relationships
-func (pt PalaceType) IsRelationshipRelated() bool {
-	return pt == SpousePalace || pt == ChildrenPalace || pt == ParentsPalace || pt == BrothersPalace
+// IsInParentChildServantTrine checks if this palace is in a trine with parent, child, and servant
+func (p *Palace) IsInParentChildServantTrine() bool {
+	return p.IsType(ChildrenPalace) || p.IsType(ParentsPalace) || p.IsType(ServantsPalace)
+}
+
+// IsInBlessingTravelTrine checks if this palace is in a trine with blessing, travel, and spouse
+func (p *Palace) IsInBlessingTravelTrine() bool {
+	return p.IsType(BlessingPalace) || p.IsType(TravelPalace) || p.IsType(SpousePalace)
+}
+
+// IsInPropertyBrotherHealthTrine checks if this palace is in a trine with property, brother, and health
+func (p *Palace) IsInPropertyBrotherHealthTrine() bool {
+	return p.IsType(PropertyPalace) || p.IsType(BrothersPalace) || p.IsType(HealthPalace)
 }
 
 // Additional getter methods for all private fields
