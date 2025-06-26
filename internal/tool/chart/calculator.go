@@ -240,8 +240,35 @@ func (cc *ChartCalculator) GeneratePalaceDetail(chart *Chart, p *Palace) string 
 	subStars := p.GetSubStars()
 	combinations := cc.getCombinationsForPalace(chart, p)
 
+	// Group combinations
+	groupMap := GroupCombinationsByType(combinations)
+
+	specialEffects, ok := groupMap[SpecialEffect]
+	if !ok {
+		specialEffects = []StarCombination{}
+	}
+	mainCombinations, ok := groupMap[MainCombination]
+	if !ok {
+		cc.logger.Debug("No main combinations found", "palace", p.GetName())
+		mainCombinations = []StarCombination{}
+	}
+	locTonCircles, ok := groupMap[LocTonCircle]
+	if !ok {
+		locTonCircles = []StarCombination{}
+	}
+	thaiTueCircles, ok := groupMap[ThaiTueCircle]
+	if !ok {
+		cc.logger.Debug("No thai tue circles found", "palace", p.GetName())
+		thaiTueCircles = []StarCombination{}
+	}
+	trangSinhCircles, ok := groupMap[TrangSinhCircle]
+	if !ok {
+		cc.logger.Debug("No trang sinh circles found", "palace", p.GetName())
+		trangSinhCircles = []StarCombination{}
+	}
+
 	// Determine palace group
-	mainCombStr := "Nhóm: " + p.GetTrineGroup()
+	// mainCombStr := "Nhóm: " + p.GetTrineGroup()
 
 	combStrs := make([]string, len(combinations))
 	for i, comb := range combinations {
@@ -253,9 +280,24 @@ func (cc *ChartCalculator) GeneratePalaceDetail(chart *Chart, p *Palace) string 
 		subStrs[i] = st.String()
 	}
 
-	return fmt.Sprintf("\nCung: %s\nChính tinh: %s\n%s\nPhụ tinh: %s\nTổ hợp: \n- %s\n",
-		p.GetName(),
-		mainStarPos, mainCombStr, strings.Join(subStrs, ", "), strings.Join(combStrs, "\n- "))
+	out := fmt.Sprintf("\nCung: %s", p.GetName())
+	out += fmt.Sprintf("\n%s", mainCombinations[0])
+	out += fmt.Sprintf("\nChính tinh: %s", mainStarPos)
+	out += fmt.Sprintf("\nPhụ tinh: %s", strings.Join(subStrs, ", "))
+	out += fmt.Sprintf("\n%s", thaiTueCircles[0])
+	if len(locTonCircles) > 0 {
+		out += fmt.Sprintf("\n%s", locTonCircles[0])
+	}
+	out += fmt.Sprintf("\n%s\n", trangSinhCircles[0])
+	specialEffectStrs := make([]string, len(specialEffects))
+	for i, effect := range specialEffects {
+		specialEffectStrs[i] = effect.String()
+	}
+	if len(specialEffects) > 0 {
+		out += fmt.Sprintf("Tổ hợp đặc biệt: \n%s\n", strings.Join(specialEffectStrs, "\n"))
+	}
+
+	return out
 }
 
 // getCombinationsForPalace gets star combinations for a specific palace

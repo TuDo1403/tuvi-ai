@@ -104,6 +104,12 @@ var (
 	TangMon   = Star{Name: "Tang môn", Element: Wood, Type: nil, Highlight: ptr(0), Status: nil}
 	ThienKhoc = Star{Name: "Thiên khốc", Element: Water, Type: nil, Highlight: ptr(0), Status: nil}
 	DieuKhach = Star{Name: "Điếu khách", Element: Water, Type: nil, Highlight: ptr(0), Status: nil}
+	TuePha    = Star{Name: "Tuế phá", Element: Fire, Type: nil, Highlight: ptr(0), Status: nil}
+	ThienRieu = Star{Name: "Thiên riêu", Element: Water, Type: nil, Highlight: ptr(0), Status: nil}
+	ThienY    = Star{Name: "Thiên y", Element: Water, Type: nil, Highlight: ptr(0), Status: nil}
+	ThienHu   = Star{Name: "Thiên hư", Element: Water, Type: nil, Highlight: ptr(0), Status: nil}
+	PhongCao  = Star{Name: "Phong cáo", Element: Earth, Type: nil, Highlight: ptr(0), Status: nil}
+	ThaiPhu   = Star{Name: "Thai phụ", Element: Metal, Type: nil, Highlight: ptr(0), Status: nil}
 
 	// Four spiritual animals (Tứ linh)
 	ThanhLong = Star{Name: "Thanh long", Element: Wood, Type: ptr(FixedStar), Highlight: ptr(0), Status: nil}
@@ -123,6 +129,9 @@ var (
 	PhucDuc   = Star{Name: "Phúc đức", Element: Wood, Type: nil, Highlight: ptr(0), Status: nil}
 	ThienDuc  = Star{Name: "Thiên đức", Element: Wood, Type: nil, Highlight: ptr(0), Status: nil}
 	NguyetDuc = Star{Name: "Nguyệt đức", Element: Water, Type: nil, Highlight: ptr(0), Status: nil}
+
+	ThienQuan = Star{Name: "Thiên quan", Element: Fire, Type: nil, Highlight: ptr(0), Status: nil}
+	ThienPhuc = Star{Name: "Thiên phúc", Element: Earth, Type: nil, Highlight: ptr(0), Status: nil}
 )
 
 // GetStarByName returns a star by its name (helper function)
@@ -209,6 +218,11 @@ func GetStarByName(name string) (*Star, bool) {
 		"Nguyệt đức": &NguyetDuc,
 		"Thiên hình": &ThienHinh,
 		"Quốc ấn":    &QuocAn,
+		"Tuế phá":    &TuePha,
+		"Thiên riêu": &ThienRieu,
+		"Thiên y":    &ThienY,
+		"Phong cáo":  &PhongCao,
+		"Thai phụ":   &ThaiPhu,
 	}
 
 	star, exists := stars[name]

@@ -67,8 +67,8 @@ func (ma *PlannerAgent) SetReasoningEffort(effort openai.ReasoningEffort) {
 	ma.ctxLogger.Debug("Updated reasoning effort", "effort", effort)
 }
 
-// ProccessQuery processes a user query with tool calling and reasoning
-func (ma *PlannerAgent) ProccessQuery(query string) (string, error) {
+// ProcessQuery processes a user query with tool calling and reasoning
+func (ma *PlannerAgent) ProcessQuery(query string) (string, error) {
 	if query == "" {
 		return "", fmt.Errorf("query cannot be empty")
 	}

@@ -3,18 +3,87 @@ package config
 import (
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
+	"slices"
+
 	"github.com/ethereum/go-ethereum/log"
 	"github.com/joho/godotenv"
-	"slices"
+	"gopkg.in/yaml.v3"
 )
+
+// YamlConfig represents the structure of the YAML configuration file
+type YamlConfig struct {
+	API struct {
+		VectorStoreID string `yaml:"vector_store_id"`
+	} `yaml:"api"`
+
+	Models struct {
+		KnowledgeModel string `yaml:"knowledge_model"`
+		PlannerModel   string `yaml:"planner_model"`
+		BaseModel      string `yaml:"base_model"`
+	} `yaml:"models"`
+
+	Tokens struct {
+		MaxOutputTokens    int `yaml:"max_output_tokens"`
+		KnowledgeMaxTokens int `yaml:"knowledge_max_tokens"`
+		PlannerMaxTokens   int `yaml:"planner_max_tokens"`
+	} `yaml:"tokens"`
+
+	Timeouts struct {
+		DefaultTimeout   string `yaml:"default_timeout"`
+		KnowledgeTimeout string `yaml:"knowledge_timeout"`
+		PlannerTimeout   string `yaml:"planner_timeout"`
+	} `yaml:"timeouts"`
+
+	Server struct {
+		Production        bool   `yaml:"production"`
+		Port              string `yaml:"port"`
+		ReadTimeout       string `yaml:"read_timeout"`
+		WriteTimeout      string `yaml:"write_timeout"`
+		ReadHeaderTimeout string `yaml:"read_header_timeout"`
+		IdleTimeout       string `yaml:"idle_timeout"`
+	} `yaml:"server"`
+
+	Files struct {
+		InstructionFilePath string `yaml:"instruction_file_path"`
+	} `yaml:"files"`
+
+	Buffers struct {
+		StreamBufferSize int `yaml:"stream_buffer_size"`
+		DebugBufferSize  int `yaml:"debug_buffer_size"`
+	} `yaml:"buffers"`
+
+	Agents struct {
+		MaxIterations   int    `yaml:"max_iterations"`
+		ReasoningEffort string `yaml:"reasoning_effort"`
+	} `yaml:"agents"`
+
+	RateLimiting struct {
+		KnowledgeAgentMaxConcurrent int    `yaml:"knowledge_agent_max_concurrent"`
+		KnowledgeAgentRateLimit     int    `yaml:"knowledge_agent_rate_limit"`
+		KnowledgeAgentBurstLimit    int    `yaml:"knowledge_agent_burst_limit"`
+		KnowledgeAgentQueueTimeout  string `yaml:"knowledge_agent_queue_timeout"`
+	} `yaml:"rate_limiting"`
+
+	ToolExecution struct {
+		MaxParallelToolCalls int    `yaml:"max_parallel_tool_calls"`
+		ToolCallTimeout      string `yaml:"tool_call_timeout"`
+	} `yaml:"tool_execution"`
+
+	Logging struct {
+		LogLevel          string `yaml:"log_level"`
+		LogFormat         string `yaml:"log_format"`
+		LogToFile         bool   `yaml:"log_to_file"`
+		LogFilePath       string `yaml:"log_file_path"`
+		EnableColorOutput bool   `yaml:"enable_color_output"`
+	} `yaml:"logging"`
+}
 
 // Config holds all application configuration
 type Config struct {
-	// API Configuration
+	// API Configuration (sensitive keys from env, others from YAML)
 	OpenAIAPIKey         string
 	SemanticSearchAPIKey string
 	VectorStoreID        string
@@ -132,176 +201,225 @@ func DefaultConfig() *Config {
 	}
 }
 
-// LoadConfig loads configuration from environment variables and .env file
+// LoadYamlConfig loads configuration from a YAML file
+func LoadYamlConfig(filename string) (*YamlConfig, error) {
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read YAML config file %s: %w", filename, err)
+	}
+
+	var yamlConfig YamlConfig
+	if err := yaml.Unmarshal(data, &yamlConfig); err != nil {
+		return nil, fmt.Errorf("failed to parse YAML config: %w", err)
+	}
+
+	return &yamlConfig, nil
+}
+
+// LoadConfig loads configuration from YAML file and environment variables
 func LoadConfig() (*Config, error) {
+	return LoadConfigWithPath("config.yaml")
+}
+
+// LoadConfigWithPath loads configuration from the specified YAML file and environment variables
+func LoadConfigWithPath(yamlPath string) (*Config, error) {
 	// Try to load .env file (ignore errors if file doesn't exist)
 	_ = godotenv.Load()
 
+	// Start with default configuration
 	config := DefaultConfig()
 
-	// Load from environment variables
+	// Try to load YAML configuration
+	yamlConfig, err := LoadYamlConfig(yamlPath)
+	if err != nil {
+		// If YAML file doesn't exist, log a warning but continue with defaults
+		if os.IsNotExist(err) {
+			log.Warn("YAML config file not found, using defaults", "file", yamlPath)
+		} else {
+			return nil, fmt.Errorf("failed to load YAML config: %w", err)
+		}
+	} else {
+		// Apply YAML configuration
+		if err := applyYamlConfig(config, yamlConfig); err != nil {
+			return nil, fmt.Errorf("failed to apply YAML config: %w", err)
+		}
+	}
+
+	// Override with environment variables (for sensitive data and overrides)
+	applyEnvironmentOverrides(config)
+
+	return config, nil
+}
+
+// applyYamlConfig applies YAML configuration to the config struct
+func applyYamlConfig(config *Config, yamlConfig *YamlConfig) error {
+	// API Configuration
+	if yamlConfig.API.VectorStoreID != "" {
+		config.VectorStoreID = yamlConfig.API.VectorStoreID
+	}
+
+	// Model Configuration
+	if yamlConfig.Models.KnowledgeModel != "" {
+		config.KnowledgeModel = yamlConfig.Models.KnowledgeModel
+	}
+	if yamlConfig.Models.PlannerModel != "" {
+		config.PlannerModel = yamlConfig.Models.PlannerModel
+	}
+	if yamlConfig.Models.BaseModel != "" {
+		config.BaseModel = yamlConfig.Models.BaseModel
+	}
+
+	// Token Limits
+	if yamlConfig.Tokens.MaxOutputTokens > 0 {
+		config.MaxOutputTokens = yamlConfig.Tokens.MaxOutputTokens
+	}
+	if yamlConfig.Tokens.KnowledgeMaxTokens > 0 {
+		config.KnowledgeMaxTokens = yamlConfig.Tokens.KnowledgeMaxTokens
+	}
+	if yamlConfig.Tokens.PlannerMaxTokens > 0 {
+		config.PlannerMaxTokens = yamlConfig.Tokens.PlannerMaxTokens
+	}
+
+	// Timeout Configuration
+	if yamlConfig.Timeouts.DefaultTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.Timeouts.DefaultTimeout); err == nil {
+			config.DefaultTimeout = timeout
+		}
+	}
+	if yamlConfig.Timeouts.KnowledgeTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.Timeouts.KnowledgeTimeout); err == nil {
+			config.KnowledgeTimeout = timeout
+		}
+	}
+	if yamlConfig.Timeouts.PlannerTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.Timeouts.PlannerTimeout); err == nil {
+			config.PlannerTimeout = timeout
+		}
+	}
+
+	// Server Configuration
+	config.Production = yamlConfig.Server.Production
+	if yamlConfig.Server.Port != "" {
+		config.Port = yamlConfig.Server.Port
+	}
+	if yamlConfig.Server.ReadTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.Server.ReadTimeout); err == nil {
+			config.ReadTimeout = timeout
+		}
+	}
+	if yamlConfig.Server.WriteTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.Server.WriteTimeout); err == nil {
+			config.WriteTimeout = timeout
+		}
+	}
+	if yamlConfig.Server.ReadHeaderTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.Server.ReadHeaderTimeout); err == nil {
+			config.ReadHeaderTimeout = timeout
+		}
+	}
+	if yamlConfig.Server.IdleTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.Server.IdleTimeout); err == nil {
+			config.IdleTimeout = timeout
+		}
+	}
+
+	// File Paths
+	if yamlConfig.Files.InstructionFilePath != "" {
+		config.InstructionFilePath = yamlConfig.Files.InstructionFilePath
+	}
+
+	// Buffer Sizes
+	if yamlConfig.Buffers.StreamBufferSize > 0 {
+		config.StreamBufferSize = yamlConfig.Buffers.StreamBufferSize
+	}
+	if yamlConfig.Buffers.DebugBufferSize > 0 {
+		config.DebugBufferSize = yamlConfig.Buffers.DebugBufferSize
+	}
+
+	// Agent Configuration
+	if yamlConfig.Agents.MaxIterations > 0 {
+		config.MaxIterations = yamlConfig.Agents.MaxIterations
+	}
+	if yamlConfig.Agents.ReasoningEffort != "" {
+		config.ReasoningEffort = yamlConfig.Agents.ReasoningEffort
+	}
+
+	// Rate Limiting Configuration
+	if yamlConfig.RateLimiting.KnowledgeAgentMaxConcurrent > 0 {
+		config.KnowledgeAgentMaxConcurrent = yamlConfig.RateLimiting.KnowledgeAgentMaxConcurrent
+	}
+	if yamlConfig.RateLimiting.KnowledgeAgentRateLimit > 0 {
+		config.KnowledgeAgentRateLimit = yamlConfig.RateLimiting.KnowledgeAgentRateLimit
+	}
+	if yamlConfig.RateLimiting.KnowledgeAgentBurstLimit > 0 {
+		config.KnowledgeAgentBurstLimit = yamlConfig.RateLimiting.KnowledgeAgentBurstLimit
+	}
+	if yamlConfig.RateLimiting.KnowledgeAgentQueueTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.RateLimiting.KnowledgeAgentQueueTimeout); err == nil {
+			config.KnowledgeAgentQueueTimeout = timeout
+		}
+	}
+
+	// Parallel Tool Execution Configuration
+	if yamlConfig.ToolExecution.MaxParallelToolCalls > 0 {
+		config.MaxParallelToolCalls = yamlConfig.ToolExecution.MaxParallelToolCalls
+	}
+	if yamlConfig.ToolExecution.ToolCallTimeout != "" {
+		if timeout, err := time.ParseDuration(yamlConfig.ToolExecution.ToolCallTimeout); err == nil {
+			config.ToolCallTimeout = timeout
+		}
+	}
+
+	// Logging Configuration
+	if yamlConfig.Logging.LogLevel != "" {
+		config.LogLevel = strings.ToLower(yamlConfig.Logging.LogLevel)
+	}
+	if yamlConfig.Logging.LogFormat != "" {
+		config.LogFormat = strings.ToLower(yamlConfig.Logging.LogFormat)
+	}
+	config.LogToFile = yamlConfig.Logging.LogToFile
+	if yamlConfig.Logging.LogFilePath != "" {
+		config.LogFilePath = yamlConfig.Logging.LogFilePath
+	}
+	config.EnableColorOutput = yamlConfig.Logging.EnableColorOutput
+
+	return nil
+}
+
+// applyEnvironmentOverrides applies environment variable overrides to the config
+// Only allows overrides for sensitive data (API keys) and critical deployment settings
+func applyEnvironmentOverrides(config *Config) {
+	// Sensitive API keys (always from environment - required)
 	if val := os.Getenv("OPENAI_API_KEY"); val != "" {
 		config.OpenAIAPIKey = val
 	}
 	if val := os.Getenv("SEMANTIC_SEARCH_API_KEY"); val != "" {
 		config.SemanticSearchAPIKey = val
 	}
-	if val := os.Getenv("TUVI_VECTOR_STORE_ID"); val != "" {
-		config.VectorStoreID = val
-	}
 
-	// Model Configuration
-	if val := os.Getenv("TUVI_KNOWLEDGE_MODEL"); val != "" {
-		config.KnowledgeModel = val
-	}
-	if val := os.Getenv("TUVI_PLANNER_MODEL"); val != "" {
-		config.PlannerModel = val
-	}
-	if val := os.Getenv("TUVI_BASE_MODEL"); val != "" {
-		config.BaseModel = val
-	}
-
-	// Token Limits
-	if val := os.Getenv("TUVI_MAX_OUTPUT_TOKENS"); val != "" {
-		if tokens, err := strconv.Atoi(val); err == nil {
-			config.MaxOutputTokens = tokens
-		}
-	}
-	if val := os.Getenv("TUVI_KNOWLEDGE_MAX_TOKENS"); val != "" {
-		if tokens, err := strconv.Atoi(val); err == nil {
-			config.KnowledgeMaxTokens = tokens
-		}
-	}
-	if val := os.Getenv("TUVI_PLANNER_MAX_TOKENS"); val != "" {
-		if tokens, err := strconv.Atoi(val); err == nil {
-			config.PlannerMaxTokens = tokens
-		}
-	}
-
-	// Timeout Configuration
-	if val := os.Getenv("TUVI_DEFAULT_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.DefaultTimeout = timeout
-		}
-	}
-	if val := os.Getenv("TUVI_KNOWLEDGE_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.KnowledgeTimeout = timeout
-		}
-	}
-	if val := os.Getenv("TUVI_PLANNER_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.PlannerTimeout = timeout
-		}
-	}
-
-	// Server Configuration
+	// Critical deployment overrides (for production/deployment flexibility)
 	if val := os.Getenv("TUVI_PRODUCTION"); val != "" {
 		config.Production = strings.ToLower(val) == "true"
 	}
 	if val := os.Getenv("PORT"); val != "" {
 		config.Port = val
 	}
-	if val := os.Getenv("TUVI_READ_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.ReadTimeout = timeout
-		}
-	}
-	if val := os.Getenv("TUVI_WRITE_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.WriteTimeout = timeout
-		}
-	}
-	if val := os.Getenv("TUVI_READ_HEADER_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.ReadHeaderTimeout = timeout
-		}
-	}
-	if val := os.Getenv("TUVI_IDLE_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.IdleTimeout = timeout
-		}
-	}
 
-	// File Paths
-	if val := os.Getenv("TUVI_INSTRUCTION_FILE_PATH"); val != "" {
-		config.InstructionFilePath = val
-	}
-
-	// Buffer Sizes
-	if val := os.Getenv("TUVI_STREAM_BUFFER_SIZE"); val != "" {
-		if size, err := strconv.Atoi(val); err == nil {
-			config.StreamBufferSize = size
-		}
-	}
-	if val := os.Getenv("TUVI_DEBUG_BUFFER_SIZE"); val != "" {
-		if size, err := strconv.Atoi(val); err == nil {
-			config.DebugBufferSize = size
-		}
-	}
-
-	// Agent Configuration
-	if val := os.Getenv("TUVI_MAX_ITERATIONS"); val != "" {
-		if iterations, err := strconv.Atoi(val); err == nil {
-			config.MaxIterations = iterations
-		}
-	}
-	if val := os.Getenv("TUVI_REASONING_EFFORT"); val != "" {
-		config.ReasoningEffort = val
-	}
-
-	// Rate Limiting Configuration
-	if val := os.Getenv("TUVI_KNOWLEDGE_AGENT_MAX_CONCURRENT"); val != "" {
-		if maxConcurrent, err := strconv.Atoi(val); err == nil {
-			config.KnowledgeAgentMaxConcurrent = maxConcurrent
-		}
-	}
-	if val := os.Getenv("TUVI_KNOWLEDGE_AGENT_RATE_LIMIT"); val != "" {
-		if rateLimit, err := strconv.Atoi(val); err == nil {
-			config.KnowledgeAgentRateLimit = rateLimit
-		}
-	}
-	if val := os.Getenv("TUVI_KNOWLEDGE_AGENT_BURST_LIMIT"); val != "" {
-		if burstLimit, err := strconv.Atoi(val); err == nil {
-			config.KnowledgeAgentBurstLimit = burstLimit
-		}
-	}
-	if val := os.Getenv("TUVI_KNOWLEDGE_AGENT_QUEUE_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.KnowledgeAgentQueueTimeout = timeout
-		}
-	}
-
-	// Parallel Tool Execution Configuration
-	if val := os.Getenv("TUVI_MAX_PARALLEL_TOOL_CALLS"); val != "" {
-		if maxParallel, err := strconv.Atoi(val); err == nil {
-			config.MaxParallelToolCalls = maxParallel
-		}
-	}
-	if val := os.Getenv("TUVI_TOOL_CALL_TIMEOUT"); val != "" {
-		if timeout, err := time.ParseDuration(val); err == nil {
-			config.ToolCallTimeout = timeout
-		}
-	}
-
-	// Logging Configuration
+	// Logging overrides (for debugging/production)
 	if val := os.Getenv("TUVI_LOG_LEVEL"); val != "" {
 		config.LogLevel = strings.ToLower(val)
 	}
 	if val := os.Getenv("TUVI_LOG_FORMAT"); val != "" {
 		config.LogFormat = strings.ToLower(val)
 	}
-	if val := os.Getenv("TUVI_LOG_TO_FILE"); val != "" {
-		config.LogToFile = strings.ToLower(val) == "true"
-	}
-	if val := os.Getenv("TUVI_LOG_FILE_PATH"); val != "" {
-		config.LogFilePath = val
-	}
-	if val := os.Getenv("TUVI_ENABLE_COLOR_OUTPUT"); val != "" {
-		config.EnableColorOutput = strings.ToLower(val) == "true"
+
+	// Vector store ID override (sensitive/deployment specific)
+	if val := os.Getenv("TUVI_VECTOR_STORE_ID"); val != "" {
+		config.VectorStoreID = val
 	}
 
-	return config, nil
+	// All other configuration should be managed via config.yaml
+	// This ensures consistent, version-controlled configuration
 }
 
 // InitializeLogger sets up the global logger based on configuration

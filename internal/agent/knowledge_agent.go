@@ -65,8 +65,8 @@ func NewKnowledgeAgent(ctx context.Context, client *openai.Client, tool ToolInte
 	}, nil
 }
 
-// ProccessQuery processes a user query using vector store search and optional synthesis
-func (ka *KnowledgeAgent) ProccessQuery(query string) (string, error) {
+// ProcessQuery processes a user query using vector store search and optional synthesis
+func (ka *KnowledgeAgent) ProcessQuery(query string) (string, error) {
 	if query == "" {
 		return "", fmt.Errorf("query cannot be empty")
 	}

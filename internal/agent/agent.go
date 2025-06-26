@@ -15,7 +15,7 @@ import (
 
 // Agent represents the interface all agents must implement
 type Agent interface {
-	ProccessQuery(query string) (string, error)
+	ProcessQuery(query string) (string, error)
 	GetName() string
 	GetType() AgentType
 	Close() error
@@ -129,8 +129,8 @@ func (ba *BaseAgent) Close() error {
 	return nil
 }
 
-// ProccessQuery provides a default implementation that should be overridden
-func (ba *BaseAgent) ProccessQuery(query string) (string, error) {
+// ProcessQuery provides a default implementation that should be overridden
+func (ba *BaseAgent) ProcessQuery(query string) (string, error) {
 	ba.logger.Debug("Processing query", "query", query)
 	return fmt.Sprintf("Base agent (%s) processed query: %s", ba.config.Name, query), nil
 }

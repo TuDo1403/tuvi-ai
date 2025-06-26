@@ -38,9 +38,9 @@ tuvi/
 │   │   ├── client.go            # OpenAI client management
 │   │   ├── errors.go            # Custom error types
 │   │   ├── factory.go           # Agent factory pattern
-│   │   ├── tuvi_knowledge_agent.go  # Knowledge base agent
-│   │   ├── tuvi_master_agent.go     # Master reasoning agent
-│   │   └── tuvi_master_instruction.txt
+│   │   ├── knowledge_agent.go       # Knowledge base agent  
+│   │   ├── planner_agent.go         # Planner agent
+│   │   └── agent.go                 # Base agent interface
 │   ├── config/                   # Configuration management
 │   │   └── config.go
 │   ├── server/                   # HTTP server logic
@@ -247,31 +247,31 @@ The system supports comprehensive configuration through environment variables:
 
 ### Core Configuration
 
-- `OPENAI_API_KEY` - OpenAI API key for general operations
-- `SEMANTIC_SEARCH_API_KEY` - OpenAI API key for semantic search
-- `TUVI_VECTOR_STORE_ID` - Vector store ID for knowledge base
+### Required Environment Variables (Sensitive Data)
 
-### Model Configuration
+- `OPENAI_API_KEY` - OpenAI API key for general operations (required)
+- `SEMANTIC_SEARCH_API_KEY` - OpenAI API key for semantic search (required)
 
-- `TUVI_KNOWLEDGE_MODEL` - Model for knowledge agent (default: gpt-4-turbo)
-- `TUVI_MASTER_MODEL` - Model for master agent (default: gpt-4o)
-- `TUVI_BASE_MODEL` - Base model for operations (default: gpt-4o-mini)
+### Optional Environment Variable Overrides
 
-### Server Configuration
-
+- `TUVI_VECTOR_STORE_ID` - Vector store ID for knowledge base (deployment-specific)
 - `PORT` - Server port (default: 8081)
 - `TUVI_PRODUCTION` - Production mode flag
-- `TUVI_READ_TIMEOUT` - HTTP read timeout
-- `TUVI_WRITE_TIMEOUT` - HTTP write timeout
+- `TUVI_LOG_LEVEL` - Log level override (trace, debug, info, warn, error, crit)
+- `TUVI_LOG_FORMAT` - Log format override (terminal, json)
 
-### Logging Configuration
+### YAML Configuration
 
-- `TUVI_LOG_LEVEL` - Log level (trace, debug, info, warn, error, crit)
-- `TUVI_LOG_FORMAT` - Log format (terminal, json)
-- `TUVI_LOG_TO_FILE` - Enable file logging
-- `TUVI_LOG_FILE_PATH` - Log file path
+Most configuration is now managed via `config.yaml` for consistency:
 
-See `.env.example` for complete configuration options.
+- Model settings (knowledge_model, planner_model, base_model)
+- Token limits (max_output_tokens, knowledge_max_tokens, etc.)
+- Timeouts (default_timeout, knowledge_timeout, planner_timeout)
+- Server settings (read_timeout, write_timeout, etc.)
+- File paths (instruction_file_path)
+- Buffer sizes, agent configuration, rate limiting, and more
+
+See `config.yaml` and `CONFIG.md` for complete configuration options.
 
 ## 📚 API Documentation
 
@@ -401,7 +401,7 @@ go test ./...
    ```
    Error: vector store not accessible
    ```
-   **Solution**: Verify `TUVI_VECTOR_STORE_ID` is correct and accessible
+   **Solution**: Verify `TUVI_VECTOR_STORE_ID` is correct and accessible in environment variables or `config.yaml`
 
 4. **Build Failures**
    ```
@@ -416,8 +416,9 @@ Enable debug logging:
 ```bash
 export TUVI_LOG_LEVEL=debug
 export TUVI_LOG_FORMAT=terminal
-export TUVI_ENABLE_COLOR_OUTPUT=true
 ```
+
+Note: Most logging settings are now configured in `config.yaml`. Environment variables only override log level and format.
 
 ### Getting Help
 

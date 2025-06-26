@@ -30,15 +30,15 @@ const (
 func (ct CombinationType) String() string {
 	switch ct {
 	case SpecialEffect:
-		return "[Bộ]"
+		return "Bộ"
 	case MainCombination:
-		return "[Cách]"
+		return "Thế"
 	case LocTonCircle:
-		return "[Vòng Lộc Tồn]"
+		return "Vòng Lộc Tồn"
 	case ThaiTueCircle:
-		return "[Vòng Thái Tuế]"
+		return "Vòng Thái Tuế"
 	case TrangSinhCircle:
-		return "[Vòng Tràng Sinh]"
+		return "Vòng Tràng Sinh"
 	default:
 		return "Unknown Combination Type"
 	}
@@ -71,7 +71,7 @@ func (cm CombineMethod) String() string {
 }
 
 func (sc StarCombination) String() string {
-	return sc.CombinationType.String() + " " + sc.Name
+	return sc.CombinationType.String() + ": " + sc.Name
 }
 
 func (scs StarCombinations) String() string {
@@ -155,10 +155,10 @@ var starCombinations = []StarCombination{
 	// Major beneficial combinations
 	{Name: "Song Lộc Triều Viên", Stars: []Star{LocTon, HoaLoc}, Methods: []CombineMethod{Trine}},
 	{Name: "Tả Phù Hữu Bật", Stars: []Star{TaPhu, HuuBat}, Methods: []CombineMethod{Conjunction, Trine}},
-	{Name: "Lộc Mã Giao Trì", Stars: []Star{LocTon, ThienMa}, Methods: []CombineMethod{Conjunction, Opposition}, EvalStars: []Star{LocTon, ThienMa}, EvaluateFn: hasAny},
-	{Name: "Cô Thần Quả Tú", Stars: []Star{CoThan, QuaTu}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{CoThan, QuaTu}},
+	{Name: "Lộc Mã Giao Trì", Stars: []Star{LocTon, ThienMa}, Methods: []CombineMethod{Conjunction, Opposition}, EvalStars: []Star{LocTon}},
+	{Name: "Cô Thần Quả Tú", Stars: []Star{CoThan, QuaTu}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{CoThan, QuaTu}, EvaluateFn: hasAny},
 	{Name: "Ân Quang Thiên Quý", Stars: []Star{AnQuang, ThienQuy}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{AnQuang, ThienQuy}, EvaluateFn: hasAny},
-	{Name: "Tam Thai Bát Tọa", Stars: []Star{TamThai, BatToa}, Methods: []CombineMethod{Trine, Conjunction}, EvalStars: []Star{TamThai, BatToa}, EvaluateFn: hasAny},
+	{Name: "Tam Thai Bát Tọa", Stars: []Star{TamThai, BatToa}, Methods: []CombineMethod{Trine, Conjunction, Opposition}, EvalStars: []Star{TamThai, BatToa}, EvaluateFn: hasAny},
 
 	{Name: "VCD Địa không Đắc Địa hợp hành với mệnh", Stars: []Star{DiaKhong, Vcd}, Methods: []CombineMethod{Conjunction}, EvalStars: []Star{Vcd, DiaKhong}, EvaluateFn: matchSelfElementAndExalted},
 	{Name: "Thiên phủ song hao", Stars: []Star{ThienPhu, TieuHao}, Methods: []CombineMethod{Opposition, Trine, Conjunction}, EvalStars: []Star{ThienPhu}},
@@ -178,6 +178,10 @@ var starCombinations = []StarCombination{
 	{Name: "Kình Quyền Kỵ", Stars: []Star{KinhDuong, HoaQuyen, HoaKy}, Methods: []CombineMethod{Conjunction, Trine}},
 	{Name: "Tam Hóa Liên Châu", Stars: []Star{HoaLoc, HoaQuyen, HoaKhoa}, Methods: []CombineMethod{Conjunction, Trine}},
 	{Name: "Linh Xương Đà Vũ", Stars: []Star{LinhTinh, VanXuong, DaLa, VuKhuc}, Methods: []CombineMethod{Conjunction, Trine}},
+	{Name: "Thiên Quan Thiên Phúc", Stars: []Star{ThienQuan, ThienPhuc}, Methods: []CombineMethod{Conjunction, Trine}},
+	{Name: "Riêu Y", Stars: []Star{ThienRieu, ThienY}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{ThienRieu, ThienY}, EvaluateFn: hasAny},
+	{Name: "Khốc Hư", Stars: []Star{ThienKhoc, ThienHu}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{ThienKhoc, ThienHu}, EvaluateFn: hasAny},
+	{Name: "Không Kiếp", Stars: []Star{DiaKhong, DiaKiep}, Methods: []CombineMethod{Conjunction, Trine}},
 
 	{Name: "VCD Đắc Tam Không", Stars: []Star{Vcd, ThienKhong, DiaKhong, Tuan}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{Vcd}},
 	{Name: "Hỏa Linh Hình Việt", Stars: []Star{HoaTinh, LinhTinh, ThienHinh, ThienViet}, Methods: []CombineMethod{Conjunction, Trine}},
@@ -185,7 +189,8 @@ var starCombinations = []StarCombination{
 	{Name: "Binh Hình Tướng Ấn", Stars: []Star{PhucBinh, ThienHinh, TuongQuan, QuocAn}, Methods: []CombineMethod{Conjunction, Trine}},
 
 	{Name: "Phá Không Kiếp", Stars: []Star{PhaQuan, DiaKhong, DiaKhong}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{PhaQuan}},
-	{Name: "Tham Linh Hỏa", Stars: []Star{ThamLang, HoaTinh, LinhTinh}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{ThamLang}},
+	{Name: "Tham Linh Hỏa", Stars: []Star{ThamLang, LinhTinh}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{ThamLang}},
+	{Name: "Tham Linh Hỏa", Stars: []Star{ThamLang, HoaTinh}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{ThamLang}},
 
 	// Conjunction Only
 	{Name: "Tham Đà", Stars: []Star{ThamLang, DaLa}, Methods: []CombineMethod{Conjunction}},
@@ -196,7 +201,7 @@ var starCombinations = []StarCombination{
 
 	{Name: "Tướng Triệt", Stars: []Star{TuongQuan, Triet}, Methods: []CombineMethod{Conjunction}},
 	{Name: "Tướng Triệt", Stars: []Star{ThienTuong, Triet}, Methods: []CombineMethod{Conjunction}},
-	{Name: "Luỡng tướng", Stars: []Star{ThienTuong, TuongQuan}, Methods: []CombineMethod{Conjunction}},
+	{Name: "Lưỡng tướng", Stars: []Star{ThienTuong, TuongQuan}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{ThienTuong, TuongQuan}, EvaluateFn: hasAny},
 
 	{Name: "Mã Ngộ Không Vong", Stars: []Star{ThienMa, Tuan}, Methods: []CombineMethod{Conjunction}},
 	{Name: "Mã Ngộ Triệt", Stars: []Star{ThienMa, Triet}, Methods: []CombineMethod{Conjunction}},
@@ -217,6 +222,8 @@ var starCombinations = []StarCombination{
 	{Name: "Thai Phục Vượng Tướng", Stars: []Star{Thai, PhucBinh, DeVuong, ThienTuong}, Methods: []CombineMethod{Opposition}},
 	{Name: "Thai Phục Vượng Tướng", Stars: []Star{Thai, PhucBinh, DeVuong, TuongQuan}, Methods: []CombineMethod{Opposition}},
 	{Name: "Hồng Không Cô Quả", Stars: []Star{HongLoan, ThienKhong, CoThan, QuaTu}, Methods: []CombineMethod{Opposition, Trine}},
+	{Name: "Song Hao", Stars: []Star{DaiHao, TieuHao}, Methods: []CombineMethod{Opposition, Trine}, EvalStars: []Star{DaiHao, TieuHao}, EvaluateFn: hasAny},
+	{Name: "Thai Phụ Phong Cáo", Stars: []Star{ThaiPhu, PhongCao}, Methods: []CombineMethod{Opposition, Trine}, EvalStars: []Star{ThaiPhu, PhongCao}, EvaluateFn: hasAny},
 
 	// Major star pattern combinations
 	{Name: "Cơ Cự Đồng", Stars: []Star{ThienCo, CuMon, ThienDong}, Methods: []CombineMethod{Trine}, CombinationType: MainCombination},
@@ -235,7 +242,7 @@ var starCombinations = []StarCombination{
 	{Name: "Thái Tuế", Stars: []Star{ThaiTue, BachHo, QuanPhu_}, Methods: []CombineMethod{Trine}, CombinationType: ThaiTueCircle},
 	{Name: "Âm Long Trực", Stars: []Star{ThieuAm, LongDuc, TrucPhu}, Methods: []CombineMethod{Trine}, CombinationType: ThaiTueCircle},
 	{Name: "Đào Không Sát", Stars: []Star{DaoHoa, ThienKhong, KiepSat}, Methods: []CombineMethod{Trine}, CombinationType: ThaiTueCircle},
-	{Name: "Tang Tuế Điếu", Stars: []Star{TangMon, ThaiTue, DieuKhach}, Methods: []CombineMethod{Trine}, CombinationType: ThaiTueCircle},
+	{Name: "Tang Tuế Điếu", Stars: []Star{TangMon, TuePha, DieuKhach}, Methods: []CombineMethod{Trine}, CombinationType: ThaiTueCircle},
 	{Name: "Sinh Vượng Mộ", Stars: []Star{TruongSinh, DeVuong, Mo}, Methods: []CombineMethod{Trine}, CombinationType: TrangSinhCircle},
 	{Name: "Mộc Suy Tuyệt", Stars: []Star{MocDuc, Suy, Tuyet}, Methods: []CombineMethod{Trine}, CombinationType: TrangSinhCircle},
 	{Name: "Thai Đới Bệnh", Stars: []Star{Thai, QuanDoi, Benh}, Methods: []CombineMethod{Trine}, CombinationType: TrangSinhCircle},
@@ -276,7 +283,7 @@ func FindCombinations(opts []any, mainStars, opposingStars, supportingStars []St
 					continue
 				}
 
-				log.Trace("Checking combination", "combination", comb, "stars", Stars(starIds))
+				log.Trace("Checking combination", "combination", comb, "main stars", Stars(mainStars), "opposing stars", Stars(opposingStars), "supporting stars", Stars(supportingStars), "stars", Stars(starIds))
 
 				allCombinations := util.Combine(starIds, len(comb.Stars))
 				if util.Match(allCombinations, comb.Stars, opts, contains) {
@@ -284,9 +291,9 @@ func FindCombinations(opts []any, mainStars, opposingStars, supportingStars []St
 					// Check if all required stars are present
 					if len(comb.EvalStars) > 0 {
 						// Evaluate against main stars
-						if comb.EvaluateFn != nil && !comb.EvaluateFn(starIds, comb.EvalStars, opts) {
+						if comb.EvaluateFn != nil && !comb.EvaluateFn(mainStars, comb.EvalStars, opts) {
 							continue // Skip this method if required stars are not present
-						} else if comb.EvaluateFn == nil && !contains(starIds, comb.EvalStars, opts) {
+						} else if comb.EvaluateFn == nil && !contains(mainStars, comb.EvalStars, opts) {
 							continue // Skip if default has not been met
 						}
 					}

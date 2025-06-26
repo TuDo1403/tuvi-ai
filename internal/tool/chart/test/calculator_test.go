@@ -11,7 +11,7 @@ import (
 
 // TestChartCalculatorBasicFunctionality tests the core calculator functionality
 func TestChartCalculatorBasicFunctionality(t *testing.T) {
-	cfg := getTestConfig(log.LevelTrace)
+	cfg := getTestConfig(log.LevelDebug)
 	calculator := chart.NewChartCalculator(cfg)
 	require.NotNil(t, calculator, "Calculator should be created")
 
@@ -52,7 +52,8 @@ func TestChartCalculatorBasicFunctionality(t *testing.T) {
 
 	t.Run("CalculateChartDetails", func(t *testing.T) {
 		// Create a test chart
-		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
+		// chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
+		chartResult, err := calculator.CreateChart(1, 0, 2, 30, 3, 12, 2004, 2025)
 		require.NoError(t, err, "Chart creation should succeed")
 
 		// Test chart details calculation with full date
@@ -285,7 +286,7 @@ func TestChartPalaceStructure(t *testing.T) {
 
 // TestCalculatorErrorHandling tests error conditions and edge cases
 func TestCalculatorErrorHandling(t *testing.T) {
-		cfg := getTestConfig(log.LevelInfo)
+	cfg := getTestConfig(log.LevelInfo)
 	calculator := chart.NewChartCalculator(cfg)
 
 	t.Run("InvalidParameters", func(t *testing.T) {

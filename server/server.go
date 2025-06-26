@@ -180,7 +180,7 @@ func (s *Server) lookupTuVi(c *gin.Context) {
 	done := make(chan bool)
 	go s.consumeAgentStreams(agent, "knowledge_agent", done)
 
-	ans, err := agent.ProccessQuery(req.Question)
+	ans, err := agent.ProcessQuery(req.Question)
 
 	// Stop streaming consumer
 	close(done)
@@ -229,7 +229,7 @@ func (s *Server) generateTuViChart(c *gin.Context) {
 	done := make(chan bool)
 	go s.consumeAgentStreams(agent, "planner_agent", done)
 
-	detail, err := agent.ProccessQuery(query)
+	detail, err := agent.ProcessQuery(query)
 
 	// Stop streaming consumer
 	close(done)

@@ -16,8 +16,10 @@ services:
       - TUVI_PRODUCTION=true
       - TUVI_LOG_LEVEL=info
     volumes:
-      # Mount instruction file dynamically based on TUVI_INSTRUCTION_FILE_PATH
-      - ../${TUVI_INSTRUCTION_FILE_PATH:-prompts/tuvi_master_instruction.txt}:/app/${TUVI_INSTRUCTION_FILE_PATH:-prompts/tuvi_master_instruction.txt}:ro
+      # Mount instruction file (path now configured in config.yaml)
+      - ../prompts/planner_instruction.txt:/app/prompts/planner_instruction.txt:ro
+      # Mount config.yaml for application configuration
+      - ../config.yaml:/app/config.yaml:ro
     networks:
       - tuvi-network
     healthcheck:
@@ -56,8 +58,10 @@ services:
     environment:
       - TUVI_LOG_LEVEL=debug
     volumes:
-      # Mount instruction file dynamically based on TUVI_INSTRUCTION_FILE_PATH
-      - ../${TUVI_INSTRUCTION_FILE_PATH:-prompts/tuvi_master_instruction.txt}:/app/${TUVI_INSTRUCTION_FILE_PATH:-prompts/tuvi_master_instruction.txt}:ro
+      # Mount instruction file (path now configured in config.yaml)
+      - ../prompts/planner_instruction.txt:/app/prompts/planner_instruction.txt:ro
+      # Mount config.yaml for application configuration
+      - ../config.yaml:/app/config.yaml:ro
     networks:
       - tuvi-network
     profiles:

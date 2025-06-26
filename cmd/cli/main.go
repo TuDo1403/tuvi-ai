@@ -73,7 +73,7 @@ func main() {
 		done := make(chan bool)
 		go consumeAgentStreams(plannerAgent, done)
 
-		answer, err := plannerAgent.ProccessQuery(q)
+		answer, err := plannerAgent.ProcessQuery(q)
 
 		// Stop streaming consumer
 		close(done)

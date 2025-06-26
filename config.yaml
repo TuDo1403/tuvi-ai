@@ -1,0 +1,67 @@
+# TuVi Application Configuration
+# Sensitive values like API keys should still be set via environment variables
+
+# API Configuration (non-sensitive parts)
+api:
+  vector_store_id: "vs_6803b810c2ec8191a0f2ae8d5477657f"
+
+# Model Configuration
+models:
+  knowledge_model: "gpt-4.1-mini-2025-04-14"
+  planner_model: "o4-mini"
+  base_model: "gpt-4o-mini"
+
+# Token Limits
+tokens:
+  max_output_tokens: 50000
+  knowledge_max_tokens: 50000
+  planner_max_tokens: 50000
+
+# Timeout Configuration (in duration format, e.g., "30s", "15m")
+timeouts:
+  default_timeout: "30s"
+  knowledge_timeout: "15m"
+  planner_timeout: "15m"
+
+# Server Configuration
+server:
+  production: false
+  port: "8081"
+  read_timeout: "15s"
+  write_timeout: "15s"
+  read_header_timeout: "10s"
+  idle_timeout: "60s"
+
+# File Paths
+files:
+  instruction_file_path: "prompts/planner_instruction.txt"
+
+# Buffer Sizes
+buffers:
+  stream_buffer_size: 100
+  debug_buffer_size: 100
+
+# Agent Configuration
+agents:
+  max_iterations: 100
+  reasoning_effort: "medium"
+
+# Rate Limiting Configuration
+rate_limiting:
+  knowledge_agent_max_concurrent: 3
+  knowledge_agent_rate_limit: 10
+  knowledge_agent_burst_limit: 5
+  knowledge_agent_queue_timeout: "30s"
+
+# Parallel Tool Execution Configuration
+tool_execution:
+  max_parallel_tool_calls: 5
+  tool_call_timeout: "2m"
+
+# Logging Configuration
+logging:
+  log_level: "info"
+  log_format: "terminal"
+  log_to_file: false
+  log_file_path: "tuvi.log"
+  enable_color_output: true
