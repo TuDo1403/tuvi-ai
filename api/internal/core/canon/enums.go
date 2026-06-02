@@ -48,7 +48,7 @@ const (
 	StarAssist                  // phụ tinh
 	StarBenefic                 // cát tinh
 	StarMalefic                 // sát tinh
-	StarMisc
+	StarMisc                    // tạp tinh (miscellaneous)
 )
 
 // Brightness is đắc địa level; BrightUnknown means "not applicable / unset".
@@ -80,18 +80,18 @@ const TransformCount = 4
 type LifeStage uint8
 
 const (
-	LifeBirth   LifeStage = iota // Trường Sinh
-	LifeBath                     // Mộc Dục
-	LifeCap                      // Quan Đới
-	LifeOffice                   // Lâm Quan
-	LifePeak                     // Đế Vượng
-	LifeDecline                  // Suy
-	LifeSick                     // Bệnh
-	LifeDeath                    // Tử
-	LifeTomb                     // Mộ
-	LifeExtinct                  // Tuyệt
-	LifeConceive                 // Thai
-	LifeNurture                  // Dưỡng
+	LifeBirth    LifeStage = iota // Trường Sinh
+	LifeBath                      // Mộc Dục
+	LifeCap                       // Quan Đới
+	LifeOffice                    // Lâm Quan
+	LifePeak                      // Đế Vượng
+	LifeDecline                   // Suy
+	LifeSick                      // Bệnh
+	LifeDeath                     // Tử
+	LifeTomb                      // Mộ
+	LifeExtinct                   // Tuyệt
+	LifeConceive                  // Thai
+	LifeNurture                   // Dưỡng
 )
 
 // SourceLayer says which temporal layer placed a star.
@@ -101,9 +101,9 @@ const (
 	LayerNatal      SourceLayer = iota // bản mệnh
 	LayerMajorCycle                    // đại vận (Đ.)
 	LayerAnnual                        // lưu niên (L.)
-	LayerMonthly
-	LayerDaily
-	LayerHourly
+	LayerMonthly                       // lưu nguyệt (monthly)
+	LayerDaily                         // lưu nhật (daily)
+	LayerHourly                        // lưu thời (hourly)
 )
 
 // MarkerKind is the kind of boundary marker (Tuần/Triệt).

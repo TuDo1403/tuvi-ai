@@ -7,7 +7,7 @@ type TransformBits uint32
 
 // TransformBit returns the single bit for one (layer, transform) pair.
 func TransformBit(layer SourceLayer, t Transform) TransformBits {
-	return 1 << (uint(layer)*uint(TransformCount) + uint(t))
+	return TransformBits(1) << (uint(layer)*uint(TransformCount) + uint(t))
 }
 
 // Set returns a copy with the (layer, transform) bit set.
