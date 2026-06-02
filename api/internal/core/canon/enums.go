@@ -1,0 +1,135 @@
+package canon
+
+// Element is one of the Five Elements (Ngũ Hành).
+type Element uint8
+
+const (
+	ElementMetal Element = iota // Kim
+	ElementWood                 // Mộc
+	ElementWater                // Thủy
+	ElementFire                 // Hỏa
+	ElementEarth                // Thổ
+)
+
+// Polarity is Yin/Yang (Âm/Dương).
+type Polarity uint8
+
+const (
+	Yang Polarity = iota // Dương
+	Yin                  // Âm
+)
+
+// PalaceRole is one of the 12 cung, in canonical order from Mệnh.
+type PalaceRole uint8
+
+const (
+	RoleSelf     PalaceRole = iota // Mệnh
+	RoleSiblings                   // Huynh Đệ
+	RoleSpouse                     // Phu Thê
+	RoleChildren                   // Tử Tức
+	RoleWealth                     // Tài Bạch
+	RoleHealth                     // Tật Ách
+	RoleTravel                     // Thiên Di
+	RoleFriends                    // Nô Bộc
+	RoleCareer                     // Quan Lộc
+	RoleProperty                   // Điền Trạch
+	RoleFortune                    // Phúc Đức
+	RoleParents                    // Phụ Mẫu
+)
+
+// RoleCount is the number of palaces.
+const RoleCount = 12
+
+// StarKind groups stars by gross category (chính/phụ/cát/sát).
+type StarKind uint8
+
+const (
+	StarMajor   StarKind = iota // chính tinh
+	StarAssist                  // phụ tinh
+	StarBenefic                 // cát tinh
+	StarMalefic                 // sát tinh
+	StarMisc
+)
+
+// Brightness is đắc địa level; BrightUnknown means "not applicable / unset".
+type Brightness uint8
+
+const (
+	BrightUnknown    Brightness = iota
+	BrightTemple                // Miếu (M)
+	BrightProsperous            // Vượng (V)
+	BrightGain                  // Đắc (Đ)
+	BrightEven                  // Bình (B)
+	BrightFallen                // Hãm (H)
+)
+
+// Transform is one of the Tứ Hóa.
+type Transform uint8
+
+const (
+	TransformLoc   Transform = iota // Hóa Lộc
+	TransformQuyen                  // Hóa Quyền
+	TransformKhoa                   // Hóa Khoa
+	TransformKy                     // Hóa Kỵ
+)
+
+// TransformCount is the number of transformations.
+const TransformCount = 4
+
+// LifeStage is one of the 12 vòng Tràng Sinh stages, in cycle order.
+type LifeStage uint8
+
+const (
+	LifeBirth   LifeStage = iota // Trường Sinh
+	LifeBath                     // Mộc Dục
+	LifeCap                      // Quan Đới
+	LifeOffice                   // Lâm Quan
+	LifePeak                     // Đế Vượng
+	LifeDecline                  // Suy
+	LifeSick                     // Bệnh
+	LifeDeath                    // Tử
+	LifeTomb                     // Mộ
+	LifeExtinct                  // Tuyệt
+	LifeConceive                 // Thai
+	LifeNurture                  // Dưỡng
+)
+
+// SourceLayer says which temporal layer placed a star.
+type SourceLayer uint8
+
+const (
+	LayerNatal      SourceLayer = iota // bản mệnh
+	LayerMajorCycle                    // đại vận (Đ.)
+	LayerAnnual                        // lưu niên (L.)
+	LayerMonthly
+	LayerDaily
+	LayerHourly
+)
+
+// MarkerKind is the kind of boundary marker (Tuần/Triệt).
+type MarkerKind uint8
+
+const (
+	MarkerTuan  MarkerKind = iota // Tuần
+	MarkerTriet                   // Triệt
+)
+
+// RelationKind labels a graph edge.
+type RelationKind uint8
+
+const (
+	EdgeContains RelationKind = iota
+	EdgeHasRole
+	EdgeBodySeat
+	EdgeOpposes
+	EdgeTriad
+	EdgeFlanks
+	EdgeHarmonizes
+	EdgeTransforms
+	EdgeActivatedByCycle
+	EdgeAffectedByMarker
+	EdgeFormsPattern
+)
+
+// StarID is the registry key for a star (StarDef lives in package registry).
+type StarID uint16
