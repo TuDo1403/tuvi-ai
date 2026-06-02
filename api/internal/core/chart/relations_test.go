@@ -11,6 +11,10 @@ import (
 func TestOpposition(t *testing.T) {
 	require.Equal(t, canon.BranchNgo, Opposition(canon.BranchTy))    // Tý ↔ Ngọ
 	require.Equal(t, canon.BranchThin, Opposition(canon.BranchTuat)) // Tuất ↔ Thìn
+	// opposition is its own inverse for every seat
+	for b := canon.Branch(0); b < canon.BranchCount; b++ {
+		require.Equal(t, b, Opposition(Opposition(b)))
+	}
 }
 
 func TestViewingSetMenhAtTuat(t *testing.T) {

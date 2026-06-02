@@ -1,3 +1,7 @@
+// Package chart holds the immutable natal chart model and the relationship
+// algebra over the fixed Earthly-Branch ring. Relationships are pure modular
+// arithmetic on canonical branch positions — never stored, never able to drift.
+// They use canonical ring order, NOT the visual board layout.
 package chart
 
 import "tuvi/internal/core/canon"
@@ -87,8 +91,8 @@ type Subject struct {
 // NatalMeta holds chart-level derived facts (filled by the an-sao engine later).
 type NatalMeta struct {
 	Polarity canon.Polarity
-	Bureau   Bureau
-	Forward  bool // đại hạn direction (thuận) from âm-dương × gender
+	Bureau   Bureau // zero value is BureauWater2; meaningless until the an-sao engine sets it
+	Forward  bool   // đại hạn direction (thuận) from âm-dương × gender
 }
 
 // NatalChart is the immutable, timeless natal chart. Time-specific facts
@@ -98,9 +102,9 @@ type NatalChart struct {
 	Subject    Subject
 	Convention ConventionID
 	Meta       NatalMeta
-	Seats      [canon.BranchCount]Seat // index = branch position
-	Placements []Placement             // natal only, grouped by branch via BySeat
-	BySeat     [canon.BranchCount]Range
+	Seats      [canon.BranchCount]Seat  // index = branch position
+	Placements []Placement              // natal only; the sorted output of IndexBySeat (nil == empty chart)
+	BySeat     [canon.BranchCount]Range // offsets into Placements; produced together with it by IndexBySeat
 	Markers    []MarkerSpan
 	RoleAt     [canon.RoleCount]canon.Branch // role → branch (O(1) lookup)
 	BodyAt     canon.Branch

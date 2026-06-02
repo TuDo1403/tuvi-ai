@@ -1,7 +1,3 @@
-// Package chart holds the immutable natal chart model and the relationship
-// algebra over the fixed Earthly-Branch ring. Relationships are pure modular
-// arithmetic on canonical branch positions — never stored, never able to drift.
-// They use canonical ring order, NOT the visual board layout.
 package chart
 
 import "tuvi/internal/core/canon"
