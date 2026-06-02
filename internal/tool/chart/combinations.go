@@ -202,6 +202,7 @@ var starCombinations = []StarCombination{
 	{Name: "Tướng Triệt", Stars: []Star{TuongQuan, Triet}, Methods: []CombineMethod{Conjunction}},
 	{Name: "Tướng Triệt", Stars: []Star{ThienTuong, Triet}, Methods: []CombineMethod{Conjunction}},
 	{Name: "Lưỡng tướng", Stars: []Star{ThienTuong, TuongQuan}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{ThienTuong, TuongQuan}, EvaluateFn: hasAny},
+	{Name: "Lưỡng Khúc", Stars: []Star{VanKhuc, VuKhuc}, Methods: []CombineMethod{Conjunction, Trine}, EvalStars: []Star{VanKhuc, VuKhuc}, EvaluateFn: hasAny},
 
 	{Name: "Mã Ngộ Không Vong", Stars: []Star{ThienMa, Tuan}, Methods: []CombineMethod{Conjunction}},
 	{Name: "Mã Ngộ Triệt", Stars: []Star{ThienMa, Triet}, Methods: []CombineMethod{Conjunction}},

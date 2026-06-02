@@ -3,6 +3,7 @@ package chart_test
 import (
 	"testing"
 	"tuvi/internal/tool/chart"
+	"tuvi/internal/tool/chart/constant"
 
 	"github.com/ethereum/go-ethereum/log"
 	"github.com/stretchr/testify/assert"
@@ -43,7 +44,7 @@ func TestChartCalculatorBasicFunctionality(t *testing.T) {
 	t.Run("GetCombinationsForPalace", func(t *testing.T) {
 		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
 		require.NoError(t, err, "Chart creation should succeed")
-		palace := calculator.GetPalaceByType(chartResult, chart.BlessingPalace)
+		palace := calculator.GetPalaceByType(chartResult, constant.BlessingPalace)
 		require.NotNil(t, palace, "Palace should not be nil")
 		combinations := calculator.GeneratePalaceDetail(chartResult, palace)
 		require.NotNil(t, combinations, "Combinations should not be nil")
@@ -52,8 +53,8 @@ func TestChartCalculatorBasicFunctionality(t *testing.T) {
 
 	t.Run("CalculateChartDetails", func(t *testing.T) {
 		// Create a test chart
-		// chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
-		chartResult, err := calculator.CreateChart(1, 0, 2, 30, 3, 12, 2004, 2025)
+		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
+		// chartResult, err := calculator.CreateChart(1, 0, 2, 30, 3, 12, 2004, 2025)
 		require.NoError(t, err, "Chart creation should succeed")
 
 		// Test chart details calculation with full date
@@ -113,7 +114,7 @@ func TestGetChartDetailAtSpecificTime(t *testing.T) {
 
 	t.Run("FullAnalysisViaCreateChart", func(t *testing.T) {
 		// Create a test chart for full analysis
-		chartResult, err := calculator.CreateChart(1, 1, 15, 30, 14, 3, 2000, 2025)
+		chartResult, err := calculator.CreateChart(1, 0, 16, 20, 18, 12, 2005, 2025)
 		require.NoError(t, err, "Chart creation should succeed")
 
 		// Test the comprehensive analysis function

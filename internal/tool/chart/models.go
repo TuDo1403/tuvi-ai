@@ -47,27 +47,6 @@ type Palace struct {
 	PalaceElement  int           `json:"NguHanhCung"`
 }
 
-// PalaceType represents the 12 different palace types in TuVi
-type PalaceType int
-
-const (
-	_              PalaceType = iota
-	DestinyPalace             // Cung Menh
-	WealthPalace              // Cung Tai
-	ChildrenPalace            // Cung Tu
-	TravelPalace              // Cung Thien Di
-	ParentsPalace             // Cung Phu Mau
-	SpousePalace              // Cung Phu The
-	HealthPalace              // Cung Tat Ach
-	CareerPalace              // Cung Quan Loc
-	PropertyPalace            // Cung Dien Trach
-	ServantsPalace            // Cung No Boc
-	BrothersPalace            // Cung Huynh De
-	BlessingPalace            // Cung Phuc Duc
-)
-
-// Star combination types are defined in combinations.go
-
 // Chart represents a processed TuVi chart
 type Chart struct {
 	Info     ChartInfo

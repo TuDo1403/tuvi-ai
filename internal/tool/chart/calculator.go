@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"tuvi/internal/config"
+	"tuvi/internal/tool/chart/constant"
 
 	"github.com/ethereum/go-ethereum/log"
 )
@@ -677,7 +678,7 @@ func (cc *ChartCalculator) markAdjacentPalacesForTuanTriet(chart *Chart) {
 	}
 }
 
-func (cc *ChartCalculator) GetPalaceByType(chart *Chart, pt PalaceType) *Palace {
+func (cc *ChartCalculator) GetPalaceByType(chart *Chart, pt constant.PalaceType) *Palace {
 	for _, palace := range chart.Palaces {
 		if palace.IsType(pt) {
 			return &palace

@@ -1,5 +1,7 @@
 package chart
 
+import "tuvi/internal/tool/chart/constant"
+
 // String returns the Vietnamese name of the palace
 func (p *Palace) String() string {
 	return p.GetName()
@@ -253,32 +255,7 @@ func (p *Palace) GetSubStars() []Star {
 	return subStars
 }
 
-// PalaceType behavior methods
-
-// String returns the Vietnamese name of the palace type
-func (pt PalaceType) String() string {
-	names := map[PalaceType]string{
-		DestinyPalace:  "Mệnh",
-		WealthPalace:   "Tài bạch",
-		ChildrenPalace: "Tử tức",
-		TravelPalace:   "Thiên di",
-		ParentsPalace:  "Phụ mẫu",
-		SpousePalace:   "Phu thê",
-		HealthPalace:   "Tật ách",
-		CareerPalace:   "Quan lộc",
-		PropertyPalace: "Điền trạch",
-		ServantsPalace: "Nô bộc",
-		BrothersPalace: "Huynh đệ",
-		BlessingPalace: "Phúc đức",
-	}
-
-	if name, ok := names[pt]; ok {
-		return name
-	}
-	return ""
-}
-
-func (p *Palace) IsType(pt PalaceType) bool {
+func (p *Palace) IsType(pt constant.PalaceType) bool {
 	return p.GetName() == pt.String()
 }
 
@@ -300,22 +277,22 @@ func (p *Palace) GetTrineGroup() string {
 
 // IsInSelfWealthCareerTrine checks if this palace is in a trine with self, wealth, and career
 func (p *Palace) IsInSelfWealthCareerTrine() bool {
-	return p.IsType(DestinyPalace) || p.IsType(WealthPalace) || p.IsType(CareerPalace)
+	return p.IsType(constant.DestinyPalace) || p.IsType(constant.WealthPalace) || p.IsType(constant.CareerPalace)
 }
 
 // IsInParentChildServantTrine checks if this palace is in a trine with parent, child, and servant
 func (p *Palace) IsInParentChildServantTrine() bool {
-	return p.IsType(ChildrenPalace) || p.IsType(ParentsPalace) || p.IsType(ServantsPalace)
+	return p.IsType(constant.ChildrenPalace) || p.IsType(constant.ParentsPalace) || p.IsType(constant.ServantsPalace)
 }
 
 // IsInBlessingTravelTrine checks if this palace is in a trine with blessing, travel, and spouse
 func (p *Palace) IsInBlessingTravelTrine() bool {
-	return p.IsType(BlessingPalace) || p.IsType(TravelPalace) || p.IsType(SpousePalace)
+	return p.IsType(constant.BlessingPalace) || p.IsType(constant.TravelPalace) || p.IsType(constant.SpousePalace)
 }
 
 // IsInPropertyBrotherHealthTrine checks if this palace is in a trine with property, brother, and health
 func (p *Palace) IsInPropertyBrotherHealthTrine() bool {
-	return p.IsType(PropertyPalace) || p.IsType(BrothersPalace) || p.IsType(HealthPalace)
+	return p.IsType(constant.PropertyPalace) || p.IsType(constant.BrothersPalace) || p.IsType(constant.HealthPalace)
 }
 
 // Additional getter methods for all private fields

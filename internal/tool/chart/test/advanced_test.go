@@ -229,57 +229,6 @@ func TestStarTypeClassification(t *testing.T) {
 	}
 }
 
-// Test element compatibility comprehensive scenarios
-func TestElementCompatibilityComprehensive(t *testing.T) {
-	elements := []chart.Element{chart.Water, chart.Wood, chart.Fire, chart.Earth, chart.Metal}
-
-	// Test generating cycle (相生)
-	generatingPairs := map[chart.Element]chart.Element{
-		chart.Wood:  chart.Fire,  // Wood feeds Fire
-		chart.Fire:  chart.Earth, // Fire creates Earth
-		chart.Earth: chart.Metal, // Earth contains Metal
-		chart.Metal: chart.Water, // Metal collects Water
-		chart.Water: chart.Wood,  // Water nourishes Wood
-	}
-
-	for source, target := range generatingPairs {
-		sourceStar := chart.Star{Name: "Source", Element: source}
-		targetStar := chart.Star{Name: "Target", Element: target}
-
-		if !sourceStar.IsCompatibleWith(&targetStar) {
-			t.Errorf("%s should be compatible with %s (generating cycle)", source.String(), target.String())
-		}
-	}
-
-	// Test same element compatibility
-	for _, element := range elements {
-		star1 := chart.Star{Name: "Star1", Element: element}
-		star2 := chart.Star{Name: "Star2", Element: element}
-
-		if !star1.IsCompatibleWith(&star2) {
-			t.Errorf("Stars with same element %s should be compatible", element.String())
-		}
-	}
-
-	// Test destructive cycle (相克) - should not be compatible
-	destructivePairs := map[chart.Element]chart.Element{
-		chart.Wood:  chart.Earth, // Wood depletes Earth
-		chart.Fire:  chart.Metal, // Fire melts Metal
-		chart.Earth: chart.Water, // Earth absorbs Water
-		chart.Metal: chart.Wood,  // Metal cuts Wood
-		chart.Water: chart.Fire,  // Water extinguishes Fire
-	}
-
-	for source, target := range destructivePairs {
-		sourceStar := chart.Star{Name: "Source", Element: source}
-		targetStar := chart.Star{Name: "Target", Element: target}
-
-		if sourceStar.IsCompatibleWith(&targetStar) {
-			t.Errorf("%s should not be compatible with %s (destructive cycle)", source.String(), target.String())
-		}
-	}
-}
-
 // Test chart with extreme configurations
 func TestExtremeChartConfigurations(t *testing.T) {
 	// Chart with all palaces having maximum stars
@@ -595,19 +544,6 @@ func BenchmarkPalaceOperations(b *testing.B) {
 
 func BenchmarkStarOperations(b *testing.B) {
 	star1 := chart.TuVi
-	star2 := chart.ThaiDuong
-
-	b.Run("IsCompatibleWith", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
-			_ = star1.IsCompatibleWith(&star2)
-		}
-	})
-
-	b.Run("GetElementName", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
-			_ = star1.GetElementName()
-		}
-	})
 
 	b.Run("String", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {

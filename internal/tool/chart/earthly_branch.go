@@ -1,33 +1,5 @@
 package chart
 
-// Element represents the five elements in Chinese philosophy
-type Element int
-
-const (
-	_ Element = iota + 1
-	Water
-	Wood
-	Metal
-	Earth
-	Fire
-	Unknown
-)
-
-var elementNames = map[Element]string{
-	Water: "Water",
-	Wood:  "Wood",
-	Fire:  "Fire",
-	Earth: "Earth",
-	Metal: "Metal",
-}
-
-func (e Element) String() string {
-	if name, ok := elementNames[e]; ok {
-		return name
-	}
-	return "Unknown"
-}
-
 // Represents the 12 earthly branches
 type EarthlyBranch string
 
@@ -70,10 +42,22 @@ func GetEarthlyBranchFromHourAndMinute(hour, minute int) (int, EarthlyBranch) {
 		return -1, ""
 	}
 
-	index := ((hour%24)*60 + minute + 60) % 1440 / 120
+	// Convert hour to minutes and add current minute
+	totalMinutes := (hour%24)*60 + minute
+
+	// Add 60 minute offset to align with traditional Chinese hours
+	// Calculate 2-hour period index (1440 = minutes in day, 120 = minutes in 2 hours)
+	// Add 1 hour (60 min) offset and get 2-hour period (120 min)
+	index := (totalMinutes + 60) % 1440 / 120
+
+	// Get the earthly branch for the current 2-hour period
 	earthlyBranch := earthlyBranches[index]
+
+	// Adjust index by subtracting 8 (Dần branch offset)
+	// Use modulo arithmetic to handle wrap-around and negative numbers
 	n := len(earthlyBranches)
-	index = ((index-8)%n + n) % n
+	index = ((index - 8) + n) % n
+
 	return index, earthlyBranch
 }
 
@@ -85,6 +69,6 @@ func GetEarthlyBranch(index int) EarthlyBranch {
 	return earthlyBranches[(index+8)%len(earthlyBranches)]
 }
 
-func (c EarthlyBranch) String() string {
-	return string(c)
+func (eb EarthlyBranch) String() string {
+	return string(eb)
 }

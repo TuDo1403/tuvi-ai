@@ -310,12 +310,6 @@ func TestStarMethods(t *testing.T) {
 		for _, star := range palace.GetAllStars() {
 			fmt.Printf("Testing star: %s\n", star.String())
 
-			// Test element methods
-			elementName := star.GetElementName()
-			if elementName == "" {
-				t.Fatalf("Star %s should have element name", star.Name)
-			}
-
 			// Test star type methods
 			isMain := star.IsMainStar()
 			isFixed := star.IsFixedStar()
@@ -364,38 +358,6 @@ func TestStarMethods(t *testing.T) {
 					t.Fatalf("Star %s should have at most one status, got %d", star.Name, statusCount)
 				}
 			}
-		}
-	}
-}
-
-// Test Star Compatibility
-func TestStarCompatibility(t *testing.T) {
-	testChart := getExampleChart(t)
-
-	var testStars []chart.Star
-	for _, palace := range testChart.Palaces {
-		testStars = append(testStars, palace.GetAllStars()...)
-	}
-
-	if len(testStars) < 10 {
-		// Pad with some predefined stars if needed
-		testStars = append(testStars, chart.TuVi, chart.ThienPhu, chart.ThaiDuong, chart.ThaiAm, chart.ThienCo)
-	}
-
-	// Test compatibility between different stars
-	for i := 0; i < len(testStars) && i < 5; i++ {
-		for j := i + 1; j < len(testStars) && j < 10; j++ {
-			star1 := testStars[i]
-			star2 := testStars[j]
-
-			compatible := star1.IsCompatibleWith(&star2)
-			fmt.Printf("Star %s (%s) compatible with %s (%s): %v\n",
-				star1.Name, star1.GetElementName(),
-				star2.Name, star2.GetElementName(),
-				compatible)
-
-			// Note: Wu Xing compatibility is not necessarily symmetric
-			// For example, Wood feeds Fire, but Fire doesn't feed Wood
 		}
 	}
 }
@@ -750,7 +712,7 @@ func TestGetMainStarStandingPosition(t *testing.T) {
 		if len(mainStars) > 0 {
 			fmt.Printf("\nMain stars for %s:\n", palace.GetName())
 			for _, star := range mainStars {
-				fmt.Printf("  - %s (%s)\n", star.Name, star.GetElementName())
+				fmt.Printf("  - %s (%s)\n", star.Name, star.Element.String())
 				if star.Status != nil {
 					fmt.Printf("    Status: %s\n", star.Status.String())
 				}
@@ -780,7 +742,7 @@ func TestIntoDetail(t *testing.T) {
 		if len(mainStars) > 0 {
 			detail += "Main Stars:\n"
 			for _, star := range mainStars {
-				detail += fmt.Sprintf("  - %s (%s)\n", star.Name, star.GetElementName())
+				detail += fmt.Sprintf("  - %s (%s)\n", star.Name, star.Element.String())
 			}
 		}
 
