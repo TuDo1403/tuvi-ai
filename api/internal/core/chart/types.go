@@ -83,6 +83,7 @@ const (
 // Subject is the birth input in lunar coordinates (solar→lunar is done in
 // package calendar, a later plan). It is the immutable seed of a chart.
 type Subject struct {
+	Year       int
 	LunarDay   uint8
 	LunarMonth uint8
 	LeapMonth  bool

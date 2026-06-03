@@ -5,16 +5,16 @@ import (
 	"tuvi/internal/core/registry"
 )
 
-// TableSet holds the convention-specific tables. Placement and Transform are
-// stubs here (filled in M1d); Brightness is populated now.
+// TableSet holds the convention-specific tables owned by a convention. The
+// core an-sao pipeline now carries placement and transform rules in code, while
+// table-backed variants can attach data here without changing Convention.
 type TableSet struct {
 	Brightness map[canon.StarID]BrightnessSpec
 	Placement  PlacementTables
 	Transform  TransformTables
 }
 
-// PlacementTables and TransformTables are placeholders for M1d (an-sao rules,
-// tứ hóa-by-stem). Declared now so Convention's shape is stable.
+// PlacementTables and TransformTables reserve the table-backed convention seam.
 type PlacementTables struct{}
 type TransformTables struct{}
 

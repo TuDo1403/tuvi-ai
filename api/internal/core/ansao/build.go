@@ -19,6 +19,7 @@ func SubjectFromSolar(day, month, year, hour, minute int, male bool) chart.Subje
 	ld := calendar.SolarToLunar(day, month, year)
 	st, br := calendar.YearStemBranch(ld.Year)
 	return chart.Subject{
+		Year:     ld.Year,
 		LunarDay: uint8(ld.Day), LunarMonth: uint8(ld.Month), LeapMonth: ld.Leap,
 		YearStem: st, YearBranch: br, HourBranch: calendar.HourBranch(hour), Male: male,
 	}
@@ -28,6 +29,7 @@ func SubjectFromSolar(day, month, year, hour, minute int, male bool) chart.Subje
 func SubjectFromLunar(lunarDay, lunarMonth, lunarYear int, leap bool, hour int, male bool) chart.Subject {
 	st, br := calendar.YearStemBranch(lunarYear)
 	return chart.Subject{
+		Year:     lunarYear,
 		LunarDay: uint8(lunarDay), LunarMonth: uint8(lunarMonth), LeapMonth: leap,
 		YearStem: st, YearBranch: br, HourBranch: calendar.HourBranch(hour), Male: male,
 	}

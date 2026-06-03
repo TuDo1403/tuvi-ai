@@ -31,9 +31,13 @@ var tuHoaByStem = [canon.StemCount]tuHoaRow{
 // which star carries Hóa Lộc, Quyền, Khoa, and Kỵ, each as a LayerNatal
 // TransformBits. The slice is always in Lộc, Quyền, Khoa, Kỵ order.
 func NatalTuHoa(yearStem canon.Stem) []chart.StarTransform {
+	return tuHoaWithLayer(yearStem, canon.LayerNatal)
+}
+
+func tuHoaWithLayer(yearStem canon.Stem, layer canon.SourceLayer) []chart.StarTransform {
 	r := tuHoaByStem[yearStem]
 	bit := func(t canon.Transform) canon.TransformBits {
-		return canon.TransformBits(0).Set(canon.LayerNatal, t)
+		return canon.TransformBits(0).Set(layer, t)
 	}
 	return []chart.StarTransform{
 		{Star: r.loc, Bits: bit(canon.TransformLoc)},

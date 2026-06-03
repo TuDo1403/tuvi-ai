@@ -46,6 +46,7 @@ func TestBuildPlacesChinhTinh(t *testing.T) {
 func TestBuildFrame(t *testing.T) {
 	// 1990-08-15 solar, male, hour 12 (Ngọ) → lunar month 6 → Mệnh Sửu, Hỏa lục cục.
 	s := SubjectFromSolar(15, 8, 1990, 12, 0, true)
+	require.Equal(t, 1990, s.Year)
 	require.Equal(t, canon.StemCanh, s.YearStem) // Canh Ngọ year
 	nc, err := Build(s, convention.CohocVNReference())
 	require.NoError(t, err)
@@ -66,4 +67,12 @@ func TestBuildFrame(t *testing.T) {
 	require.Equal(t, uint8(6), nc.Seats[nc.SeatOf(canon.RoleSelf)].MajorStartAge)
 	// BuildHash populated
 	require.NotEqual(t, [32]byte{}, nc.BuildHash)
+}
+
+func TestSubjectFromLunarCarriesNumericYear(t *testing.T) {
+	s := SubjectFromLunar(15, 6, 1990, false, 12, true)
+
+	require.Equal(t, 1990, s.Year)
+	require.Equal(t, canon.StemCanh, s.YearStem)
+	require.Equal(t, canon.BranchNgo, s.YearBranch)
 }
