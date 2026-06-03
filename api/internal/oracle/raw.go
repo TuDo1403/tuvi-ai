@@ -13,21 +13,30 @@ type RawInfo struct {
 	AmDuong string `json:"AmDuong"` // "Dương Nam" / "Âm Nữ" / …
 	VTMenh  int    `json:"VTMenh"`  // Mệnh's ChiCung
 	Cuc2    int    `json:"Cuc2"`    // 2..6 → Bureau
-	Nam     string `json:"Nam"`     // year can-chi, e.g. "Canh Ngọ"
+	Nam     string `json:"Nam"`     // birth-year can-chi, e.g. "Canh Ngọ"
 	Ngay    int    `json:"Ngay"`    // cohoc's computed lunar day
 	Thang   int    `json:"Thang"`   // cohoc's computed lunar month
+	Tuoi    int    `json:"Tuoi"`    // mụ age for the requested namHan
+	Tuoi2   int    `json:"Tuoi2"`   // ordinary age for the requested namHan
+	NamHan  string `json:"NamHan"`  // projection year can-chi, e.g. "Bính Ngọ"
 }
 
 type RawPalace struct {
-	Name      string    `json:"Name"`
-	ChiCung   int       `json:"ChiCung"`   // 0..11; canon.Branch = (ChiCung+8)%12
-	SoCuc     int       `json:"SoCuc"`     // đại-hạn start age for this palace
-	Tuan      int       `json:"Tuan"`      // 1 = Tuần here
-	Triet     int       `json:"Triet"`     // 1 = Triệt here
-	TrangSinh string    `json:"TrangSinh"` // life-cycle stage name
-	ChinhTinh []RawStar `json:"ChinhTinh"`
-	Saotot    []RawStar `json:"Saotot"`
-	Saoxau    []RawStar `json:"Saoxau"`
+	Name          string    `json:"Name"`
+	ChiCung       int       `json:"ChiCung"`       // 0..11; canon.Branch = (ChiCung+8)%12
+	SoCuc         int       `json:"SoCuc"`         // đại-hạn start age for this palace
+	Tuan          int       `json:"Tuan"`          // 1 = natal Tuần here
+	Triet         int       `json:"Triet"`         // 1 = natal Triệt here
+	LuuTuan       int       `json:"LuuTuan"`       // 1 = annual Tuần here
+	LuuTriet      int       `json:"LuuTriet"`      // 1 = annual Triệt here
+	LuuDaiHan     int       `json:"LuuDaiHan"`     // cohoc emits 1 for every palace; not an active flag
+	LuuDaiHanTen  string    `json:"LuuDaiHanTen"`  // active cycle label; "ĐV. Mệnh" marks selected palace
+	LuuTieuHanTen string    `json:"LuuTieuHanTen"` // future minor-cycle oracle label
+	ThangHan      int       `json:"ThangHan"`      // 1..12 monthly-period ring label
+	TrangSinh     string    `json:"TrangSinh"`     // life-cycle stage name
+	ChinhTinh     []RawStar `json:"ChinhTinh"`
+	Saotot        []RawStar `json:"Saotot"`
+	Saoxau        []RawStar `json:"Saoxau"`
 }
 
 type RawStar struct {

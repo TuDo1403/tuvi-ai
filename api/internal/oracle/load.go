@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"testing"
 )
@@ -14,7 +15,8 @@ const fixtureDir = "../../test/fixtures/oracle"
 // LoadFixtures reads and parses every committed oracle fixture.
 func LoadFixtures(t *testing.T) []Fixture {
 	t.Helper()
-	entries, err := os.ReadDir(fixtureDir)
+	dir := resolvedFixtureDir(t)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatalf("read fixture dir: %v", err)
 	}
@@ -23,7 +25,7 @@ func LoadFixtures(t *testing.T) []Fixture {
 		if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(fixtureDir, e.Name()))
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		if err != nil {
 			t.Fatalf("read %s: %v", e.Name(), err)
 		}
@@ -36,4 +38,13 @@ func LoadFixtures(t *testing.T) []Fixture {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+func resolvedFixtureDir(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatalf("resolve oracle fixture dir")
+	}
+	return filepath.Clean(filepath.Join(filepath.Dir(file), fixtureDir))
 }

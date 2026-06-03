@@ -20,12 +20,17 @@ type OraclePlacement struct {
 
 // OracleSeat is the comparable form of one palace.
 type OracleSeat struct {
-	Branch        canon.Branch
-	Role          canon.PalaceRole
-	LifeStage     canon.LifeStage
-	MajorStartAge uint8
-	Tuan, Triet   bool
-	Placements    []OraclePlacement
+	Branch          canon.Branch
+	Role            canon.PalaceRole
+	LifeStage       canon.LifeStage
+	MajorStartAge   uint8
+	MajorCycleLabel string
+	MinorCycleLabel string
+	MonthlyPeriod   uint8
+	Tuan, Triet     bool
+	LuuTuan         bool
+	LuuTriet        bool
+	Placements      []OraclePlacement
 }
 
 // OracleChart is cohoc's chart in our canonical vocabulary (palace stems are NOT
@@ -37,12 +42,40 @@ type OracleChart struct {
 	YearStem   canon.Stem
 	YearBranch canon.Branch
 	MenhBranch canon.Branch
+	Age        int
 	Roles      map[canon.PalaceRole]canon.Branch
 	Seats      [12]OracleSeat // indexed by canon.Branch
 }
 
 // SeatAt returns the seat at a branch.
 func (o *OracleChart) SeatAt(b canon.Branch) OracleSeat { return o.Seats[b] }
+
+func (o *OracleChart) ActiveMajorPalace() (canon.Branch, bool) {
+	for _, seat := range o.Seats {
+		if strings.TrimSpace(seat.MajorCycleLabel) == "ĐV. Mệnh" {
+			return seat.Branch, true
+		}
+	}
+	return 0, false
+}
+
+func (o *OracleChart) ActiveMinorPalace() (canon.Branch, bool) {
+	for _, seat := range o.Seats {
+		if strings.TrimSpace(seat.MinorCycleLabel) == "TV. Mệnh" {
+			return seat.Branch, true
+		}
+	}
+	return 0, false
+}
+
+func (o *OracleChart) ActiveMonthlyPalace(month int) (canon.Branch, bool) {
+	for _, seat := range o.Seats {
+		if int(seat.MonthlyPeriod) == month {
+			return seat.Branch, true
+		}
+	}
+	return 0, false
+}
 
 var reg = registry.ClassicVN()
 
@@ -76,6 +109,7 @@ func Adapt(rc RawChart) (OracleChart, error) {
 		return oc, fmt.Errorf("bad AmDuong %q", rc.Info.AmDuong)
 	}
 	oc.Polarity, oc.Male = pol, male
+	oc.Age = rc.Info.Tuoi
 
 	bu, ok := bureauByCuc2[rc.Info.Cuc2]
 	if !ok {
@@ -110,8 +144,12 @@ func Adapt(rc RawChart) (OracleChart, error) {
 		}
 		seat := OracleSeat{
 			Branch: b, Role: role, LifeStage: ls,
-			MajorStartAge: uint8(p.SoCuc),
-			Tuan:          p.Tuan == 1, Triet: p.Triet == 1,
+			MajorStartAge:   uint8(p.SoCuc),
+			MajorCycleLabel: p.LuuDaiHanTen,
+			MinorCycleLabel: p.LuuTieuHanTen,
+			MonthlyPeriod:   uint8(p.ThangHan),
+			Tuan:            p.Tuan == 1, Triet: p.Triet == 1,
+			LuuTuan: p.LuuTuan == 1, LuuTriet: p.LuuTriet == 1,
 		}
 		adaptStars(p.ChinhTinh, &seat.Placements)
 		adaptStars(p.Saotot, &seat.Placements)
