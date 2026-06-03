@@ -10,6 +10,29 @@ import (
 	"tuvi/internal/core/convention"
 )
 
+func TestBuildPlacesChinhTinh(t *testing.T) {
+	// 1990-08-15 solar, male, hour 12 (Ngọ) → Tử Vi & Phá Quân at Mệnh (Sửu).
+	s := SubjectFromSolar(15, 8, 1990, 12, 0, true)
+	nc, err := Build(s, convention.CohocVNReference())
+	require.NoError(t, err)
+
+	menh := nc.SeatOf(canon.RoleSelf) // Sửu
+	atMenh := map[canon.StarID]bool{}
+	for _, p := range nc.NatalAt(menh) {
+		atMenh[p.ID] = true
+	}
+	require.True(t, atMenh[canon.StarTuVi], "Tử Vi at Mệnh")
+	require.True(t, atMenh[canon.StarPhaQuan], "Phá Quân at Mệnh (Tử-Phá conjoin)")
+
+	// all 14 chính tinh placed exactly once, all natal layer
+	count := 0
+	for _, p := range nc.Placements {
+		count++
+		require.Equal(t, canon.LayerNatal, p.Source.Layer)
+	}
+	require.Equal(t, 14, count)
+}
+
 func TestBuildFrame(t *testing.T) {
 	// 1990-08-15 solar, male, hour 12 (Ngọ) → lunar month 6 → Mệnh Sửu, Hỏa lục cục.
 	s := SubjectFromSolar(15, 8, 1990, 12, 0, true)

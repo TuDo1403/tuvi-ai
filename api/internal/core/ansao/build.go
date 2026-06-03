@@ -77,6 +77,10 @@ func Build(s chart.Subject, conv convention.Convention) (*chart.NatalChart, erro
 		nc.Seats[b].MajorStartAge = uint8(cuc + 10*steps)
 	}
 
+	// chính tinh — reuses cuc (BureauNumber already computed above for đại-hạn)
+	tuvi := TuViPosition(cuc, int(s.LunarDay))
+	nc.Placements, nc.BySeat = chart.IndexBySeat(PlaceChinhTinh(tuvi))
+
 	// Deterministic fingerprint of (engine version, subject, convention). Uses %+v on
 	// Subject — stable within a release and intentionally breaks on any Subject struct
 	// change, so stale cached charts are detected.
