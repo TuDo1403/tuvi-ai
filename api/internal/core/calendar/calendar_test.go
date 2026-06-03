@@ -36,3 +36,22 @@ func TestSolarLunarRoundTrip(t *testing.T) {
 		require.Equalf(t, [3]int{d, m, y}, [3]int{rd, rm, ry}, "round-trip at %d-%d-%d", y, m, d)
 	}
 }
+
+func TestLeapMonthDetectedAndRoundTrips(t *testing.T) {
+	// 2020 (Canh Tý) contains a leap month; ensure SolarToLunar flags it and
+	// every leap-flagged date round-trips through ToSolar (the one behaviour the
+	// Leap bool adds beyond ordinary months).
+	foundLeap := false
+	jd := julianDayFromDate(1, 1, 2020)
+	end := julianDayFromDate(31, 12, 2020)
+	for ; jd <= end; jd++ {
+		d, m, y := julianDayToDate(jd)
+		ld := SolarToLunar(d, m, y)
+		if ld.Leap {
+			foundLeap = true
+			rd, rm, ry := ld.ToSolar()
+			require.Equalf(t, [3]int{d, m, y}, [3]int{rd, rm, ry}, "leap round-trip at %d-%d-%d", y, m, d)
+		}
+	}
+	require.True(t, foundLeap, "2020 should contain a leap month")
+}
