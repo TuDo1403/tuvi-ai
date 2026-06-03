@@ -9,7 +9,7 @@ import (
 // brightness tables, validated against cohoc output in M1e.
 func CohocVNReference() Convention {
 	return Convention{
-		ID:       "cohoc_vn_reference",
+		ID:       canon.ConventionID("cohoc_vn_reference"),
 		Registry: registry.ClassicVN(),
 		Tables:   TableSet{Brightness: BrightnessClassicVN},
 	}

@@ -32,8 +32,8 @@ func TestHourBranch(t *testing.T) {
 		hour   int
 		branch canon.Branch
 	}{
-		{23, canon.BranchTy},  // giờ Tý starts at 23:00
-		{0, canon.BranchTy},   // 00:xx still Tý
+		{23, canon.BranchTy}, // giờ Tý starts at 23:00
+		{0, canon.BranchTy},  // 00:xx still Tý
 		{1, canon.BranchSuu},
 		{2, canon.BranchSuu},
 		{11, canon.BranchNgo}, // 11:xx is Ngọ

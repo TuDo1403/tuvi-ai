@@ -5,9 +5,6 @@ import (
 	"tuvi/internal/core/registry"
 )
 
-// ConventionID names a versioned school/convention.
-type ConventionID string
-
 // TableSet holds the convention-specific tables. Placement and Transform are
 // stubs here (filled in M1d); Brightness is populated now.
 type TableSet struct {
@@ -23,7 +20,7 @@ type TransformTables struct{}
 
 // Convention bundles a star registry with its tables under a stable ID.
 type Convention struct {
-	ID       ConventionID
+	ID       canon.ConventionID
 	Registry registry.StarRegistry
 	Tables   TableSet
 }
@@ -33,7 +30,10 @@ type Convention struct {
 func (c Convention) Brightness(star canon.StarID, b canon.Branch) BrightnessResult {
 	spec, ok := c.Tables.Brightness[star]
 	if !ok {
-		return BrightnessResult{Value: canon.BrightnessNone, Rule: "brightness.none"}
+		return BrightnessResult{Value: canon.BrightnessNone, Rule: RuleBrightnessNone}
+	}
+	if b >= canon.BranchCount {
+		panic("convention: branch out of range")
 	}
 	v := spec.Table[b]
 	if v == canon.BrightnessInvalid {

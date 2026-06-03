@@ -10,10 +10,10 @@ import (
 
 func TestFixedBrightnessBuildsFullTable(t *testing.T) {
 	spec := FixedBrightness("brightness.test",
-		B(canon.BranchTi, canon.BranchNgo),                                                              // miếu
-		B(canon.BranchDan, canon.BranchMao, canon.BranchThin),                                           // vượng
-		B(canon.BranchSuu, canon.BranchMui),                                                             // đắc
-		nil,                                                                                              // bình
+		B(canon.BranchTi, canon.BranchNgo),                    // miếu
+		B(canon.BranchDan, canon.BranchMao, canon.BranchThin), // vượng
+		B(canon.BranchSuu, canon.BranchMui),                   // đắc
+		nil,                                                   // bình
 		B(canon.BranchThan, canon.BranchDau, canon.BranchTuat, canon.BranchHoi, canon.BranchTy), // hãm
 	)
 	require.Equal(t, canon.BrightnessRuleFixedBranchTable, spec.Kind)

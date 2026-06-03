@@ -10,7 +10,7 @@ import (
 
 func TestCohocVNReferenceBrightness(t *testing.T) {
 	c := CohocVNReference()
-	require.Equal(t, ConventionID("cohoc_vn_reference"), c.ID)
+	require.Equal(t, canon.ConventionID("cohoc_vn_reference"), c.ID)
 
 	// spot-checks against the supplied classic tables
 	require.Equal(t, canon.BrightnessMieu, c.Brightness(canon.StarThaiDuong, canon.BranchNgo).Value) // Thái Dương @ Ngọ = Miếu
@@ -19,8 +19,17 @@ func TestCohocVNReferenceBrightness(t *testing.T) {
 	require.Equal(t, canon.RuleID("brightness.classic.vn.thai_duong"),
 		c.Brightness(canon.StarThaiDuong, canon.BranchNgo).Rule)
 
-	// all 14 chính tinh have a full table; resolving any seat never yields Invalid
-	for id := range BrightnessClassicVN {
+	// all 14 chính tinh must have a full table; resolving any seat must never
+	// yield Invalid, and every star must be present in the map.
+	majors := []canon.StarID{
+		canon.StarTuVi, canon.StarThienCo, canon.StarThaiDuong, canon.StarVuKhuc,
+		canon.StarThienDong, canon.StarLiemTrinh, canon.StarThienPhu, canon.StarThaiAm,
+		canon.StarThamLang, canon.StarCuMon, canon.StarThienTuong, canon.StarThienLuong,
+		canon.StarThatSat, canon.StarPhaQuan,
+	}
+	for _, id := range majors {
+		_, ok := BrightnessClassicVN[id]
+		require.Truef(t, ok, "missing brightness table for star %d", id)
 		for b := canon.Branch(0); b < canon.BranchCount; b++ {
 			require.NotEqual(t, canon.BrightnessInvalid, c.Brightness(id, b).Value)
 		}

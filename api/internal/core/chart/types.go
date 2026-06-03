@@ -6,9 +6,6 @@ package chart
 
 import "tuvi/internal/core/canon"
 
-// ConventionID names the convention a chart was built under.
-type ConventionID string
-
 // PlacementFlags carries per-placement booleans (reserved; e.g. lưu duplicates).
 type PlacementFlags uint16
 
@@ -97,7 +94,7 @@ type NatalMeta struct {
 // projected ChartView (later plan).
 type NatalChart struct {
 	Subject    Subject
-	Convention ConventionID
+	Convention canon.ConventionID
 	Meta       NatalMeta
 	Seats      [canon.BranchCount]Seat  // index = branch position
 	Placements []Placement              // natal only; the sorted output of IndexBySeat (nil == empty chart)

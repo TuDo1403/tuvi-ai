@@ -45,11 +45,12 @@ const RoleCount = 12
 type StarKind uint8
 
 const (
-	StarMajor   StarKind = iota // chính tinh
-	StarAssist                  // phụ tinh
-	StarBenefic                 // cát tinh
-	StarMalefic                 // sát tinh
-	StarMisc                    // tạp tinh (miscellaneous)
+	StarKindUnknown StarKind = iota // not categorised
+	StarMajor                       // chính tinh
+	StarAssist                      // phụ tinh
+	StarBenefic                     // cát tinh
+	StarMalefic                     // sát tinh
+	StarMisc                        // tạp tinh (miscellaneous)
 )
 
 // Brightness is a star's positional độ sáng (đắc địa) level. It is a fixed

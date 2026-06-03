@@ -56,6 +56,9 @@ func newRegistry(defs []StarDef) StarRegistry {
 			panic("registry: duplicate StarID")
 		}
 		r.byID[d.ID] = d
+		if _, dup := r.byHanViet[d.HanViet]; dup {
+			panic("registry: duplicate HanViet name")
+		}
 		r.byHanViet[d.HanViet] = d.ID
 	}
 	return r
