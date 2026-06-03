@@ -13,13 +13,15 @@ func PolarityOf(yearStem canon.Stem) canon.Polarity {
 }
 
 // Forward reports the thuận (forward) direction for đại-hạn / vòng Tràng Sinh:
-// true for Dương Nam or Âm Nữ.
+// true for Dương Nam or Âm Nữ; false (nghịch) for Dương Nữ or Âm Nam.
 func Forward(p canon.Polarity, male bool) bool {
 	return (p == canon.Yang) == male
 }
 
-// MenhBranch = Dần + (lunarMonth-1) - hourIndex, where hourIndex is the hour
-// branch as Tý=0 (i.e. its canon.Branch value).
+// MenhBranch = Dần + (lunarMonth-1) - hourIndex, where hourIndex is the hour branch
+// as Tý=0 (i.e. its canon.Branch value). Leap months use the same numeric lunarMonth
+// (the leap flag is not consulted here); the giờ-Tý 23:00 boundary is handled upstream
+// by calendar.HourBranch.
 func MenhBranch(lunarMonth int, hourBranch canon.Branch) canon.Branch {
 	return canon.BranchDan.Add(lunarMonth - 1).Add(-int(hourBranch))
 }

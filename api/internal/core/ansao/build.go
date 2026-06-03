@@ -13,6 +13,8 @@ import (
 const engineVersion = "m1d1-frame"
 
 // SubjectFromSolar builds a Subject from a Gregorian birth (converting to VN lunar).
+// minute is accepted for a future giờ-Tý edge (23:30 vs 00:30) but is not yet used —
+// HourBranch resolution is currently hour-granular only.
 func SubjectFromSolar(day, month, year, hour, minute int, male bool) chart.Subject {
 	ld := calendar.SolarToLunar(day, month, year)
 	st, br := calendar.YearStemBranch(ld.Year)
@@ -33,6 +35,9 @@ func SubjectFromLunar(lunarDay, lunarMonth, lunarYear int, leap bool, hour int, 
 
 // Build runs the M1d-1 frame pipeline: polarity/direction, Mệnh/Thân, roles,
 // palace stems + elements, Cục, and đại-hạn start ages. No stars yet.
+//
+// It currently always returns a nil error; the error return is reserved for future
+// input validation (e.g. out-of-range LunarMonth), so callers should still check it.
 func Build(s chart.Subject, conv convention.Convention) (*chart.NatalChart, error) {
 	nc := &chart.NatalChart{Subject: s, Convention: conv.ID}
 	nc.Meta.Polarity = PolarityOf(s.YearStem)
@@ -72,6 +77,9 @@ func Build(s chart.Subject, conv convention.Convention) (*chart.NatalChart, erro
 		nc.Seats[b].MajorStartAge = uint8(cuc + 10*steps)
 	}
 
+	// Deterministic fingerprint of (engine version, subject, convention). Uses %+v on
+	// Subject — stable within a release and intentionally breaks on any Subject struct
+	// change, so stale cached charts are detected.
 	nc.BuildHash = sha256.Sum256([]byte(fmt.Sprintf("%s|%+v|%s", engineVersion, s, conv.ID)))
 	return nc, nil
 }
