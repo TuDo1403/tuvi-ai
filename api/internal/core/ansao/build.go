@@ -10,7 +10,7 @@ import (
 	"tuvi/internal/core/convention"
 )
 
-const engineVersion = "m1d3b-tu-hoa"
+const engineVersion = "m1d4-trang-sinh"
 
 // SubjectFromSolar builds a Subject from a Gregorian birth (converting to VN lunar).
 // minute is accepted for a future giờ-Tý edge (23:30 vs 00:30) but is not yet used —
@@ -33,7 +33,8 @@ func SubjectFromLunar(lunarDay, lunarMonth, lunarYear int, leap bool, hour int, 
 	}
 }
 
-// Build runs the current natal pipeline: frame, chính tinh, natal phụ tinh, and natal Tứ Hóa.
+// Build runs the current natal pipeline: frame, chính tinh, natal phụ tinh, natal Tứ Hóa,
+// and vòng Tràng Sinh.
 //
 // It currently always returns a nil error; the error return is reserved for future
 // input validation (e.g. out-of-range LunarMonth), so callers should still check it.
@@ -65,6 +66,7 @@ func Build(s chart.Subject, conv convention.Convention) (*chart.NatalChart, erro
 
 	nc.Meta.Bureau = chart.BureauFromElement(chart.NapAmElement(nc.Seats[menh].Stem, menh))
 	cuc := chart.BureauNumber(nc.Meta.Bureau)
+	trangSinh := PlaceTrangSinh(nc.Meta.Bureau, nc.Meta.Forward)
 	for i := 0; i < canon.BranchCount; i++ {
 		b := canon.Branch(i)
 		var steps int
@@ -74,6 +76,7 @@ func Build(s chart.Subject, conv convention.Convention) (*chart.NatalChart, erro
 			steps = (int(menh) - int(b) + canon.BranchCount) % canon.BranchCount
 		}
 		nc.Seats[b].MajorStartAge = uint8(cuc + 10*steps)
+		nc.Seats[b].LifeStage = trangSinh[b]
 	}
 
 	// chính tinh — reuses cuc (BureauNumber already computed above for đại-hạn)
