@@ -14,6 +14,8 @@ type RawInfo struct {
 	VTMenh  int    `json:"VTMenh"`  // Mệnh's ChiCung
 	Cuc2    int    `json:"Cuc2"`    // 2..6 → Bureau
 	Nam     string `json:"Nam"`     // year can-chi, e.g. "Canh Ngọ"
+	Ngay    int    `json:"Ngay"`    // cohoc's computed lunar day
+	Thang   int    `json:"Thang"`   // cohoc's computed lunar month
 }
 
 type RawPalace struct {

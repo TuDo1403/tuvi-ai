@@ -43,7 +43,14 @@ func TestChinhTinhDifferential(t *testing.T) {
 	for _, f := range LoadFixtures(t) {
 		oc, err := Adapt(f.Cohoc)
 		require.NoErrorf(t, err, "adapt %s", f.Name)
-		nc, err := ansao.Build(subjectOf(f), conv)
+
+		// Use cohoc's authoritative lunar day so this validates star PLACEMENT
+		// independent of the calendar. Calendar accuracy is checked separately in
+		// TestCalendarVsCohoc (fixture 10 has a known 1-day divergence at a 1995
+		// leap-month boundary that would otherwise shift Tử Vi by one seat).
+		s := subjectOf(f)
+		s.LunarDay = uint8(f.Cohoc.Info.Ngay)
+		nc, err := ansao.Build(s, conv)
 		require.NoErrorf(t, err, "build %s", f.Name)
 
 		theirs := cohocChinhTinh(oc)
