@@ -84,4 +84,32 @@ const (
 	StarNguyetDuc
 	StarThienQuan
 	StarThienPhuc
+
+	// vòng Bác Sĩ (those not already modeled by the existing phuTinh)
+	StarBacSi
+	StarLucSi
+	StarTauThu
+	StarPhiLiem
+	StarHiThan        // Hỉ thần
+	StarBenhPhu       // Bệnh phù
+	StarQuanPhuOffice // Quan phủ (官府) — distinct from StarQuanPhu "Quan phù" (官符)
+
+	// solitary / boundary stars
+	StarThienSu     // Thiên sứ
+	StarThienThuong // Thiên thương
+	StarThienTho    // Thiên thọ
+	StarThienTru    // Thiên trù
+	StarThienTai    // Thiên tài
+	StarThienLa     // Thiên la
+	StarDiaVong     // Địa võng
+	StarThienGiai   // Thiên giải
+	StarDiaGiai     // Địa giải
+	StarGiaiThan    // Giải thần
+	StarLuuHa       // Lưu hà
+	StarPhaToai     // Phá toái
+	StarDauQuan     // Đẩu quân
+	StarTuPhu       // Tử phù
+	StarThieuDuong  // Thiếu dương
+	StarDuongPhu    // Đường phù
+	StarVanTinh     // Văn tinh
 )
