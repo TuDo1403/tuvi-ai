@@ -1,0 +1,77 @@
+package ansao
+
+import (
+	"crypto/sha256"
+	"fmt"
+
+	"tuvi/internal/core/calendar"
+	"tuvi/internal/core/canon"
+	"tuvi/internal/core/chart"
+	"tuvi/internal/core/convention"
+)
+
+const engineVersion = "m1d1-frame"
+
+// SubjectFromSolar builds a Subject from a Gregorian birth (converting to VN lunar).
+func SubjectFromSolar(day, month, year, hour, minute int, male bool) chart.Subject {
+	ld := calendar.SolarToLunar(day, month, year)
+	st, br := calendar.YearStemBranch(ld.Year)
+	return chart.Subject{
+		LunarDay: uint8(ld.Day), LunarMonth: uint8(ld.Month), LeapMonth: ld.Leap,
+		YearStem: st, YearBranch: br, HourBranch: calendar.HourBranch(hour), Male: male,
+	}
+}
+
+// SubjectFromLunar builds a Subject from a lunar birth directly.
+func SubjectFromLunar(lunarDay, lunarMonth, lunarYear int, leap bool, hour int, male bool) chart.Subject {
+	st, br := calendar.YearStemBranch(lunarYear)
+	return chart.Subject{
+		LunarDay: uint8(lunarDay), LunarMonth: uint8(lunarMonth), LeapMonth: leap,
+		YearStem: st, YearBranch: br, HourBranch: calendar.HourBranch(hour), Male: male,
+	}
+}
+
+// Build runs the M1d-1 frame pipeline: polarity/direction, Mệnh/Thân, roles,
+// palace stems + elements, Cục, and đại-hạn start ages. No stars yet.
+func Build(s chart.Subject, conv convention.Convention) (*chart.NatalChart, error) {
+	nc := &chart.NatalChart{Subject: s, Convention: conv.ID}
+	nc.Meta.Polarity = PolarityOf(s.YearStem)
+	nc.Meta.Forward = Forward(nc.Meta.Polarity, s.Male)
+
+	menh := MenhBranch(int(s.LunarMonth), s.HourBranch)
+	than := ThanBranch(int(s.LunarMonth), s.HourBranch)
+	nc.BodyAt = than
+
+	for i := 0; i < canon.BranchCount; i++ {
+		b := canon.Branch(i)
+		st := PalaceStem(s.YearStem, b)
+		nc.Seats[b] = chart.Seat{
+			Branch:     b,
+			Stem:       st,
+			Element:    chart.NapAmElement(st, b),
+			IsBodySeat: b == than,
+		}
+	}
+	for k := 0; k < canon.RoleCount; k++ {
+		b := menh.Add(k)
+		role := roleOrder[k]
+		nc.Seats[b].Role = role
+		nc.RoleAt[role] = b
+	}
+
+	nc.Meta.Bureau = chart.BureauFromElement(chart.NapAmElement(nc.Seats[menh].Stem, menh))
+	cuc := chart.BureauNumber(nc.Meta.Bureau)
+	for i := 0; i < canon.BranchCount; i++ {
+		b := canon.Branch(i)
+		var steps int
+		if nc.Meta.Forward {
+			steps = (int(b) - int(menh) + canon.BranchCount) % canon.BranchCount
+		} else {
+			steps = (int(menh) - int(b) + canon.BranchCount) % canon.BranchCount
+		}
+		nc.Seats[b].MajorStartAge = uint8(cuc + 10*steps)
+	}
+
+	nc.BuildHash = sha256.Sum256([]byte(fmt.Sprintf("%s|%+v|%s", engineVersion, s, conv.ID)))
+	return nc, nil
+}
