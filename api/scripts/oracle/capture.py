@@ -33,6 +33,11 @@ SUBJECTS = [
     (1968, 8, 20, 20, 0, True, True),
 ]
 
+# Broaden coverage for the M1d differentials (nạp-âm/Cục, Tử-Vi-by-day, star
+# placement by year-stem/branch/month/hour) — deterministic spread, solar input.
+for _y in range(1994, 2014):
+    SUBJECTS.append((_y, (_y % 12) + 1, ((_y * 7) % 28) + 1, (_y * 5) % 24, 0, _y % 2 == 0, True))
+
 
 def hour_branch(hour):  # canon Tý=0 indexing; matches calendar.HourBranch
     return ((hour + 1) // 2) % 12
