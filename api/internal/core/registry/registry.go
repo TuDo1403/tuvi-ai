@@ -46,6 +46,16 @@ func (r StarRegistry) ByHanViet(name string) (canon.StarID, bool) {
 // Len is the number of stars in the registry.
 func (r StarRegistry) Len() int { return len(r.byID) }
 
+// All returns every StarDef in the registry in arbitrary order.
+// Use this when you need to iterate the full catalog (e.g. for completeness tests).
+func (r StarRegistry) All() []StarDef {
+	out := make([]StarDef, 0, len(r.byID))
+	for _, d := range r.byID {
+		out = append(out, d)
+	}
+	return out
+}
+
 func newRegistry(defs []StarDef) StarRegistry {
 	r := StarRegistry{
 		byID:      make(map[canon.StarID]StarDef, len(defs)),
