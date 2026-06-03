@@ -10,7 +10,7 @@ import (
 
 func TestFullCatalog(t *testing.T) {
 	r := ClassicVN()
-	require.Equal(t, 69, r.Len(), "14 chính tinh + 55 phụ tinh")
+	require.Equal(t, 93, r.Len(), "14 chính tinh + 55 phụ tinh + 24 gap stars")
 }
 
 func TestPhuTinhPresentWithFacts(t *testing.T) {

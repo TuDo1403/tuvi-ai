@@ -64,11 +64,13 @@ func newRegistry(defs []StarDef) StarRegistry {
 	return r
 }
 
-// ClassicVN returns the registry seeded with the 14 chính tinh and 55 phụ tinh.
+// ClassicVN returns the registry seeded with the 14 chính tinh, 55 phụ tinh,
+// and 24 gap stars (vòng Bác Sĩ + boundary stars).
 func ClassicVN() StarRegistry {
-	defs := make([]StarDef, 0, len(chinhTinh)+len(phuTinh))
+	defs := make([]StarDef, 0, len(chinhTinh)+len(phuTinh)+len(phuTinh2))
 	defs = append(defs, chinhTinh...)
 	defs = append(defs, phuTinh...)
+	defs = append(defs, phuTinh2...)
 	return newRegistry(defs)
 }
 
@@ -137,6 +139,40 @@ var phuTinh = []StarDef{
 	{canon.StarNguyetDuc, canon.StarBenefic, canon.ElementWater, FamilyNone, 152, "Nguyệt đức"},
 	{canon.StarThienQuan, canon.StarBenefic, canon.ElementFire, FamilyNone, 153, "Thiên quan"},
 	{canon.StarThienPhuc, canon.StarBenefic, canon.ElementEarth, FamilyNone, 154, "Thiên phúc"},
+}
+
+// phuTinh2 — 24 gap stars: vòng Bác Sĩ members not yet in phuTinh, plus
+// boundary/solitary stars. Element is ElementUnknown (nạp-âm not yet sourced —
+// honest, refinable; does not affect placement). DefaultOrder starts at 200.
+// Clear malefics receive StarMalefic; the rest default to StarAssist.
+var phuTinh2 = []StarDef{
+	// vòng Bác Sĩ — 7 members missing from phuTinh
+	{canon.StarBacSi, canon.StarAssist, canon.ElementUnknown, FamilyNone, 200, "Bác sĩ"},
+	{canon.StarLucSi, canon.StarAssist, canon.ElementUnknown, FamilyNone, 201, "Lực sĩ"},
+	{canon.StarTauThu, canon.StarAssist, canon.ElementUnknown, FamilyNone, 202, "Tấu thư"},
+	{canon.StarPhiLiem, canon.StarAssist, canon.ElementUnknown, FamilyNone, 203, "Phi liêm"},
+	{canon.StarHiThan, canon.StarAssist, canon.ElementUnknown, FamilyNone, 204, "Hỉ thần"},
+	{canon.StarBenhPhu, canon.StarMalefic, canon.ElementUnknown, FamilyNone, 205, "Bệnh phù"},
+	{canon.StarQuanPhuOffice, canon.StarMalefic, canon.ElementUnknown, FamilyNone, 206, "Quan phủ"},
+
+	// boundary / solitary stars
+	{canon.StarThienSu, canon.StarMalefic, canon.ElementUnknown, FamilyNone, 207, "Thiên sứ"},
+	{canon.StarThienThuong, canon.StarMalefic, canon.ElementUnknown, FamilyNone, 208, "Thiên thương"},
+	{canon.StarThienTho, canon.StarAssist, canon.ElementUnknown, FamilyNone, 209, "Thiên thọ"},
+	{canon.StarThienTru, canon.StarAssist, canon.ElementUnknown, FamilyNone, 210, "Thiên trù"},
+	{canon.StarThienTai, canon.StarAssist, canon.ElementUnknown, FamilyNone, 211, "Thiên tài"},
+	{canon.StarThienLa, canon.StarMalefic, canon.ElementUnknown, FamilyNone, 212, "Thiên la"},
+	{canon.StarDiaVong, canon.StarMalefic, canon.ElementUnknown, FamilyNone, 213, "Địa võng"},
+	{canon.StarThienGiai, canon.StarAssist, canon.ElementUnknown, FamilyNone, 214, "Thiên giải"},
+	{canon.StarDiaGiai, canon.StarAssist, canon.ElementUnknown, FamilyNone, 215, "Địa giải"},
+	{canon.StarGiaiThan, canon.StarAssist, canon.ElementUnknown, FamilyNone, 216, "Giải thần"},
+	{canon.StarLuuHa, canon.StarAssist, canon.ElementUnknown, FamilyNone, 217, "Lưu hà"},
+	{canon.StarPhaToai, canon.StarMalefic, canon.ElementUnknown, FamilyNone, 218, "Phá toái"},
+	{canon.StarDauQuan, canon.StarAssist, canon.ElementUnknown, FamilyNone, 219, "Đẩu quân"},
+	{canon.StarTuPhu, canon.StarAssist, canon.ElementUnknown, FamilyNone, 220, "Tử phù"},
+	{canon.StarThieuDuong, canon.StarAssist, canon.ElementUnknown, FamilyNone, 221, "Thiếu dương"},
+	{canon.StarDuongPhu, canon.StarAssist, canon.ElementUnknown, FamilyNone, 222, "Đường phù"},
+	{canon.StarVanTinh, canon.StarAssist, canon.ElementUnknown, FamilyNone, 223, "Văn tinh"},
 }
 
 // chinhTinh — the 14 main stars, in placement-family order. Element/HanViet are

@@ -4,6 +4,8 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"tuvi/internal/core/canon"
 )
 
@@ -30,4 +32,6 @@ func TestCatalogGap(t *testing.T) {
 	}
 	sort.Strings(names)
 	t.Logf("unmodeled natal stars (%d): %v", len(names), names)
+	require.ElementsMatch(t, []string{"Hóa lộc", "Hóa quyền", "Hóa khoa", "Hóa kỵ"}, names,
+		"after catalog completion, only the Tứ Hóa (modeled as Transforms) remain unmodeled")
 }
