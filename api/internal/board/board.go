@@ -10,6 +10,7 @@ import (
 	"tuvi/internal/core/chart"
 	"tuvi/internal/core/convention"
 	"tuvi/internal/core/lexicon"
+	"tuvi/internal/core/project"
 	"tuvi/internal/core/registry"
 	"tuvi/internal/core/resolve"
 )
@@ -57,6 +58,7 @@ type CellDTO struct {
 	Grid       GridCoord   `json:"grid"`
 	Stars      []StarDTO   `json:"stars"`
 	Markers    []MarkerDTO `json:"markers"`
+	Cycles     []CycleDTO  `json:"cycles"`
 }
 
 // StarDTO is a resolved presentation row for one placement.
@@ -79,6 +81,19 @@ type MarkerDTO struct {
 	Rule string `json:"rule"`
 }
 
+// CycleDTO marks an active temporal cycle in a palace.
+type CycleDTO struct {
+	Kind     string `json:"kind"`
+	Label    string `json:"label"`
+	LayerID  uint8  `json:"layer_id"`
+	Prefix   string `json:"prefix"`
+	Palace   string `json:"palace"`
+	PalaceID uint8  `json:"palace_id"`
+	Stem     string `json:"stem"`
+	Branch   string `json:"branch"`
+	BranchID uint8  `json:"branch_id"`
+}
+
 // Build creates a semantic board DTO from an immutable natal chart.
 func Build(nc *chart.NatalChart, conv convention.Convention) (DTO, error) {
 	if nc == nil {
@@ -92,6 +107,33 @@ func Build(nc *chart.NatalChart, conv convention.Convention) (DTO, error) {
 		return DTO{}, err
 	}
 
+	return buildDTO(nc, conv, resolved, nc.Markers, nil), nil
+}
+
+// BuildView creates a projected board DTO for a concrete time coordinate.
+func BuildView(nc *chart.NatalChart, t project.TimeCoord, conv convention.Convention) (DTO, error) {
+	view, err := project.Project(nc, t, conv)
+	if err != nil {
+		return DTO{}, err
+	}
+	return BuildChartView(view, conv)
+}
+
+// BuildChartView creates a board DTO from a precomputed projected chart view.
+func BuildChartView(view project.ChartView, conv convention.Convention) (DTO, error) {
+	if view.Natal == nil {
+		return DTO{}, fmt.Errorf("board: nil projected chart")
+	}
+	return buildDTO(view.Natal, conv, view.Effective, view.Markers, cycleDTOs(view)), nil
+}
+
+func buildDTO(
+	nc *chart.NatalChart,
+	conv convention.Convention,
+	resolved []resolve.ResolvedPlacement,
+	markers []chart.MarkerSpan,
+	cycles []CycleDTO,
+) DTO {
 	// Bucket resolved placements by branch so buildCell can look up its stars
 	// in O(placements) total rather than O(placements * branches).
 	byBranch := make(map[canon.Branch][]resolve.ResolvedPlacement, canon.BranchCount)
@@ -102,10 +144,10 @@ func Build(nc *chart.NatalChart, conv convention.Convention) (DTO, error) {
 	dto := DTO{Center: Center(nc)}
 	for i := 0; i < canon.BranchCount; i++ {
 		b := canon.Branch(i)
-		cell := buildCell(nc, conv, b, byBranch[b])
+		cell := buildCell(nc, conv, b, byBranch[b], markers, cyclesForBranch(cycles, b))
 		dto.Cells[b] = cell
 	}
-	return dto, nil
+	return dto
 }
 
 // Center builds only the center metadata block.
@@ -127,7 +169,14 @@ func Center(nc *chart.NatalChart) CenterDTO {
 	}
 }
 
-func buildCell(nc *chart.NatalChart, conv convention.Convention, b canon.Branch, bucket []resolve.ResolvedPlacement) CellDTO {
+func buildCell(
+	nc *chart.NatalChart,
+	conv convention.Convention,
+	b canon.Branch,
+	bucket []resolve.ResolvedPlacement,
+	markers []chart.MarkerSpan,
+	cycles []CycleDTO,
+) CellDTO {
 	lex := lexicon.Vietnamese
 	seat := nc.Seats[b]
 
@@ -154,16 +203,32 @@ func buildCell(nc *chart.NatalChart, conv convention.Convention, b canon.Branch,
 		IsBodySeat: seat.IsBodySeat,
 		Grid:       GridForBranch(b),
 		Stars:      stars,
-		Markers:    markersForBranch(nc, b, lex),
+		Markers:    markersForBranch(markers, b, lex),
+		Cycles:     cycles,
 	}
 }
 
 func starDTO(rp resolve.ResolvedPlacement, reg registry.StarRegistry, lex lexicon.Lexicon) StarDTO {
-	// Collect natal Tứ Hóa labels for this star in canonical order (Lộc/Quyền/Khoa/Kỵ).
+	// Collect Tứ Hóa labels in stable layer order. Natal labels keep the legacy
+	// unprefixed shape; projected labels include their temporal source.
 	transforms := []string{}
-	for _, t := range []canon.Transform{canon.TransformLoc, canon.TransformQuyen, canon.TransformKhoa, canon.TransformKy} {
-		if rp.Transforms.Has(canon.LayerNatal, t) {
-			transforms = append(transforms, lex.Transform(t))
+	for _, layer := range []canon.SourceLayer{
+		canon.LayerNatal,
+		canon.LayerMajorCycle,
+		canon.LayerAnnual,
+		canon.LayerMonthly,
+		canon.LayerDaily,
+		canon.LayerHourly,
+	} {
+		for _, t := range []canon.Transform{canon.TransformLoc, canon.TransformQuyen, canon.TransformKhoa, canon.TransformKy} {
+			if !rp.Transforms.Has(layer, t) {
+				continue
+			}
+			label := lex.Transform(t)
+			if layer != canon.LayerNatal {
+				label = lex.SourcePrefix(layer) + " " + label
+			}
+			transforms = append(transforms, label)
 		}
 	}
 
@@ -189,15 +254,62 @@ func starDTO(rp resolve.ResolvedPlacement, reg registry.StarRegistry, lex lexico
 	}
 }
 
-func markersForBranch(nc *chart.NatalChart, b canon.Branch, lex lexicon.Lexicon) []MarkerDTO {
-	markers := []MarkerDTO{}
-	for _, m := range nc.Markers {
+func markersForBranch(spans []chart.MarkerSpan, b canon.Branch, lex lexicon.Lexicon) []MarkerDTO {
+	out := []MarkerDTO{}
+	for _, m := range spans {
 		if !m.Affects(b) {
 			continue
 		}
-		markers = append(markers, MarkerDTO{Kind: lex.Marker(m.Kind), Rule: string(m.Rule)})
+		out = append(out, MarkerDTO{Kind: lex.Marker(m.Kind), Rule: string(m.Rule)})
 	}
-	return markers
+	return out
+}
+
+func cycleDTOs(view project.ChartView) []CycleDTO {
+	lex := lexicon.Vietnamese
+	cycles := []CycleDTO{
+		cycleDTO("major", "Đại vận", view.Cycles.Major, lex),
+		cycleDTO("annual", "Lưu niên", view.Cycles.Annual, lex),
+		cycleDTO("minor", "Tiểu hạn", view.Cycles.Minor, lex),
+	}
+	if view.Time.Month != 0 {
+		cycles = append(cycles, cycleDTO("monthly", "Nguyệt hạn", view.Cycles.Monthly, lex))
+	}
+	return cycles
+}
+
+func cycleDTO(kind, label string, c project.CycleOverlay, lex lexicon.Lexicon) CycleDTO {
+	return CycleDTO{
+		Kind:     kind,
+		Label:    label,
+		LayerID:  uint8(c.Layer),
+		Prefix:   lex.SourcePrefix(c.Layer),
+		Palace:   lex.Branch(c.Palace),
+		PalaceID: uint8(c.Palace),
+		Stem:     lex.Stem(c.Stem),
+		Branch:   lex.Branch(c.Branch),
+		BranchID: uint8(c.Branch),
+	}
+}
+
+func cyclesForBranch(cycles []CycleDTO, b canon.Branch) []CycleDTO {
+	out := []CycleDTO{}
+	for _, c := range cycles {
+		if canon.Branch(c.PalaceID) == b {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// PalaceByRole returns the board cell for a requested palace role.
+func PalaceByRole(dto DTO, role canon.PalaceRole) (CellDTO, bool) {
+	for _, cell := range dto.Cells {
+		if cell.RoleID == uint8(role) {
+			return cell, true
+		}
+	}
+	return CellDTO{}, false
 }
 
 // GridForBranch returns the standard square lá số perimeter layout.

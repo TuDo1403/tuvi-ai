@@ -10,6 +10,7 @@ import (
 	"tuvi/internal/core/chart"
 	"tuvi/internal/core/convention"
 	"tuvi/internal/core/lexicon"
+	"tuvi/internal/core/project"
 )
 
 func TestBuildDTOExposesSquareCellsAndStars(t *testing.T) {
@@ -110,4 +111,110 @@ func TestTuHoaAppearsOnBoard(t *testing.T) {
 	require.NotNil(t, liemTrinh, "Liêm Trinh must appear on the board")
 	require.Contains(t, liemTrinh.Transforms, lexicon.Vietnamese.Transform(canon.TransformLoc),
 		"Giáp year: Liêm Trinh must carry Hóa Lộc")
+}
+
+func TestBuildViewExposesProjectedCyclesAndStars(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(22, 5, 1985, 3, 0, false), conv)
+	require.NoError(t, err)
+	time := project.TimeCoord{Year: 2026, Month: 4}
+	view, err := project.Project(nc, time, conv)
+	require.NoError(t, err)
+
+	dto, err := BuildView(nc, time, conv)
+	require.NoError(t, err)
+
+	annual := dto.Cells[view.Cycles.Annual.Palace]
+	require.Contains(t, cycleLabels(annual.Cycles), "Lưu niên")
+	monthly := dto.Cells[view.Cycles.Monthly.Palace]
+	require.Contains(t, cycleLabels(monthly.Cycles), "Nguyệt hạn")
+	require.True(t, containsStarPrefix(dto, "L."), "projected board should include annual flowing stars")
+	require.Equal(t, len(view.Effective), starCount(dto), "projected board should render every effective placement")
+}
+
+func TestBuildViewLabelsProjectedTransformsWithLayerPrefix(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(22, 5, 1985, 3, 0, false), conv)
+	require.NoError(t, err)
+	time := project.TimeCoord{Year: 2026, Month: 4}
+	view, err := project.Project(nc, time, conv)
+	require.NoError(t, err)
+	targetStar, transform := requireFirstAnnualTransform(t, view)
+
+	dto, err := BuildView(nc, time, conv)
+	require.NoError(t, err)
+
+	star := requireStar(t, dto, targetStar)
+	expected := lexicon.Vietnamese.SourcePrefix(canon.LayerAnnual) + " " + lexicon.Vietnamese.Transform(transform)
+	require.Contains(t, star.Transforms, expected)
+}
+
+func TestPalaceByRoleReturnsRequestedCell(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromLunar(15, 6, 1990, false, 12, true), conv)
+	require.NoError(t, err)
+	dto, err := Build(nc, conv)
+	require.NoError(t, err)
+
+	self, ok := PalaceByRole(dto, canon.RoleSelf)
+	require.True(t, ok)
+	require.Equal(t, "Mệnh", self.Role)
+	require.Equal(t, uint8(canon.RoleSelf), self.RoleID)
+	require.False(t, self.Grid == GridCoord{}, "returned cell should preserve board coordinates")
+
+	_, ok = PalaceByRole(dto, canon.PalaceRole(canon.RoleCount))
+	require.False(t, ok)
+}
+
+func cycleLabels(cycles []CycleDTO) []string {
+	labels := make([]string, 0, len(cycles))
+	for _, cycle := range cycles {
+		labels = append(labels, cycle.Label)
+	}
+	return labels
+}
+
+func containsStarPrefix(dto DTO, prefix string) bool {
+	for _, cell := range dto.Cells {
+		for _, star := range cell.Stars {
+			if star.Prefix == prefix {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func starCount(dto DTO) int {
+	count := 0
+	for _, cell := range dto.Cells {
+		count += len(cell.Stars)
+	}
+	return count
+}
+
+func requireFirstAnnualTransform(t *testing.T, view project.ChartView) (canon.StarID, canon.Transform) {
+	t.Helper()
+	for _, rp := range view.Effective {
+		for _, transform := range []canon.Transform{canon.TransformLoc, canon.TransformQuyen, canon.TransformKhoa, canon.TransformKy} {
+			if rp.Transforms.Has(canon.LayerAnnual, transform) {
+				return rp.ID, transform
+			}
+		}
+	}
+	t.Fatal("projected view should include at least one annual transform")
+	return 0, 0
+}
+
+func requireStar(t *testing.T, dto DTO, id canon.StarID) StarDTO {
+	t.Helper()
+	for _, cell := range dto.Cells {
+		for _, star := range cell.Stars {
+			if star.StarID == uint16(id) {
+				return star
+			}
+		}
+	}
+	t.Fatalf("star %d not found", id)
+	return StarDTO{}
 }
