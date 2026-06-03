@@ -101,6 +101,15 @@ func TestMarkers(t *testing.T) {
 	require.NotEmpty(t, lex.Marker(canon.MarkerTriet))
 }
 
+// TestModifiers verifies all real ModifierKind values have non-empty labels;
+// ModifierNone is allowed to be "".
+func TestModifiers(t *testing.T) {
+	require.NotEmpty(t, lex.Modifier(canon.ModifierTuan), "ModifierTuan")
+	require.NotEmpty(t, lex.Modifier(canon.ModifierTriet), "ModifierTriet")
+	require.NotEmpty(t, lex.Modifier(canon.ModifierHoaKy), "ModifierHoaKy")
+	require.Empty(t, lex.Modifier(canon.ModifierNone), "ModifierNone should be empty")
+}
+
 // TestBureaus verifies all 5 real bureaux have non-empty labels;
 // BureauUnknown is allowed to be "".
 func TestBureaus(t *testing.T) {
@@ -147,6 +156,9 @@ func TestSpotValues(t *testing.T) {
 	require.Equal(t, "", lex.SourcePrefix(canon.LayerNatal))
 	require.Equal(t, "Triệt", lex.Marker(canon.MarkerTriet))
 	require.Equal(t, "Tuần", lex.Marker(canon.MarkerTuan))
+	require.Equal(t, "Tuần", lex.Modifier(canon.ModifierTuan))
+	require.Equal(t, "Triệt", lex.Modifier(canon.ModifierTriet))
+	require.Equal(t, "Hóa Kỵ", lex.Modifier(canon.ModifierHoaKy))
 	require.Equal(t, "Âm", lex.Polarity(canon.Yin))
 	require.Equal(t, "Dương", lex.Polarity(canon.Yang))
 	require.Equal(t, "Thuận", lex.Direction(true))

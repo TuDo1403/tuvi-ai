@@ -201,6 +201,21 @@ func (Lexicon) Transform(t canon.Transform) string {
 	}
 }
 
+// Modifier returns the Vietnamese label for a strength modifier kind.
+// ModifierNone and unrecognised values return "".
+func (Lexicon) Modifier(k canon.ModifierKind) string {
+	switch k {
+	case canon.ModifierTuan:
+		return "Tuần"
+	case canon.ModifierTriet:
+		return "Triệt"
+	case canon.ModifierHoaKy:
+		return "Hóa Kỵ"
+	default:
+		return ""
+	}
+}
+
 // Star returns the HanViet anchor name for the star with the given ID from reg.
 // Returns "" if the star is not found in the registry.
 func (Lexicon) Star(reg registry.StarRegistry, id canon.StarID) string {

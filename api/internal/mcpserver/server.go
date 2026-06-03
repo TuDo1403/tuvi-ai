@@ -17,6 +17,7 @@ import (
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/chart"
 	"tuvi/internal/core/convention"
+	"tuvi/internal/core/lexicon"
 )
 
 // Server owns the convention used by all MCP tools.
@@ -187,11 +188,12 @@ func (s *Server) CallTool(ctx context.Context, name string, args map[string]any)
 		set := chart.ViewingSet(branch)
 		cells := make([]board.CellDTO, 0, len(set))
 		branches := make([]string, 0, len(set))
+		lex := lexicon.Vietnamese
 		for _, b := range set {
-			branches = append(branches, board.BranchName(b))
+			branches = append(branches, lex.Branch(b))
 			cells = append(cells, dto.Cells[b])
 		}
-		return jsonResult(ViewingSetPayload{ID: dto.Center.BuildHash, Role: board.RoleName(role), Branch: board.BranchName(branch), Branches: branches, Cells: cells})
+		return jsonResult(ViewingSetPayload{ID: dto.Center.BuildHash, Role: lex.Role(role), Branch: lex.Branch(branch), Branches: branches, Cells: cells})
 	case "relations.get":
 		nc, dto, parsed, err := s.buildBoardWithArgs(args)
 		if err != nil {
@@ -203,13 +205,14 @@ func (s *Server) CallTool(ctx context.Context, name string, args map[string]any)
 		}
 		triad := chart.Triad(branch)
 		left, right := chart.Flanking(branch)
+		lex := lexicon.Vietnamese
 		return jsonResult(RelationsPayload{
 			ID:         dto.Center.BuildHash,
-			Branch:     board.BranchName(branch),
-			Opposition: board.BranchName(chart.Opposition(branch)),
-			Triad:      []string{board.BranchName(triad[0]), board.BranchName(triad[1]), board.BranchName(triad[2])},
-			Harmony:    board.BranchName(chart.Harmony(branch)),
-			Flanking:   []string{board.BranchName(left), board.BranchName(right)},
+			Branch:     lex.Branch(branch),
+			Opposition: lex.Branch(chart.Opposition(branch)),
+			Triad:      []string{lex.Branch(triad[0]), lex.Branch(triad[1]), lex.Branch(triad[2])},
+			Harmony:    lex.Branch(chart.Harmony(branch)),
+			Flanking:   []string{lex.Branch(left), lex.Branch(right)},
 		})
 	default:
 		return CallResult{}, fmt.Errorf("unknown tool %q", name)

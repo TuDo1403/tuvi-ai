@@ -9,6 +9,7 @@ import (
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/chart"
 	"tuvi/internal/core/convention"
+	"tuvi/internal/core/lexicon"
 )
 
 func TestBuildDTOExposesSquareCellsAndStars(t *testing.T) {
@@ -74,4 +75,39 @@ func TestBuildDTOSortsStarsByRegistryOrder(t *testing.T) {
 	require.Equal(t, uint16(canon.StarBacSi), stars[1].StarID)
 	require.Equal(t, "Bác sĩ", stars[1].Name)
 	require.Empty(t, stars[1].Brightness)
+	// New fields present and well-formed even when empty.
+	require.NotNil(t, stars[0].Transforms)
+	require.NotNil(t, stars[0].Modifiers)
+}
+
+// TestTuHoaAppearsOnBoard builds a Giáp Ngọ chart (solar 15 Mar 2014, hour 7 → Giáp year)
+// and verifies that Liêm Trinh carries "Hóa Lộc" in its Transforms slice.
+// Giáp → Liêm Trinh=Hóa Lộc, Phá Quân=Hóa Quyền, Vũ Khúc=Hóa Khoa, Thái Dương=Hóa Kỵ.
+func TestTuHoaAppearsOnBoard(t *testing.T) {
+	conv := convention.CohocVNReference()
+	s := ansao.SubjectFromSolar(15, 3, 2014, 7, 0, true) // Giáp Ngọ year
+	nc, err := ansao.Build(s, conv)
+	require.NoError(t, err)
+	require.Equal(t, canon.StemGiap, nc.Subject.YearStem, "precondition: year stem must be Giáp")
+
+	dto, err := Build(nc, conv)
+	require.NoError(t, err)
+
+	// Find Liêm Trinh across all cells.
+	var liemTrinh *StarDTO
+	for i := range dto.Cells {
+		for j := range dto.Cells[i].Stars {
+			star := &dto.Cells[i].Stars[j]
+			if star.StarID == uint16(canon.StarLiemTrinh) {
+				liemTrinh = star
+				break
+			}
+		}
+		if liemTrinh != nil {
+			break
+		}
+	}
+	require.NotNil(t, liemTrinh, "Liêm Trinh must appear on the board")
+	require.Contains(t, liemTrinh.Transforms, lexicon.Vietnamese.Transform(canon.TransformLoc),
+		"Giáp year: Liêm Trinh must carry Hóa Lộc")
 }
