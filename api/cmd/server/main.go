@@ -1,12 +1,17 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tuvi/internal/apihttp"
 	"tuvi/internal/core/convention"
+	"tuvi/internal/store"
 )
 
 func main() {
@@ -19,9 +24,26 @@ func main() {
 		addr = ":" + port
 	}
 
-	api := apihttp.NewServer(convention.CohocVNReference()).Handler()
+	conv := convention.CohocVNReference()
+	apiServer := apihttp.NewServer(conv)
+	if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		pool, err := pgxpool.New(ctx, databaseURL)
+		if err != nil {
+			log.Fatalf("create postgres pool: %v", err)
+		}
+		if err := pool.Ping(ctx); err != nil {
+			log.Fatalf("ping postgres: %v", err)
+		}
+		defer pool.Close()
+		apiServer = apihttp.NewServerWithStore(conv, store.NewPostgresChartRepository(pool), nil)
+		log.Print("tuvi-ai api using postgres chart store")
+	}
+	api := apiServer.Handler()
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", api)
+	mux.Handle("/metrics", api)
 	mux.Handle("/v1/", api)
 
 	webDir := os.Getenv("TUVI_WEB_DIR")
