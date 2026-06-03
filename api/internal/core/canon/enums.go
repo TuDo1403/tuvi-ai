@@ -148,3 +148,15 @@ const (
 
 // StarID is the registry key for a star (StarDef lives in package registry).
 type StarID uint16
+
+// ModifierKind labels the cause of a strength modifier on a placement.
+// Modifiers are separate from base brightness — they record interpretation-layer
+// effects (voids, afflictions) without folding them into the brightness value.
+type ModifierKind uint8
+
+const (
+	ModifierNone  ModifierKind = iota
+	ModifierTuan               // Tuần void: placement seat falls inside a Tuần span
+	ModifierTriet              // Triệt void: placement seat falls inside a Triệt span
+	ModifierHoaKy              // natal Hóa Kỵ affliction on this star
+)
