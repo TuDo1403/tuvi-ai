@@ -23,4 +23,65 @@ const (
 	StarThienLuong
 	StarThatSat
 	StarPhaQuan
+
+	// Lục sát (six harmful stars) — all Malefic
+	StarKinhDuong
+	StarDaLa
+	StarDiaKhong
+	StarDiaKiep
+	StarHoaTinh
+	StarLinhTinh
+
+	// Phụ/cát tinh (support stars)
+	StarVanXuong
+	StarVanKhuc
+	StarThienKhoi
+	StarThienViet
+	StarTaPhu
+	StarHuuBat
+	StarLocTon
+	StarThienMa
+	StarThienKhong
+	StarCoThan
+	StarQuaTu
+	StarAnQuang
+	StarThienQuy
+	StarTamThai
+	StarBatToa
+	StarTieuHao
+	StarDaiHao
+
+	// Tạp/niên tinh (additional and yearly-cycle stars)
+	StarTuongQuan
+	StarPhucBinh
+	StarThienHinh
+	StarQuocAn
+	StarDaoHoa
+	StarHongLoan
+	StarThienHi
+	StarTangMon
+	StarThienKhoc
+	StarDieuKhach
+	StarTuePha
+	StarThienRieu
+	StarThienY
+	StarThienHu
+	StarPhongCao
+	StarThaiPhu
+	StarThanhLong
+	StarHoaCai
+	StarLongTri
+	StarPhuongCac
+	StarThaiTue
+	StarBachHo
+	StarQuanPhu
+	StarThieuAm
+	StarLongDuc
+	StarTrucPhu
+	StarKiepSat
+	StarPhucDuc
+	StarThienDuc
+	StarNguyetDuc
+	StarThienQuan
+	StarThienPhuc
 )
