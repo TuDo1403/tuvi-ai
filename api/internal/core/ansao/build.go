@@ -10,7 +10,7 @@ import (
 	"tuvi/internal/core/convention"
 )
 
-const engineVersion = "m1d3b-phu-tinh"
+const engineVersion = "m1d3b-tu-hoa"
 
 // SubjectFromSolar builds a Subject from a Gregorian birth (converting to VN lunar).
 // minute is accepted for a future giờ-Tý edge (23:30 vs 00:30) but is not yet used —
@@ -33,7 +33,7 @@ func SubjectFromLunar(lunarDay, lunarMonth, lunarYear int, leap bool, hour int, 
 	}
 }
 
-// Build runs the current natal pipeline: frame, chính tinh, and natal phụ tinh.
+// Build runs the current natal pipeline: frame, chính tinh, natal phụ tinh, and natal Tứ Hóa.
 //
 // It currently always returns a nil error; the error return is reserved for future
 // input validation (e.g. out-of-range LunarMonth), so callers should still check it.
@@ -92,6 +92,10 @@ func Build(s chart.Subject, conv convention.Convention) (*chart.NatalChart, erro
 	placements = append(placements, PlaceMenhThanYearStars(menh, than, s.YearBranch)...)
 	placements = append(placements, PlaceFireBellStars(s.YearBranch, nc.Meta.Forward, s.HourBranch)...)
 	nc.Placements, nc.BySeat = chart.IndexBySeat(placements)
+
+	// Natal Tứ Hóa: the birth-year stem promotes four stars to Hóa Lộc/Quyền/Khoa/Kỵ.
+	// Stored as chart-level transform facts (not on Placement) — see chart.StarTransform.
+	nc.Transforms = NatalTuHoa(s.YearStem)
 
 	// Deterministic fingerprint of (engine version, subject, convention). Uses %+v on
 	// Subject — stable within a release and intentionally breaks on any Subject struct

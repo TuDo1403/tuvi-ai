@@ -58,6 +58,16 @@ func (m MarkerSpan) Affects(b canon.Branch) bool {
 	return m.Seats[0] == b || m.Seats[1] == b
 }
 
+// StarTransform records a transform a chart confers on a specific star. Natal
+// Tứ Hóa lives here rather than on Placement because it is a subject-derived
+// fact, not a registry/convention resolution: the birth-year stem promotes four
+// stars to Hóa Lộc/Quyền/Khoa/Kỵ. Bits are at the LayerNatal layer; a later
+// resolve step merges these with đại-vận/lưu-niên transforms onto placements.
+type StarTransform struct {
+	Star canon.StarID
+	Bits canon.TransformBits
+}
+
 // Bureau is the element class (Cục) that drives Tử Vi placement and đại vận.
 type Bureau uint8
 
@@ -100,6 +110,7 @@ type NatalChart struct {
 	Placements []Placement              // natal only; the sorted output of IndexBySeat (nil == empty chart)
 	BySeat     [canon.BranchCount]Range // offsets into Placements; produced together with it by IndexBySeat
 	Markers    []MarkerSpan
+	Transforms []StarTransform               // natal Tứ Hóa (subject-derived); nil == none
 	RoleAt     [canon.RoleCount]canon.Branch // role → branch (O(1) lookup)
 	BodyAt     canon.Branch
 	BuildHash  [32]byte
