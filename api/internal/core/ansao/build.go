@@ -10,7 +10,7 @@ import (
 	"tuvi/internal/core/convention"
 )
 
-const engineVersion = "m1d1-frame"
+const engineVersion = "m1d3b-phu-tinh"
 
 // SubjectFromSolar builds a Subject from a Gregorian birth (converting to VN lunar).
 // minute is accepted for a future giờ-Tý edge (23:30 vs 00:30) but is not yet used —
@@ -33,8 +33,7 @@ func SubjectFromLunar(lunarDay, lunarMonth, lunarYear int, leap bool, hour int, 
 	}
 }
 
-// Build runs the M1d-1 frame pipeline: polarity/direction, Mệnh/Thân, roles,
-// palace stems + elements, Cục, and đại-hạn start ages. No stars yet.
+// Build runs the current natal pipeline: frame, chính tinh, and natal phụ tinh.
 //
 // It currently always returns a nil error; the error return is reserved for future
 // input validation (e.g. out-of-range LunarMonth), so callers should still check it.
@@ -79,7 +78,20 @@ func Build(s chart.Subject, conv convention.Convention) (*chart.NatalChart, erro
 
 	// chính tinh — reuses cuc (BureauNumber already computed above for đại-hạn)
 	tuvi := TuViPosition(cuc, int(s.LunarDay))
-	nc.Placements, nc.BySeat = chart.IndexBySeat(PlaceChinhTinh(tuvi))
+	placements := PlaceChinhTinh(tuvi)
+	placements = append(placements, PlaceLocTonRing(s.YearStem, nc.Meta.Forward)...)
+	placements = append(placements, PlaceThaiTueRing(s.YearBranch)...)
+	placements = append(placements, PlaceBoundaryRoleStars(nc.RoleAt)...)
+	placements = append(placements, PlaceHourStars(s.HourBranch)...)
+	placements = append(placements, PlaceMonthStars(int(s.LunarMonth))...)
+	placements = append(placements, PlaceStemStars(s.YearStem)...)
+	placements = append(placements, PlaceYearBranchStars(s.YearBranch)...)
+	placements = append(placements, PlaceDayStars(int(s.LunarDay), int(s.LunarMonth), s.HourBranch)...)
+	placements = append(placements, PlaceDauQuan(s.YearBranch, int(s.LunarMonth), s.HourBranch))
+	placements = append(placements, PlaceSecondaryAnchorStars(s.YearBranch, s.HourBranch)...)
+	placements = append(placements, PlaceMenhThanYearStars(menh, than, s.YearBranch)...)
+	placements = append(placements, PlaceFireBellStars(s.YearBranch, nc.Meta.Forward, s.HourBranch)...)
+	nc.Placements, nc.BySeat = chart.IndexBySeat(placements)
 
 	// Deterministic fingerprint of (engine version, subject, convention). Uses %+v on
 	// Subject — stable within a release and intentionally breaks on any Subject struct

@@ -24,13 +24,23 @@ func TestBuildPlacesChinhTinh(t *testing.T) {
 	require.True(t, atMenh[canon.StarTuVi], "Tử Vi at Mệnh")
 	require.True(t, atMenh[canon.StarPhaQuan], "Phá Quân at Mệnh (Tử-Phá conjoin)")
 
-	// all 14 chính tinh placed exactly once, all natal layer
-	count := 0
-	for _, p := range nc.Placements {
-		count++
-		require.Equal(t, canon.LayerNatal, p.Source.Layer)
+	// all 14 chính tinh placed exactly once, all placements are natal layer
+	chinhTinh := map[canon.StarID]bool{
+		canon.StarTuVi: true, canon.StarThienCo: true, canon.StarThaiDuong: true,
+		canon.StarVuKhuc: true, canon.StarThienDong: true, canon.StarLiemTrinh: true,
+		canon.StarThienPhu: true, canon.StarThaiAm: true, canon.StarThamLang: true,
+		canon.StarCuMon: true, canon.StarThienTuong: true, canon.StarThienLuong: true,
+		canon.StarThatSat: true, canon.StarPhaQuan: true,
 	}
-	require.Equal(t, 14, count)
+	seenChinhTinh := map[canon.StarID]bool{}
+	for _, p := range nc.Placements {
+		require.Equal(t, canon.LayerNatal, p.Source.Layer)
+		if chinhTinh[p.ID] {
+			seenChinhTinh[p.ID] = true
+		}
+	}
+	require.Len(t, seenChinhTinh, 14)
+	require.Len(t, nc.Placements, 93)
 }
 
 func TestBuildFrame(t *testing.T) {
