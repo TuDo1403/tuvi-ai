@@ -47,7 +47,9 @@ def fetch(year, month, day, hour, minute, male, solar):
     params = {
         "version": "20211215", "hoten": "X",
         "isDuong": 1 if solar else 0, "isNam": 1 if male else 0,
-        "gio": hour_branch(hour), "ngay": day, "thang": month, "nam": year,
+        # cohoc reads `gio` in its internal indexing where canon = (gio+8)%12,
+        # and for lunar input it uses `gio` (not gioDH); so encode accordingly.
+        "gio": (hour_branch(hour) + 4) % 12, "ngay": day, "thang": month, "nam": year,
         "mau": 1, "luuthaitue": 0, "gioDH": hour, "gioDM": minute,
         "kieuls": 0, "namHan": NAM_HAN, "anTuHoa": 1, "check4Hoa": 1, "checkLuuKhac": 1,
     }
