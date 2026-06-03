@@ -16,20 +16,20 @@ func TestTuViPosition(t *testing.T) {
 func TestPlaceChinhTinh(t *testing.T) {
 	// Tử Vi at Sửu (chart 1) — full 14-star layout incl. all four conjunctions.
 	want := map[canon.StarID]canon.Branch{
-		canon.StarTuVi:      canon.BranchSuu,
-		canon.StarThienCo:   canon.BranchTy,
-		canon.StarThaiDuong: canon.BranchTuat,
-		canon.StarVuKhuc:    canon.BranchDau,
-		canon.StarThienDong: canon.BranchThan,
-		canon.StarLiemTrinh: canon.BranchTi, // Tỵ — with Tham Lang
-		canon.StarThienPhu:  canon.BranchMao,
-		canon.StarThaiAm:    canon.BranchThin,
-		canon.StarThamLang:  canon.BranchTi, // Tỵ — Liêm-Tham conjoin
-		canon.StarCuMon:     canon.BranchNgo,
+		canon.StarTuVi:       canon.BranchSuu,
+		canon.StarThienCo:    canon.BranchTy,
+		canon.StarThaiDuong:  canon.BranchTuat,
+		canon.StarVuKhuc:     canon.BranchDau,
+		canon.StarThienDong:  canon.BranchThan,
+		canon.StarLiemTrinh:  canon.BranchTi, // Tỵ — with Tham Lang
+		canon.StarThienPhu:   canon.BranchMao,
+		canon.StarThaiAm:     canon.BranchThin,
+		canon.StarThamLang:   canon.BranchTi, // Tỵ — Liêm-Tham conjoin
+		canon.StarCuMon:      canon.BranchNgo,
 		canon.StarThienTuong: canon.BranchMui,
 		canon.StarThienLuong: canon.BranchThan, // Đồng-Lương conjoin
-		canon.StarThatSat:   canon.BranchDau,  // Vũ-Sát conjoin
-		canon.StarPhaQuan:   canon.BranchSuu,  // Tử-Phá conjoin
+		canon.StarThatSat:    canon.BranchDau,  // Vũ-Sát conjoin
+		canon.StarPhaQuan:    canon.BranchSuu,  // Tử-Phá conjoin
 	}
 	got := map[canon.StarID]canon.Branch{}
 	for _, p := range PlaceChinhTinh(canon.BranchSuu) {

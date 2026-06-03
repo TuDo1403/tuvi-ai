@@ -15,13 +15,13 @@ func TestNapAmElement(t *testing.T) {
 		branch canon.Branch
 		elem   canon.Element
 	}{
-		{canon.StemGiap, canon.BranchTy, canon.ElementMetal}, // Giáp Tý = Hải Trung Kim
-		{canon.StemBinh, canon.BranchDan, canon.ElementFire}, // Bính Dần = Lư Trung Hỏa
-		{canon.StemMau, canon.BranchThin, canon.ElementWood}, // Mậu Thìn = Đại Lâm Mộc
-		{canon.StemCanh, canon.BranchNgo, canon.ElementEarth},// Canh Ngọ = Lộ Bàng Thổ
-		{canon.StemBinh, canon.BranchTy, canon.ElementWater}, // Bính Tý = Giản Hạ Thủy
-		{canon.StemKy, canon.BranchSuu, canon.ElementFire},   // Kỷ Sửu → Fire (chart Mệnh@Sửu, Hỏa lục)
-		{canon.StemBinh, canon.BranchTuat, canon.ElementEarth},// Bính Tuất → Earth (Thổ ngũ)
+		{canon.StemGiap, canon.BranchTy, canon.ElementMetal},   // Giáp Tý = Hải Trung Kim
+		{canon.StemBinh, canon.BranchDan, canon.ElementFire},   // Bính Dần = Lư Trung Hỏa
+		{canon.StemMau, canon.BranchThin, canon.ElementWood},   // Mậu Thìn = Đại Lâm Mộc
+		{canon.StemCanh, canon.BranchNgo, canon.ElementEarth},  // Canh Ngọ = Lộ Bàng Thổ
+		{canon.StemBinh, canon.BranchTy, canon.ElementWater},   // Bính Tý = Giản Hạ Thủy
+		{canon.StemKy, canon.BranchSuu, canon.ElementFire},     // Kỷ Sửu → Fire (chart Mệnh@Sửu, Hỏa lục)
+		{canon.StemBinh, canon.BranchTuat, canon.ElementEarth}, // Bính Tuất → Earth (Thổ ngũ)
 	}
 	for _, c := range cases {
 		require.Equalf(t, c.elem, NapAmElement(c.stem, c.branch), "napam %d/%d", c.stem, c.branch)

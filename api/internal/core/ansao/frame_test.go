@@ -20,9 +20,9 @@ func TestMenhThan(t *testing.T) {
 func TestPolarityDirection(t *testing.T) {
 	require.Equal(t, canon.Yang, PolarityOf(canon.StemCanh)) // Canh even = dương
 	require.Equal(t, canon.Yin, PolarityOf(canon.StemAt))    // Ất odd = âm
-	require.True(t, Forward(canon.Yang, true))   // Dương Nam = thuận
-	require.True(t, Forward(canon.Yin, false))   // Âm Nữ = thuận
-	require.False(t, Forward(canon.Yang, false)) // Dương Nữ = nghịch
+	require.True(t, Forward(canon.Yang, true))               // Dương Nam = thuận
+	require.True(t, Forward(canon.Yin, false))               // Âm Nữ = thuận
+	require.False(t, Forward(canon.Yang, false))             // Dương Nữ = nghịch
 }
 
 func TestPalaceStem(t *testing.T) {
