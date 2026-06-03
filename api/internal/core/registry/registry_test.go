@@ -10,7 +10,8 @@ import (
 
 func TestClassicChinhTinh(t *testing.T) {
 	r := ClassicVN()
-	require.Equal(t, 14, r.Len())
+	// 14 chính tinh + 55 phụ tinh added in M1c-2
+	require.Equal(t, 69, r.Len())
 
 	tuvi, ok := r.Star(canon.StarTuVi)
 	require.True(t, ok)
