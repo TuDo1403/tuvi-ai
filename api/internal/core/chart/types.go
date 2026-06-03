@@ -6,10 +6,6 @@ package chart
 
 import "tuvi/internal/core/canon"
 
-// RuleID is a stable identifier for the an-sao rule that produced a fact;
-// it is 1:1 with a section of docs/algorithm/an-sao.md (audit / explain).
-type RuleID string
-
 // ConventionID names the convention a chart was built under.
 type ConventionID string
 
@@ -38,7 +34,7 @@ type Placement struct {
 	At     canon.Branch
 	Source SourceRef
 	Flags  PlacementFlags
-	Rule   RuleID
+	Rule   canon.RuleID
 }
 
 // Seat is the permanent skeleton of a palace at a fixed branch position.
@@ -57,7 +53,7 @@ type MarkerSpan struct {
 	Kind   canon.MarkerKind
 	Seats  [2]canon.Branch
 	Source SourceRef
-	Rule   RuleID
+	Rule   canon.RuleID
 }
 
 // Affects reports whether the span touches branch b.
@@ -69,11 +65,12 @@ func (m MarkerSpan) Affects(b canon.Branch) bool {
 type Bureau uint8
 
 const (
-	BureauWater2 Bureau = iota // Thủy nhị cục
-	BureauWood3                // Mộc tam cục
-	BureauMetal4               // Kim tứ cục
-	BureauEarth5               // Thổ ngũ cục
-	BureauFire6                // Hỏa lục cục
+	BureauUnknown Bureau = iota // not yet derived
+	BureauWater2                // Thủy nhị cục
+	BureauWood3                 // Mộc tam cục
+	BureauMetal4                // Kim tứ cục
+	BureauEarth5                // Thổ ngũ cục
+	BureauFire6                 // Hỏa lục cục
 )
 
 // Subject is the birth input in lunar coordinates (solar→lunar is done in
@@ -91,7 +88,7 @@ type Subject struct {
 // NatalMeta holds chart-level derived facts (filled by the an-sao engine later).
 type NatalMeta struct {
 	Polarity canon.Polarity
-	Bureau   Bureau // zero value is BureauWater2; meaningless until the an-sao engine sets it
+	Bureau   Bureau // BureauUnknown until the an-sao engine sets it
 	Forward  bool   // đại hạn direction (thuận) from âm-dương × gender
 }
 

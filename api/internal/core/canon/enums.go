@@ -4,11 +4,12 @@ package canon
 type Element uint8
 
 const (
-	ElementMetal Element = iota // Kim
-	ElementWood                 // Mộc
-	ElementWater                // Thủy
-	ElementFire                 // Hỏa
-	ElementEarth                // Thổ
+	ElementUnknown Element = iota // not yet derived
+	ElementMetal                  // Kim
+	ElementWood                   // Mộc
+	ElementWater                  // Thủy
+	ElementFire                   // Hỏa
+	ElementEarth                  // Thổ
 )
 
 // Polarity is Yin/Yang (Âm/Dương).
@@ -51,16 +52,29 @@ const (
 	StarMisc                    // tạp tinh (miscellaneous)
 )
 
-// Brightness is đắc địa level; BrightUnknown means "not applicable / unset".
+// Brightness is a star's positional độ sáng (đắc địa) level. It is a fixed
+// property of (convention, star, branch) — never altered by role/time/markers.
 type Brightness uint8
 
 const (
-	BrightUnknown    Brightness = iota
-	BrightTemple                // Miếu (M)
-	BrightProsperous            // Vượng (V)
-	BrightGain                  // Đắc (Đ)
-	BrightEven                  // Bình (B)
-	BrightFallen                // Hãm (H)
+	BrightnessInvalid Brightness = iota // table hole — must never resolve (bug guard)
+	BrightnessNone                      // star has no brightness concept
+	BrightnessMieu                      // Miếu (M)
+	BrightnessVuong                     // Vượng (V)
+	BrightnessDac                       // Đắc (Đ)
+	BrightnessBinh                      // Bình (B)
+	BrightnessHam                       // Hãm (H)
+)
+
+// BrightnessRuleKind records how a brightness table was derived (provenance only;
+// the resolved table is always materialized — the kind never drives runtime logic).
+type BrightnessRuleKind uint8
+
+const (
+	BrightnessRuleNone BrightnessRuleKind = iota
+	BrightnessRuleFixedBranchTable
+	BrightnessRuleSolarArc // explainable day arc — Thái Dương
+	BrightnessRuleLunarArc // explainable night arc — Thái Âm
 )
 
 // Transform is one of the Tứ Hóa.
