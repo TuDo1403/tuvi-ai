@@ -10,6 +10,7 @@ import (
 	"tuvi/internal/core/chart"
 	"tuvi/internal/core/convention"
 	"tuvi/internal/core/lexicon"
+	"tuvi/internal/core/registry"
 	"tuvi/internal/core/resolve"
 )
 
@@ -132,7 +133,7 @@ func buildCell(nc *chart.NatalChart, conv convention.Convention, b canon.Branch,
 
 	stars := make([]StarDTO, 0, len(bucket))
 	for _, rp := range bucket {
-		stars = append(stars, starDTO(rp, conv, lex))
+		stars = append(stars, starDTO(rp, conv.Registry, lex))
 	}
 	sort.SliceStable(stars, func(i, j int) bool {
 		if stars[i].Order == stars[j].Order {
@@ -157,7 +158,7 @@ func buildCell(nc *chart.NatalChart, conv convention.Convention, b canon.Branch,
 	}
 }
 
-func starDTO(rp resolve.ResolvedPlacement, conv convention.Convention, lex lexicon.Lexicon) StarDTO {
+func starDTO(rp resolve.ResolvedPlacement, reg registry.StarRegistry, lex lexicon.Lexicon) StarDTO {
 	// Collect natal Tứ Hóa labels for this star in canonical order (Lộc/Quyền/Khoa/Kỵ).
 	transforms := []string{}
 	for _, t := range []canon.Transform{canon.TransformLoc, canon.TransformQuyen, canon.TransformKhoa, canon.TransformKy} {
@@ -177,7 +178,7 @@ func starDTO(rp resolve.ResolvedPlacement, conv convention.Convention, lex lexic
 	return StarDTO{
 		ID:         fmt.Sprintf("star:%d", rp.ID),
 		StarID:     uint16(rp.ID),
-		Name:       lex.Star(conv.Registry, rp.ID),
+		Name:       lex.Star(reg, rp.ID),
 		Prefix:     lex.SourcePrefix(rp.Source.Layer),
 		Brightness: lex.Brightness(rp.Brightness),
 		Class:      lex.Class(rp.Class),
