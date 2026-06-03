@@ -42,7 +42,8 @@ type EffectiveStrength struct {
 type ResolvedPlacement struct {
 	chart.Placement
 	// Brightness is the convention-table base brightness (same value as
-	// Strength.BaseBrightness; provided here for convenient access).
+	// Strength.BaseBrightness; provided here for convenient access). Neither
+	// this nor Strength.BaseBrightness is modified after construction.
 	Brightness canon.Brightness
 	// Strength bundles the base brightness with any interpretation-layer
 	// modifiers (Tuần, Triệt, Hóa Kỵ).

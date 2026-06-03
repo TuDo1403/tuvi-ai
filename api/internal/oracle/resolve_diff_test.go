@@ -70,6 +70,12 @@ func TestResolveDifferential(t *testing.T) {
 				require.Truef(t, ok,
 					"%s: star %d not in resolve output", f.Name, p.Star)
 
+				// Enforce the invariant this comparison relies on: our engine
+				// placed the star on the same branch cohoc did, so rp.Brightness
+				// (computed at rp.At) is comparable to cohoc's (at seat.Branch).
+				require.Equalf(t, seat.Branch, rp.At,
+					"%s: star %d branch drift engine=%v cohoc=%v", f.Name, p.Star, rp.At, seat.Branch)
+
 				require.Equalf(t, cohocBrightness, rp.Brightness,
 					"%s: %s @ branch %d — cohoc=%v resolved=%v",
 					f.Name, p.RawName, seat.Branch, cohocBrightness, rp.Brightness)

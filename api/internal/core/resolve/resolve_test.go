@@ -11,30 +11,6 @@ import (
 	"tuvi/internal/core/resolve"
 )
 
-// giapConv returns the convention and a Giáp-year (2014) natal chart.
-// Giáp → Liêm Trinh=Lộc, Phá Quân=Quyền, Vũ Khúc=Khoa, Thái Dương=Kỵ.
-func giapChart(t *testing.T) (*giapChartData, error) {
-	t.Helper()
-	conv := convention.CohocVNReference()
-	// 15/3/2014 (solar), hour=7 (Thìn), male — Giáp Ngọ year.
-	s := ansao.SubjectFromSolar(15, 3, 2014, 7, 0, true)
-	nc, err := ansao.Build(s, conv)
-	if err != nil {
-		return nil, err
-	}
-	resolved, err := resolve.ResolveChart(nc, conv)
-	if err != nil {
-		return nil, err
-	}
-	return &giapChartData{nc: nc, conv: conv, resolved: resolved}, nil
-}
-
-type giapChartData struct {
-	nc       interface{}
-	conv     convention.Convention
-	resolved []resolve.ResolvedPlacement
-}
-
 func TestResolveChart_Count(t *testing.T) {
 	conv := convention.CohocVNReference()
 	s := ansao.SubjectFromSolar(15, 3, 2014, 7, 0, true)
@@ -198,14 +174,12 @@ func TestResolveChart_TuHoaBits(t *testing.T) {
 		byID[rp.ID] = rp
 	}
 
-	transforms := []canon.Transform{
-		canon.TransformLoc, canon.TransformQuyen, canon.TransformKhoa, canon.TransformKy,
-	}
-	for i, st := range nc.Transforms {
-		tr := transforms[i]
+	// Order-independent: each star's resolved Transforms must equal exactly the
+	// natal transform bits the engine assigned it (no reliance on slice order).
+	for _, st := range nc.Transforms {
 		rp, ok := byID[st.Star]
 		require.Truef(t, ok, "natal transform star %d not in resolved placements", st.Star)
-		require.Truef(t, rp.Transforms.Has(canon.LayerNatal, tr),
-			"star %d: resolved Transforms missing bit for transform %d", st.Star, tr)
+		require.Equalf(t, st.Bits, rp.Transforms,
+			"star %d: resolved Transforms must equal natal transform bits", st.Star)
 	}
 }

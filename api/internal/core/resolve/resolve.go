@@ -65,6 +65,9 @@ func modifiersFor(p chart.Placement, transforms canon.TransformBits, nc *chart.N
 		case canon.MarkerTriet:
 			kind = canon.ModifierTriet
 			note = "Triệt over seat"
+		default:
+			// Unknown marker kind — skip rather than emit a zero-Kind modifier.
+			continue
 		}
 		mods = append(mods, StrengthModifier{
 			Kind:   kind,
