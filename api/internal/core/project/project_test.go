@@ -28,6 +28,50 @@ func TestActiveMajorCycleSelectsSeatByAge(t *testing.T) {
 	}
 }
 
+func TestActiveAnnualCycleUsesLegacyMajorRelativeWalk(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		birth   int
+		startAt func(int) int
+		want    canon.Branch
+	}{
+		{
+			name:    "forward major cycle",
+			birth:   1990,
+			startAt: func(i int) int { return 5 + 10*i },
+			want:    canon.BranchThan,
+		},
+		{
+			name:    "reverse major cycle",
+			birth:   1940,
+			startAt: func(i int) int { return 115 - 10*i },
+			want:    canon.BranchTuat,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			nc := &chart.NatalChart{
+				Subject: chart.Subject{Year: tc.birth},
+			}
+			for i := 0; i < canon.BranchCount; i++ {
+				b := canon.Branch(i)
+				nc.Seats[b] = chart.Seat{
+					Branch:        b,
+					Stem:          canon.Stem(i % canon.StemCount),
+					MajorStartAge: uint8(tc.startAt(i)),
+				}
+			}
+
+			got, err := ActiveAnnualCycle(nc, 2026)
+			require.NoError(t, err)
+
+			require.Equal(t, canon.LayerAnnual, got.Layer)
+			require.Equal(t, tc.want, got.Palace)
+			require.Equal(t, nc.Seats[tc.want].Stem, got.Stem)
+			require.Equal(t, canon.BranchNgo, got.Branch)
+		})
+	}
+}
+
 func TestProjectBuildsProjectedViewAndDoesNotMutateChart(t *testing.T) {
 	conv := convention.CohocVNReference()
 	subject := ansao.SubjectFromSolar(15, 8, 1990, 12, 0, true)
@@ -54,11 +98,10 @@ func TestProjectBuildsProjectedViewAndDoesNotMutateChart(t *testing.T) {
 
 	wantMajor, err := ActiveMajorCycle(nc, 2026-subject.Year+1)
 	require.NoError(t, err)
+	wantAnnual, err := ActiveAnnualCycle(nc, 2026)
+	require.NoError(t, err)
 	require.Equal(t, wantMajor, view.Cycles.Major)
-	require.Equal(t, canon.LayerAnnual, view.Cycles.Annual.Layer)
-	require.Equal(t, canon.BranchNgo, view.Cycles.Annual.Palace)
-	require.Equal(t, canon.StemBinh, view.Cycles.Annual.Stem)
-	require.Equal(t, canon.BranchNgo, view.Cycles.Annual.Branch)
+	require.Equal(t, wantAnnual, view.Cycles.Annual)
 	require.Equal(t, canon.LayerAnnual, view.Cycles.Minor.Layer)
 	require.Equal(t, canon.BranchThin, view.Cycles.Minor.Palace)
 	require.Equal(t, canon.BranchNgo, view.Cycles.Minor.Branch)

@@ -65,6 +65,48 @@ func ActiveMajorCycle(nc *chart.NatalChart, age int) (CycleOverlay, error) {
 	return CycleOverlay{}, fmt.Errorf("project: no active major cycle for age %d", age)
 }
 
+func ActiveAnnualCycle(nc *chart.NatalChart, year int) (CycleOverlay, error) {
+	if nc == nil {
+		return CycleOverlay{}, fmt.Errorf("project: nil natal chart")
+	}
+	if year <= 0 {
+		return CycleOverlay{}, fmt.Errorf("project: missing projection year")
+	}
+	if nc.Subject.Year <= 0 {
+		return CycleOverlay{}, fmt.Errorf("project: missing subject year")
+	}
+
+	age := year - nc.Subject.Year + 1
+	major, err := ActiveMajorCycle(nc, age)
+	if err != nil {
+		return CycleOverlay{}, err
+	}
+
+	palace := major.Palace
+	step := age - int(nc.Seats[palace].MajorStartAge)
+	if step > 0 {
+		palace = palace.Add(6)
+	}
+	if step > 1 {
+		direction := 1
+		if nc.Seats[palace.Add(1)].MajorStartAge < nc.Seats[palace].MajorStartAge {
+			direction = -1
+		}
+		palace = palace.Add(-direction)
+		for i := 2; i < step; i++ {
+			palace = palace.Add(direction)
+		}
+	}
+
+	_, yearBranch := calendar.YearStemBranch(year)
+	return CycleOverlay{
+		Layer:  canon.LayerAnnual,
+		Palace: palace,
+		Stem:   nc.Seats[palace].Stem,
+		Branch: yearBranch,
+	}, nil
+}
+
 func ActiveMinorCycle(nc *chart.NatalChart, year int) (CycleOverlay, error) {
 	if nc == nil {
 		return CycleOverlay{}, fmt.Errorf("project: nil natal chart")
@@ -117,6 +159,22 @@ func ActiveMonthlyCycle(nc *chart.NatalChart, year int, month uint8) (CycleOverl
 	}, nil
 }
 
+func NatalView(nc *chart.NatalChart, conv convention.Convention) (ChartView, error) {
+	if nc == nil {
+		return ChartView{}, fmt.Errorf("project: nil natal chart")
+	}
+	effective, err := resolve.ResolveChart(nc, conv)
+	if err != nil {
+		return ChartView{}, err
+	}
+	return ChartView{
+		Natal:     nc,
+		Effective: effective,
+		BySeat:    nc.BySeat,
+		Markers:   nc.Markers,
+	}, nil
+}
+
 func Project(nc *chart.NatalChart, t TimeCoord, conv convention.Convention) (ChartView, error) {
 	if nc == nil {
 		return ChartView{}, fmt.Errorf("project: nil natal chart")
@@ -143,12 +201,9 @@ func Project(nc *chart.NatalChart, t TimeCoord, conv convention.Convention) (Cha
 			return ChartView{}, err
 		}
 	}
-	yearStem, yearBranch := calendar.YearStemBranch(t.Year)
-	annual := CycleOverlay{
-		Layer:  canon.LayerAnnual,
-		Palace: yearBranch,
-		Stem:   yearStem,
-		Branch: yearBranch,
+	annual, err := ActiveAnnualCycle(nc, t.Year)
+	if err != nil {
+		return ChartView{}, err
 	}
 
 	placements := make([]chart.Placement, 0, len(nc.Placements)+24)
