@@ -6,588 +6,612 @@
 <title>Lá Số Tử Vi · Thiên Quan Đài</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Be+Vietnam+Pro:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Be+Vietnam+Pro:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
 :root{
-  --void:#07070d; --void-2:#0c0c17; --panel:rgba(20,20,34,.55); --panel-2:rgba(28,28,46,.6);
-  --line:rgba(200,160,78,.22); --line-bright:rgba(216,181,102,.55);
+  --void:#07070d; --void-2:#0c0c17; --panel:rgba(20,20,34,.55); --panel-2:rgba(28,28,46,.65);
+  --line:rgba(200,160,78,.20); --line-bright:rgba(216,181,102,.5);
   --brass:#d8b566; --brass-dim:#9a8246; --amethyst:#8b5cf6; --amethyst-2:#a78bfa;
-  --paper:#ece3cf; --mist:#9aa0b5; --faint:#5f6480;
-  /* ngũ hành */
-  --kim:#e7e0c4; --moc:#5fd2a0; --thuy:#5aa9e6; --hoa:#ff6f6f; --tho:#e0ad5e;
-  /* tứ hóa */
+  --paper:#efe7d4; --mist:#9aa0b5; --faint:#5f6480;
+  --kim:#e7e0c4; --moc:#63d6a4; --thuy:#62acec; --hoa:#ff7a7a; --tho:#e3b063;
   --loc:#34d399; --quyen:#b59cff; --khoa:#46c2ff; --ky:#fb6f88;
-  --r:18px;
+  --good:#bfe9cf; --bad:#ff8f9d;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{
-  margin:0; background:var(--void); color:var(--paper);
+body{margin:0; background:var(--void); color:var(--paper);
   font-family:"Be Vietnam Pro",system-ui,sans-serif; font-weight:300;
-  overflow-x:auto; overflow-y:hidden; letter-spacing:.01em;
-  -webkit-font-smoothing:antialiased;
-}
-/* ---------- cosmic backdrop ---------- */
+  overflow-x:auto; overflow-y:hidden; letter-spacing:.01em; -webkit-font-smoothing:antialiased;}
 .sky{position:fixed; inset:0; z-index:-3; background:
-  radial-gradient(1200px 800px at 72% 18%, rgba(124,58,237,.18), transparent 60%),
-  radial-gradient(900px 700px at 18% 82%, rgba(40,80,160,.16), transparent 60%),
-  radial-gradient(600px 600px at 50% 50%, rgba(216,181,102,.05), transparent 70%),
+  radial-gradient(1200px 820px at 72% 16%, rgba(124,58,237,.17), transparent 60%),
+  radial-gradient(900px 700px at 16% 84%, rgba(40,80,160,.15), transparent 60%),
+  radial-gradient(700px 600px at 50% 50%, rgba(216,181,102,.045), transparent 70%),
   linear-gradient(180deg,#08080f,#06060c 60%,#040409);}
-.stars{position:fixed; inset:0; z-index:-2; opacity:.9;
+.starfield{position:fixed; inset:0; z-index:-2; opacity:.85;
   background-image:
-   radial-gradient(1.4px 1.4px at 20% 30%, #fff7, transparent),
-   radial-gradient(1.2px 1.2px at 70% 65%, #fff5, transparent),
-   radial-gradient(1.6px 1.6px at 40% 80%, #fff6, transparent),
-   radial-gradient(1px 1px at 85% 25%, #fff4, transparent),
-   radial-gradient(1.3px 1.3px at 55% 15%, #cbb6ff7a, transparent),
-   radial-gradient(1px 1px at 12% 60%, #9fc6ff66, transparent),
-   radial-gradient(1.5px 1.5px at 90% 78%, #fff5, transparent);
-  background-repeat:repeat; background-size:520px 520px; animation:drift 120s linear infinite;}
-.grain{position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.05; mix-blend-mode:overlay;
+   radial-gradient(1.4px 1.4px at 20% 30%,#fff7,transparent),radial-gradient(1.2px 1.2px at 70% 65%,#fff5,transparent),
+   radial-gradient(1.6px 1.6px at 40% 80%,#fff6,transparent),radial-gradient(1px 1px at 85% 25%,#fff4,transparent),
+   radial-gradient(1.3px 1.3px at 55% 15%,#cbb6ff7a,transparent),radial-gradient(1px 1px at 12% 60%,#9fc6ff66,transparent),
+   radial-gradient(1.5px 1.5px at 90% 78%,#fff5,transparent);
+  background-repeat:repeat; background-size:520px 520px; animation:drift 140s linear infinite;}
+.grain{position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.045; mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");}
 @keyframes drift{to{background-position:520px 260px}}
 
-/* ---------- shell ---------- */
-.app{display:grid; grid-template-columns:300px 1fr 360px; grid-template-rows:1fr auto;
-  height:100vh; gap:0; min-width:1120px;}
-.rail{grid-column:1; grid-row:1/3; border-right:1px solid var(--line); padding:26px 22px; overflow:auto; backdrop-filter:blur(6px);}
-.stage{grid-column:2; grid-row:1; position:relative; display:grid; place-items:center; padding:24px; min-width:0; min-height:0;}
+.app{display:grid; grid-template-columns:296px 1fr 372px; grid-template-rows:1fr auto; height:100vh; min-width:1180px;}
+.rail{grid-column:1; grid-row:1/3; border-right:1px solid var(--line); padding:24px 22px; overflow:auto; backdrop-filter:blur(6px);}
+.stage{grid-column:2; grid-row:1; position:relative; display:grid; place-items:center; padding:22px; min-width:0; min-height:0;}
 .aside{grid-column:3; grid-row:1/3; border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; backdrop-filter:blur(6px);}
 .scrubber{grid-column:2; grid-row:2;}
 
-/* ---------- rail ---------- */
-.brandmark{display:flex; align-items:center; gap:12px; margin-bottom:4px;}
-.brandmark .seal{width:38px;height:38px;flex:0 0 auto}
-.brand{font-family:"Cormorant Garamond",serif; font-size:13px; letter-spacing:.42em; text-transform:uppercase;
-  color:var(--brass); font-weight:600;}
-.brand small{display:block; font-family:"Be Vietnam Pro"; letter-spacing:.06em; text-transform:none;
-  color:var(--faint); font-size:10px; margin-top:3px}
-.rail h2{font-family:"Cormorant Garamond",serif; font-weight:500; font-size:30px; line-height:1.05;
-  margin:26px 0 2px; color:var(--paper);}
-.rail .who{color:var(--mist); font-size:13px; margin-bottom:20px}
-.meta{display:grid; grid-template-columns:auto 1fr; gap:9px 14px; font-size:12.5px; margin:18px 0 22px;}
+/* rail */
+.brandmark{display:flex; align-items:center; gap:12px}
+.brandmark .seal{width:36px;height:36px;flex:0 0 auto}
+.brand{font-family:"Cormorant Garamond",serif; font-size:12.5px; letter-spacing:.4em; text-transform:uppercase; color:var(--brass); font-weight:600}
+.brand small{display:block; font-family:"Be Vietnam Pro"; letter-spacing:.05em; text-transform:none; color:var(--faint); font-size:9.5px; margin-top:3px}
+.rail h2{font-family:"Cormorant Garamond",serif; font-weight:500; font-size:29px; line-height:1.05; margin:24px 0 2px}
+.rail .who{color:var(--mist); font-size:12.5px; margin-bottom:16px}
+.meta{display:grid; grid-template-columns:auto 1fr; gap:8px 14px; font-size:12px; margin:14px 0 18px}
 .meta dt{color:var(--faint); font-weight:300}
-.meta dd{margin:0; color:var(--paper); font-weight:400; text-align:right; font-family:"IBM Plex Mono",monospace; font-size:12px}
-.meta dd .vi{font-family:"Be Vietnam Pro"}
-.divider{height:1px; background:linear-gradient(90deg,transparent,var(--line-bright),transparent); margin:18px 0}
-.legend{font-size:11px; color:var(--mist); line-height:2}
-.legend .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:middle}
-.viewtabs{display:flex; gap:6px; margin-top:10px}
-.viewtabs button{flex:1; background:var(--panel); border:1px solid var(--line); color:var(--mist);
-  padding:9px; border-radius:11px; font-family:"Be Vietnam Pro"; font-size:12px; cursor:pointer; transition:.25s}
+.meta dd{margin:0; text-align:right; font-family:"IBM Plex Mono",monospace; font-size:11.5px}
+.meta dd.vi{font-family:"Be Vietnam Pro"; color:var(--paper)}
+.divider{height:1px; background:linear-gradient(90deg,transparent,var(--line-bright),transparent); margin:16px 0}
+.legend{font-size:11px; color:var(--mist); line-height:1.95}
+.legend .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.legend .col{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.viewtabs{display:flex; gap:6px; margin-top:8px}
+.viewtabs button{flex:1; background:var(--panel); border:1px solid var(--line); color:var(--mist); padding:9px; border-radius:10px; font-family:"Be Vietnam Pro"; font-size:12px; cursor:pointer; transition:.25s}
 .viewtabs button.on{color:var(--void); background:linear-gradient(180deg,var(--brass),var(--brass-dim)); border-color:transparent; font-weight:500}
 .viewtabs button:hover:not(.on){color:var(--paper); border-color:var(--line-bright)}
 
-/* ---------- board ---------- */
-.board-wrap{position:relative; width:min(72vh,720px); aspect-ratio:1; }
-.board{position:absolute; inset:0; display:grid;
-  grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); gap:0;
+/* board */
+.board-wrap{position:relative; width:min(74vh,760px); aspect-ratio:1}
+.board{position:absolute; inset:0; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr);
   border:1px solid var(--line-bright); border-radius:10px; overflow:hidden;
-  box-shadow:0 0 0 1px rgba(216,181,102,.08), 0 30px 120px -30px rgba(124,58,237,.35), inset 0 0 90px rgba(0,0,0,.6);}
-.cell{position:relative; border:.5px solid var(--line); padding:7px 9px 8px; overflow:hidden;
-  background:radial-gradient(120% 120% at 50% 0%, rgba(40,38,64,.35), rgba(8,8,16,.5));
-  display:flex; flex-direction:column; min-width:0; cursor:pointer;
-  transition:background .35s, box-shadow .35s, transform .35s;}
-.cell:hover{background:radial-gradient(120% 120% at 50% 0%, rgba(70,58,110,.5), rgba(12,10,24,.55));
-  box-shadow:inset 0 0 0 1px var(--line-bright), inset 0 0 40px rgba(124,58,237,.18); z-index:3}
-.cell.dim{opacity:.32; filter:saturate(.5)}
-.cell.lit{box-shadow:inset 0 0 0 1px var(--amethyst), inset 0 0 46px rgba(139,92,246,.22); opacity:1; filter:none}
-.cell.menh{background:radial-gradient(120% 120% at 50% 0%, rgba(108,72,160,.4), rgba(14,10,26,.6));}
-.cell.than-seat::after{content:"THÂN"; position:absolute; top:7px; right:9px; font-size:8px; letter-spacing:.2em;
-  color:var(--amethyst-2); font-family:"IBM Plex Mono"}
-.cell.major::before{content:""; position:absolute; inset:3px; border:1px solid var(--brass); border-radius:7px;
-  opacity:0; box-shadow:0 0 20px rgba(216,181,102,.45),inset 0 0 18px rgba(216,181,102,.18);
-  animation:ringpulse 2.6s ease-in-out infinite; transition:opacity .5s}
-.cell.major.show-major::before{opacity:.9}
-@keyframes ringpulse{0%,100%{opacity:.55}50%{opacity:.95}}
+  box-shadow:0 0 0 1px rgba(216,181,102,.07), 0 30px 120px -30px rgba(124,58,237,.32), inset 0 0 90px rgba(0,0,0,.55);}
+.cell{position:relative; border:.5px solid var(--line); padding:6px 7px 5px; overflow:hidden; cursor:pointer;
+  background:radial-gradient(120% 120% at 50% 0%, rgba(38,36,60,.32), rgba(8,8,16,.46));
+  display:flex; flex-direction:column; min-width:0; transition:background .3s, box-shadow .3s, opacity .35s, filter .35s;}
+.cell:hover{box-shadow:inset 0 0 0 1px var(--line-bright), inset 0 0 36px rgba(124,58,237,.15); z-index:3}
+.cell.dim{opacity:.6; filter:saturate(.7) brightness(.82)}
+.cell.kin{box-shadow:inset 0 0 0 1px rgba(216,181,102,.55), inset 0 0 40px rgba(216,181,102,.12)}
+.cell.menh.kin,.cell.lit{box-shadow:inset 0 0 0 1.5px var(--amethyst), inset 0 0 50px rgba(139,92,246,.22)}
+.cell.menh{background:radial-gradient(120% 120% at 50% 0%, rgba(96,64,150,.34), rgba(14,10,26,.5))}
+.cell.major-cyc::before{content:""; position:absolute; inset:2.5px; border:1px solid var(--brass); border-radius:7px;
+  box-shadow:0 0 18px rgba(216,181,102,.4),inset 0 0 14px rgba(216,181,102,.14); animation:ringpulse 2.8s ease-in-out infinite; pointer-events:none}
+@keyframes ringpulse{0%,100%{opacity:.5}50%{opacity:.95}}
 
-.chead{display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin-bottom:5px;}
-.role{font-family:"Cormorant Garamond",serif; font-size:17px; font-weight:600; color:var(--paper); line-height:1}
-.branch{font-family:"IBM Plex Mono"; font-size:9.5px; color:var(--brass); letter-spacing:.08em}
-.csub{font-family:"IBM Plex Mono"; font-size:8.5px; color:var(--faint); margin:-2px 0 4px; letter-spacing:.04em}
+.chead{display:flex; align-items:baseline; justify-content:space-between; gap:5px}
+.role{font-family:"Cormorant Garamond",serif; font-size:16px; font-weight:600; line-height:1}
+.cell.menh .role{color:#e9defc}
+.branch{font-family:"IBM Plex Mono"; font-size:9px; color:var(--brass); letter-spacing:.06em}
+.csub{font-family:"IBM Plex Mono"; font-size:8px; color:var(--faint); margin:1px 0 3px; letter-spacing:.03em}
 .csub .age{color:var(--brass-dim)}
-.stars{position:static; display:flex; flex-direction:column; gap:0; overflow:hidden; flex:1; background:none;
-  -webkit-mask-image:linear-gradient(180deg,#000 92%,transparent); mask-image:linear-gradient(180deg,#000 92%,transparent)}
-.star{display:flex; align-items:center; gap:5px; font-size:11px; line-height:1.26; white-space:nowrap;
-  opacity:0; transform:translateY(3px); animation:ignite .5s forwards;}
-.star .nm{color:var(--el,#cfd3e6); font-weight:400}
-.star.major .nm{font-weight:600; font-size:11.5px; text-shadow:0 0 var(--lum,4px) var(--el,#fff)}
-.star.minor .nm{color:#aab; font-weight:300; font-size:10px}
-.star .b{font-family:"IBM Plex Mono"; font-size:7.5px; color:var(--brass); border:.5px solid var(--line);
-  border-radius:3px; padding:0 2px; line-height:1.5}
-.star .hoa{font-size:7.5px; font-weight:600; padding:0 3px; border-radius:3px; letter-spacing:.02em}
+/* chính tinh = a distinct, larger section */
+.chinh{display:flex; flex-wrap:wrap; gap:1px 12px; margin:1px 0 5px; padding-bottom:5px; border-bottom:1px solid rgba(200,160,78,.18)}
+.chinh .star{font-size:13.5px}
+.chinh .star .nm{font-weight:600; letter-spacing:.005em; text-shadow:0 0 var(--lum,4px) var(--el,#fff)}
+.chinh:empty{display:none}
+.cols{flex:1; display:grid; grid-template-columns:1fr 1fr; gap:0; overflow:hidden; min-height:0;
+  -webkit-mask-image:linear-gradient(180deg,#000 86%,transparent); mask-image:linear-gradient(180deg,#000 86%,transparent)}
+.col{display:flex; flex-direction:column; min-width:0}
+.col.bad{border-left:.5px solid rgba(200,160,78,.12); padding-left:7px; margin-left:6px}
+.col .star{font-size:9.5px; line-height:1.5}
+.star{display:flex; align-items:baseline; gap:4px; font-size:10px; line-height:1.42; white-space:nowrap; position:relative;
+  opacity:0; transform:translateY(2px); animation:ignite .5s forwards}
+.star .nm{color:var(--el,#cfd3e6)}            /* colour = ngũ hành element */
 .star.flow .nm{font-style:italic; opacity:.92}
-.star .pfx{font-family:"IBM Plex Mono"; font-size:8px; color:var(--amethyst-2)}
+.star .b,.star .hoa,.star .pfx{flex:0 0 auto}
+.star .pfx{font-family:"IBM Plex Mono"; font-size:7.5px; color:var(--amethyst-2)}
+.star .b{font-family:"IBM Plex Mono"; font-size:7px; color:var(--brass); opacity:.85}
+.star .hoa{font-size:7px; font-weight:600; padding:0 2px; border-radius:2px}
+.star.moving{transition:transform .8s cubic-bezier(.7,.02,.2,1)}
 @keyframes ignite{to{opacity:1; transform:none}}
-.star.moving{transition:transform .85s cubic-bezier(.7,.02,.2,1)}
+.star:hover .nm{text-shadow:0 0 10px var(--el,#fff)}
+.star:hover::after{content:attr(data-tip); position:absolute; left:0; top:calc(100% + 2px); z-index:40;
+  background:rgba(12,10,24,.98); border:1px solid var(--line-bright); color:var(--paper); font-size:10px;
+  padding:5px 9px; border-radius:8px; white-space:nowrap; pointer-events:none; box-shadow:0 10px 34px rgba(0,0,0,.6)}
+.cfoot{display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:2px; border-top:.5px solid rgba(200,160,78,.1)}
+.cfoot .ls{font-family:"Cormorant Garamond"; font-size:10.5px; color:var(--brass-dim); font-style:italic}
+.cfoot .cyc{font-family:"IBM Plex Mono"; font-size:7.5px; color:var(--amethyst-2); letter-spacing:.04em}
 
-/* eclipse veil for tuần/triệt */
-.veil{position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .5s;
-  background:repeating-linear-gradient(135deg, rgba(10,8,20,.0) 0 9px, rgba(80,30,60,.28) 9px 11px);}
-.cell.veiled .veil{opacity:1}
-.veil-tag{position:absolute; bottom:6px; left:9px; font-size:8px; letter-spacing:.18em; font-family:"IBM Plex Mono";
-  color:var(--ky); opacity:.85}
-
-/* ---------- center core (thiên bàn) ---------- */
-.core{grid-column:2/4; grid-row:2/4; position:relative; display:flex; flex-direction:column;
-  align-items:center; justify-content:center; text-align:center; gap:2px; padding:14px;
-  background:radial-gradient(circle at 50% 45%, rgba(30,24,54,.5), rgba(8,8,16,.2)); border:.5px solid var(--line);}
-.core .armilla{position:absolute; width:200px;height:200px; opacity:.2; animation:spin 80s linear infinite}
+/* core */
+.core{grid-column:2/4; grid-row:2/4; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; gap:1px; padding:12px; background:radial-gradient(circle at 50% 45%, rgba(28,22,52,.5), rgba(8,8,16,.15)); border:.5px solid var(--line)}
+.core .armilla{position:absolute; width:210px;height:210px; opacity:.18; animation:spin 90s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.core .title{font-family:"Cormorant Garamond",serif; font-weight:600; letter-spacing:.12em; font-size:15px; color:var(--brass);}
-.core .yr{font-family:"Cormorant Garamond",serif; font-size:42px; font-weight:500; color:var(--paper); line-height:1; margin-top:6px;
-  text-shadow:0 0 30px rgba(139,92,246,.4)}
-.core .yrcc{font-family:"IBM Plex Mono"; font-size:12px; color:var(--amethyst-2); letter-spacing:.1em; margin-top:2px}
-.core .cuc{color:var(--mist); font-size:12px; margin-top:10px}
-.core .han{margin-top:10px; font-size:11px; color:var(--faint); font-family:"IBM Plex Mono"}
+.core .title{font-family:"Cormorant Garamond"; font-weight:600; letter-spacing:.12em; font-size:14px; color:var(--brass)}
+.core .yr{font-family:"Cormorant Garamond"; font-size:40px; font-weight:500; line-height:1; margin-top:5px; text-shadow:0 0 28px rgba(139,92,246,.4)}
+.core .yrcc{font-family:"IBM Plex Mono"; font-size:11.5px; color:var(--amethyst-2); letter-spacing:.08em; margin-top:2px}
+.core .cuc{color:var(--mist); font-size:11.5px; margin-top:9px}
+.core .han{margin-top:8px; font-size:10.5px; color:var(--faint); font-family:"IBM Plex Mono"; line-height:1.8}
 .core .han b{color:var(--brass)}
 
-/* aspect overlay */
+/* aspects overlay */
 .aspects{position:absolute; inset:0; pointer-events:none; z-index:4; overflow:visible}
-.aspects line, .aspects polygon{opacity:0; transition:opacity .4s}
-.aspects.on line, .aspects.on polygon{opacity:1}
-.aspects .trine{stroke:rgba(216,181,102,.55); stroke-width:1.2; stroke-dasharray:3 4;
-  filter:drop-shadow(0 0 4px rgba(216,181,102,.5)); animation:dash 18s linear infinite}
-.aspects .opp{stroke:rgba(251,111,136,.7); stroke-width:1.4; filter:drop-shadow(0 0 5px rgba(251,111,136,.5))}
-.aspects .tri-fill{fill:rgba(139,92,246,.06); stroke:none}
+.aspects line,.aspects polygon{opacity:0; transition:opacity .4s}
+.aspects.on line,.aspects.on polygon{opacity:1}
+.aspects .trine{stroke:rgba(216,181,102,.5); stroke-width:1.1; stroke-dasharray:3 4; filter:drop-shadow(0 0 4px rgba(216,181,102,.45)); animation:dash 20s linear infinite}
+.aspects .opp{stroke:rgba(251,111,136,.65); stroke-width:1.3; filter:drop-shadow(0 0 5px rgba(251,111,136,.45))}
+.aspects .tri-fill{fill:rgba(139,92,246,.05); stroke:none}
 @keyframes dash{to{stroke-dashoffset:-100}}
 
-/* ---------- graph (constellation) ---------- */
+/* tuần/triệt edge markers */
+.markers{position:absolute; inset:0; pointer-events:none; z-index:6}
+.mk{position:absolute; transform:translate(-50%,-50%); font-family:"IBM Plex Mono"; font-size:9px; letter-spacing:.12em;
+  color:#fff; background:linear-gradient(180deg, rgba(40,16,30,.95), rgba(20,8,18,.95)); border:1px solid var(--ky);
+  padding:3px 8px; border-radius:4px; box-shadow:0 0 16px rgba(251,111,136,.4); white-space:nowrap}
+.mk.tuan{color:#ffd; border-color:var(--brass); box-shadow:0 0 16px rgba(216,181,102,.4); background:linear-gradient(180deg,rgba(40,32,12,.95),rgba(20,16,8,.95))}
+
+/* graph */
 .graph{position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity .5s}
 .graph.on{opacity:1; pointer-events:auto}
 .board.off{opacity:0; pointer-events:none; transition:opacity .4s}
-.gnode circle{fill:rgba(20,18,38,.9); stroke:var(--line-bright); stroke-width:1.2; transition:.3s}
+.gnode circle{fill:rgba(20,18,38,.92); stroke:var(--line-bright); stroke-width:1.1; transition:.3s}
 .gnode:hover circle{stroke:var(--amethyst); fill:rgba(50,38,86,.95)}
 .gnode text{fill:var(--paper); font-family:"Cormorant Garamond"; font-size:13px; text-anchor:middle}
 .gnode .gb{fill:var(--brass); font-family:"IBM Plex Mono"; font-size:8px}
-.gedge{stroke-width:1; fill:none}
-.gedge.trine{stroke:rgba(216,181,102,.3)} .gedge.opp{stroke:rgba(251,111,136,.4)} .gedge.hop{stroke:rgba(90,169,230,.3)}
+.gedge{fill:none} .gedge.trine{stroke:rgba(216,181,102,.28)} .gedge.opp{stroke:rgba(251,111,136,.35)}
 
-/* ---------- aside (focus + agent) ---------- */
-.aside .ahead{padding:22px 22px 14px; border-bottom:1px solid var(--line)}
-.aside .ahead .k{font-family:"IBM Plex Mono"; font-size:10px; letter-spacing:.2em; color:var(--brass)}
-.aside .ahead .r{font-family:"Cormorant Garamond"; font-size:30px; font-weight:500; line-height:1.05; margin-top:4px}
-.aside .ahead .r small{font-size:14px;color:var(--mist);font-family:"Be Vietnam Pro"}
-.aside .body{flex:1; overflow:auto; padding:18px 22px; min-height:0}
-.tier1{font-size:13px; line-height:1.7; color:var(--mist)}
-.tier1 b{color:var(--paper); font-weight:500}
-.chips{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 18px}
-.chip{font-size:11px; padding:4px 9px; border-radius:20px; border:1px solid var(--line); color:var(--paper); background:var(--panel)}
-.chip.hoa-loc{color:var(--loc); border-color:rgba(52,211,153,.4)} .chip.hoa-quyen{color:var(--quyen);border-color:rgba(181,156,255,.4)}
+/* aside */
+.aside .ahead{padding:20px 22px 13px; border-bottom:1px solid var(--line)}
+.aside .ahead .k{font-family:"IBM Plex Mono"; font-size:9.5px; letter-spacing:.2em; color:var(--brass)}
+.aside .ahead .r{font-family:"Cormorant Garamond"; font-size:28px; font-weight:500; line-height:1.05; margin-top:3px}
+.aside .ahead .r small{font-size:13px;color:var(--mist);font-family:"Be Vietnam Pro"}
+.aside .body{flex:1; overflow:auto; padding:16px 22px; min-height:0}
+.tier1{font-size:12.5px; line-height:1.7; color:var(--mist)} .tier1 b{color:var(--paper); font-weight:500}
+.chips{display:flex; flex-wrap:wrap; gap:5px; margin:11px 0 16px}
+.chip{font-size:10.5px; padding:3px 8px; border-radius:18px; border:1px solid var(--line); background:var(--panel)}
+.chip.hoa-loc{color:var(--loc);border-color:rgba(52,211,153,.4)} .chip.hoa-quyen{color:var(--quyen);border-color:rgba(181,156,255,.4)}
 .chip.hoa-khoa{color:var(--khoa);border-color:rgba(70,194,255,.4)} .chip.hoa-ky{color:var(--ky);border-color:rgba(251,111,136,.4)}
-
-.analyze{width:100%; margin-top:6px; padding:12px; border-radius:13px; cursor:pointer;
-  background:linear-gradient(180deg, rgba(139,92,246,.22), rgba(139,92,246,.08));
-  border:1px solid rgba(139,92,246,.4); color:var(--amethyst-2); font-family:"Be Vietnam Pro"; font-size:13px;
-  transition:.25s; display:flex; align-items:center; justify-content:center; gap:8px}
-.analyze:hover{background:linear-gradient(180deg, rgba(139,92,246,.34), rgba(139,92,246,.14)); color:#fff}
-
-/* agent thinking thread */
-.think{margin-top:18px; display:none}
-.think.on{display:block}
-.thinking-row{display:flex; gap:10px; font-size:12px; color:var(--faint); margin-bottom:9px; align-items:flex-start;
-  opacity:0; animation:ignite .4s forwards}
-.thinking-row .tk{width:7px;height:7px;border-radius:50%;margin-top:5px;flex:0 0 auto;
-  background:var(--amethyst); box-shadow:0 0 8px var(--amethyst); animation:tkpulse 1.4s infinite}
+.analyze{width:100%; margin-top:4px; padding:11px; border-radius:12px; cursor:pointer; background:linear-gradient(180deg,rgba(139,92,246,.22),rgba(139,92,246,.07)); border:1px solid rgba(139,92,246,.4); color:var(--amethyst-2); font-family:"Be Vietnam Pro"; font-size:12.5px; transition:.25s; display:flex; align-items:center; justify-content:center; gap:8px}
+.analyze:hover{background:linear-gradient(180deg,rgba(139,92,246,.34),rgba(139,92,246,.13)); color:#fff}
+.think{margin-top:16px; display:none} .think.on{display:block}
+.thinking-row{display:flex; gap:10px; font-size:12px; color:var(--faint); margin-bottom:8px; align-items:flex-start; opacity:0; animation:ignite .4s forwards}
+.thinking-row .tk{width:7px;height:7px;border-radius:50%;margin-top:5px;flex:0 0 auto; background:var(--amethyst); box-shadow:0 0 8px var(--amethyst); animation:tkpulse 1.4s infinite}
 @keyframes tkpulse{50%{opacity:.3}}
-.answer{margin-top:8px; font-size:13.5px; line-height:1.75; color:var(--paper)}
+.answer{margin-top:8px; font-size:13px; line-height:1.75; color:var(--paper)}
 .answer .ref{color:var(--brass); border-bottom:1px dotted var(--brass-dim); cursor:pointer}
 .answer .ref:hover{color:#fff;background:rgba(216,181,102,.15)}
-.cursor{display:inline-block;width:7px;height:15px;background:var(--amethyst);vertical-align:-2px;animation:blink 1s steps(2) infinite}
+.cursor{display:inline-block;width:6px;height:14px;background:var(--amethyst);vertical-align:-2px;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
-
-.ask{padding:16px 18px; border-top:1px solid var(--line); display:flex; gap:9px}
-.ask input{flex:1; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:11px 14px;
-  color:var(--paper); font-family:"Be Vietnam Pro"; font-size:13px; outline:none; transition:.2s}
+.ask{padding:14px 18px; border-top:1px solid var(--line); display:flex; gap:8px}
+.ask input{flex:1; background:var(--panel); border:1px solid var(--line); border-radius:11px; padding:10px 13px; color:var(--paper); font-family:"Be Vietnam Pro"; font-size:12.5px; outline:none; transition:.2s}
 .ask input:focus{border-color:var(--amethyst); box-shadow:0 0 0 3px rgba(139,92,246,.15)}
-.ask button{background:var(--brass); border:none; color:var(--void); width:42px; border-radius:12px; cursor:pointer; font-size:16px}
+.ask button{background:var(--brass); border:none; color:var(--void); width:40px; border-radius:11px; cursor:pointer; font-size:15px}
 
-/* ---------- scrubber ---------- */
-.scrubber{padding:16px 30px 20px; border-top:1px solid var(--line); backdrop-filter:blur(6px)}
-.scrub-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px}
-.scrub-head .lbl{font-family:"IBM Plex Mono"; font-size:10px; letter-spacing:.24em; color:var(--faint); text-transform:uppercase}
-.scrub-head .now{font-family:"Cormorant Garamond"; font-size:18px; color:var(--brass)}
-.scrub-head .now b{color:var(--paper)}
-.track{position:relative; height:46px}
-.rail-line{position:absolute; top:23px; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--line-bright) 6%,var(--line-bright) 94%,transparent)}
-.tick{position:absolute; top:14px; transform:translateX(-50%); text-align:center; cursor:pointer}
-.tick i{display:block; width:1px; height:9px; background:var(--brass-dim); margin:0 auto}
-.tick.decade i{height:18px; background:var(--brass); margin-top:-9px}
-.tick span{font-family:"IBM Plex Mono"; font-size:9px; color:var(--faint); margin-top:4px; display:block}
-.tick.decade span{color:var(--brass)}
-.tick:hover span{color:#fff}
-.head-now{position:absolute; top:6px; width:2px; height:34px; background:var(--amethyst);
-  box-shadow:0 0 14px var(--amethyst); border-radius:2px; transform:translateX(-50%); transition:left .6s cubic-bezier(.5,0,.2,1)}
-.head-now::after{content:""; position:absolute; top:-5px; left:-4px; width:10px;height:10px;border-radius:50%;
-  background:var(--amethyst); box-shadow:0 0 14px var(--amethyst)}
+/* scrubber */
+.scrubber{padding:13px 28px 16px; border-top:1px solid var(--line); backdrop-filter:blur(6px)}
+.scrub-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px}
+.scrub-head .lbl{font-family:"IBM Plex Mono"; font-size:9.5px; letter-spacing:.22em; color:var(--faint); text-transform:uppercase}
+.scrub-head .now{font-family:"Cormorant Garamond"; font-size:17px; color:var(--brass)} .scrub-head .now b{color:var(--paper)}
+.scrub-head .reset{font-size:10.5px; color:var(--amethyst-2); cursor:pointer; border:1px solid var(--line); border-radius:14px; padding:3px 10px; margin-left:12px}
+.scrub-head .reset:hover{border-color:var(--amethyst)}
+.track{position:relative; height:34px; margin-bottom:2px}
+.rail-line{position:absolute; top:17px; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--line-bright) 5%,var(--line-bright) 95%,transparent)}
+.tick{position:absolute; top:9px; transform:translateX(-50%); text-align:center; cursor:pointer}
+.tick i{display:block; width:1px; height:8px; background:var(--brass-dim); margin:0 auto}
+.tick.decade i{height:15px; background:var(--brass); margin-top:-7px}
+.tick span{font-family:"IBM Plex Mono"; font-size:8.5px; color:var(--faint); margin-top:3px; display:block}
+.tick.decade span{color:var(--brass)} .tick:hover span{color:#fff}
+.head-now{position:absolute; top:3px; width:2px; height:28px; background:var(--amethyst); box-shadow:0 0 12px var(--amethyst); border-radius:2px; transform:translateX(-50%); transition:left .55s cubic-bezier(.5,0,.2,1)}
+.head-now::after{content:""; position:absolute; top:-4px; left:-4px; width:9px;height:9px;border-radius:50%; background:var(--amethyst); box-shadow:0 0 12px var(--amethyst)}
+.months{display:flex; gap:5px; margin-top:7px}
+.months .m{flex:1; text-align:center; font-family:"IBM Plex Mono"; font-size:10px; color:var(--faint); padding:5px 0; border:1px solid var(--line); border-radius:7px; cursor:pointer; transition:.2s}
+.months .m:hover{color:var(--paper); border-color:var(--line-bright)}
+.months .m.on{color:var(--void); background:linear-gradient(180deg,var(--amethyst-2),var(--amethyst)); border-color:transparent; font-weight:500}
+.months .m.year{color:var(--brass); border-color:var(--brass-dim)}
 
-/* intro draw */
-.board.boot .cell{animation:cellin .7s both}
-@keyframes cellin{from{opacity:0; transform:scale(.96)}to{opacity:1;transform:none}}
-.toast{position:fixed; bottom:120px; left:50%; transform:translateX(-50%); z-index:30;
-  background:var(--panel-2); border:1px solid var(--line-bright); border-radius:30px; padding:9px 18px;
-  font-size:12px; color:var(--paper); backdrop-filter:blur(8px); opacity:0; transition:.4s; pointer-events:none}
+/* cycle badges (đại vận / lưu niên / tiểu hạn) */
+.cfoot .cyc{display:flex; gap:3px}
+.cb{font-family:"IBM Plex Mono"; font-size:7px; font-weight:600; padding:1px 4px; border-radius:3px; letter-spacing:.04em}
+.cb.dv{color:#1a1206; background:var(--brass)} .cb.ln{color:#150c22; background:var(--amethyst-2)} .cb.th{color:#04141c; background:var(--khoa)}
+.cell.ln-cyc{box-shadow:inset 0 0 0 1px rgba(167,139,250,.5), inset 0 0 30px rgba(139,92,246,.1)}
+.cell.th-cyc{box-shadow:inset 0 0 0 1px rgba(70,194,255,.45)}
+/* birth-input form */
+.form{background:rgba(16,14,28,.55); border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin:18px 0 4px}
+.form h3{font-family:"Cormorant Garamond"; font-weight:600; font-size:16px; margin:0 0 9px; color:var(--brass); letter-spacing:.04em}
+.form .grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px}
+.form .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:9px}
+.form input[type=date],.form input[type=time]{color-scheme:dark; font-family:"Be Vietnam Pro"}
+.form .full{grid-column:1/4}
+.form label{font-size:8.5px; color:var(--faint); letter-spacing:.06em; text-transform:uppercase; display:block; margin-bottom:3px}
+.form input,.form select{width:100%; background:var(--void-2); border:1px solid var(--line); border-radius:8px; padding:7px 8px; color:var(--paper); font-family:"IBM Plex Mono"; font-size:11.5px; outline:none; transition:.2s}
+.form input:focus,.form select:focus{border-color:var(--amethyst); box-shadow:0 0 0 3px rgba(139,92,246,.13)}
+.form .seg{display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-top:9px}
+.form .seg button{flex:1; background:transparent; border:none; color:var(--mist); padding:7px; font-family:"Be Vietnam Pro"; font-size:11.5px; cursor:pointer; transition:.2s}
+.form .seg button.on{background:linear-gradient(180deg,var(--amethyst-2),var(--amethyst)); color:var(--void); font-weight:500}
+.form .build{width:100%; margin-top:10px; padding:11px; border:none; border-radius:10px; cursor:pointer; font-family:"Cormorant Garamond"; font-weight:600; font-size:15px; letter-spacing:.06em; color:var(--void); background:linear-gradient(180deg,var(--brass),var(--brass-dim)); transition:.2s}
+.form .build:hover{filter:brightness(1.12)}
+/* pattern DAG */
+.dag{display:none} .dag.on{display:block}
+.dag .back{font-size:11px; color:var(--amethyst-2); cursor:pointer; margin-bottom:12px; display:inline-block}
+.dag .back:hover{color:#fff}
+.dag .ask{padding:0; border:none; margin-top:14px}
+.dag .pat{margin-bottom:16px}
+.dag .pname{font-family:"Cormorant Garamond"; font-size:19px; font-weight:600; color:var(--amethyst-2)}
+.dag .pnote{font-size:11.5px; color:var(--mist); line-height:1.55; margin:2px 0 6px}
+.dag svg{width:100%; height:auto; overflow:visible}
+.dag .pn-node{fill:rgba(139,92,246,.2); stroke:var(--amethyst); stroke-width:1.3}
+.dag .pn-leaf{fill:rgba(20,18,38,.92); stroke:var(--line-bright); stroke-width:1}
+.dag .pn-leaf.miss{stroke:rgba(120,120,140,.4); stroke-dasharray:3 3}
+.dag .pn-edge{stroke:rgba(167,139,250,.4); stroke-width:1; fill:none}
+.dag .dt{font-family:"Be Vietnam Pro"; fill:var(--paper); font-size:11px; text-anchor:middle}
+.dag .dt.sub{fill:var(--brass); font-size:8px; font-family:"IBM Plex Mono"}
+.toast{position:fixed; bottom:130px; left:calc(50% + 30px); transform:translateX(-50%); z-index:30; background:var(--panel-2); border:1px solid var(--line-bright); border-radius:30px; padding:8px 17px; font-size:12px; color:var(--paper); backdrop-filter:blur(8px); opacity:0; transition:.4s; pointer-events:none}
 .toast.on{opacity:1}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+@media (prefers-reduced-motion:reduce){
+  .starfield,.core .armilla,.sky,.aspects .trine,.cell.major-cyc::before{animation:none!important}
+  .star{animation:none!important; opacity:1!important; transform:none!important}
+}
 </style>
 </head>
 <body>
-<div class="sky"></div><div class="stars"></div><div class="grain"></div>
-
+<div class="sky"></div><div class="starfield"></div><div class="grain"></div>
 <div class="app">
-  <!-- LEFT RAIL -->
   <aside class="rail">
     <div class="brandmark">
       <svg class="seal" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" stroke="#d8b566" stroke-width="1"/><circle cx="20" cy="20" r="13" stroke="#8b5cf6" stroke-width=".6" opacity=".7"/><circle cx="20" cy="9" r="2.4" fill="#d8b566"/><path d="M20 11v9l7 4" stroke="#d8b566" stroke-width="1"/><g stroke="#8b5cf6" stroke-width=".5" opacity=".6"><path d="M20 2v4M20 34v4M2 20h4M34 20h4"/></g></svg>
       <div class="brand">Thiên Quan Đài<small>tử vi · celestial observatory</small></div>
     </div>
 
+    <form class="form" id="form" onsubmit="return false">
+      <h3>Lập lá số</h3>
+      <div class="seg" style="margin-top:0"><button type="button" id="f-solar" class="on">Dương lịch</button><button type="button" id="f-lunar">Âm lịch</button></div>
+      <div class="grid2">
+        <div><label>Ngày sinh</label><input id="f-date" type="date" value="2004-12-03"></div>
+        <div><label>Giờ sinh</label><input id="f-time" type="time" value="02:30"></div>
+      </div>
+      <div class="seg"><button type="button" id="f-male">Nam mệnh</button><button type="button" id="f-female" class="on">Nữ mệnh</button></div>
+      <button class="build" id="f-build">✦ Lập Lá Số</button>
+    </form>
+
     <h2>Lá Số Tử Vi</h2>
     <div class="who">Giáp Thân · Nữ mệnh · Dương Nữ</div>
-
     <dl class="meta">
-      <dt>Ngày sinh</dt><dd>03·10·2004 <span class="vi">(âl 22/10)</span></dd>
+      <dt>Ngày sinh</dt><dd>03·12·2004 <span class="vi">(âl 22/10)</span></dd>
       <dt>Giờ sinh</dt><dd>02:30 <span class="vi">· Sửu</span></dd>
-      <dt>Năm sinh</dt><dd class="vi">Giáp Thân</dd>
       <dt>Cục</dt><dd class="vi">Hỏa lục cục</dd>
       <dt>Mệnh chủ</dt><dd class="vi">Liêm Trinh</dd>
       <dt>Thân chủ</dt><dd class="vi">Thiên Lương</dd>
-      <dt>Mệnh tại</dt><dd class="vi">Tuất</dd>
+      <dt>Mệnh · Thân</dt><dd class="vi">Tuất · Phúc Đức</dd>
       <dt>Build</dt><dd>893c2e4f29f6</dd>
     </dl>
-
     <div class="divider"></div>
     <div class="legend">
-      <div><span class="dot" style="background:var(--loc)"></span>Hóa Lộc &nbsp;<span class="dot" style="background:var(--quyen)"></span>Quyền &nbsp;<span class="dot" style="background:var(--khoa)"></span>Khoa &nbsp;<span class="dot" style="background:var(--ky)"></span>Kỵ</div>
-      <div style="margin-top:8px;color:var(--faint)">Độ sáng: <b style="color:var(--paper)">M</b>iếu · <b style="color:var(--paper)">V</b>ượng · <b style="color:var(--paper)">Đ</b>ắc · <b style="color:var(--paper)">B</b>ình · <b style="color:var(--paper)">H</b>ãm</div>
+      <div><span class="col" style="background:var(--good)"></span>Cát tinh (cột trái) &nbsp; <span class="col" style="background:var(--bad)"></span>Sát tinh (cột phải)</div>
+      <div style="margin-top:6px"><span class="dot" style="background:var(--loc)"></span>Lộc <span class="dot" style="background:var(--quyen)"></span>Quyền <span class="dot" style="background:var(--khoa)"></span>Khoa <span class="dot" style="background:var(--ky)"></span>Kỵ</div>
+      <div style="margin-top:6px;color:var(--faint)">Sáng: <b style="color:var(--paper)">M</b>·<b style="color:var(--paper)">V</b>·<b style="color:var(--paper)">Đ</b>·<b style="color:var(--paper)">B</b>·<b style="color:var(--paper)">H</b> &nbsp;·&nbsp; <i style="color:var(--amethyst-2)">L.</i> lưu niên</div>
     </div>
-
     <div class="divider"></div>
-    <div class="viewtabs">
-      <button id="tab-board" class="on">Địa Bàn</button>
-      <button id="tab-graph">Tinh Đồ</button>
-    </div>
+    <div class="viewtabs"><button id="tab-board" class="on">Địa Bàn</button><button id="tab-graph">Tinh Đồ</button></div>
   </aside>
 
-  <!-- CENTER STAGE -->
   <main class="stage">
     <div class="board-wrap">
       <div class="board boot" id="board"></div>
       <svg class="aspects" id="aspects" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
-      <svg class="graph" id="graph" viewBox="0 0 720 720"></svg>
+      <div class="markers" id="markers"></div>
+      <svg class="graph" id="graph" viewBox="0 0 760 760"></svg>
     </div>
   </main>
 
-  <!-- RIGHT ASIDE -->
   <aside class="aside">
-    <div class="ahead">
-      <div class="k" id="focus-k">CUNG · MỆNH</div>
-      <div class="r" id="focus-r">Mệnh <small id="focus-br">— Tuất</small></div>
-    </div>
+    <div class="ahead"><div class="k" id="focus-k">CUNG · MỆNH</div><div class="r" id="focus-r">Mệnh <small id="focus-br">— Tuất</small></div></div>
     <div class="body">
-      <div class="tier1" id="tier1"></div>
-      <div class="chips" id="chips"></div>
-      <button class="analyze" id="analyze">✦ Luận giải cung này</button>
-      <div class="think" id="think"></div>
+      <div id="palace-mode">
+        <div class="tier1" id="tier1"></div>
+        <div class="chips" id="chips"></div>
+        <button class="analyze" id="analyze">✦ Luận giải cung này</button>
+        <div class="think" id="think"></div>
+      </div>
+      <div class="dag" id="dag"></div>
     </div>
-    <div class="ask">
-      <input id="q" placeholder="Hỏi về lá số… vd: Tài lộc năm nay?" />
-      <button id="qsend">↳</button>
-    </div>
+    <div class="ask"><input id="q" placeholder="Hỏi về lá số… vd: Tài lộc năm nay?" /><button id="qsend">↳</button></div>
   </aside>
 
-  <!-- SCRUBBER -->
   <div class="scrubber">
     <div class="scrub-head">
-      <div class="lbl">Đại vận · Lưu niên · Tiểu hạn</div>
-      <div class="now">Năm <b id="now-year">2004</b> · <span id="now-cc">Giáp Thân</span> · <span id="now-age">1 tuổi</span></div>
+      <div class="lbl">Đại vận · Lưu niên · Lưu nguyệt</div>
+      <div><span class="now">Năm <b id="now-year">2026</b> · <span id="now-cc">Bính Ngọ</span> · <span id="now-age">23 tuổi</span></span><span class="reset" id="reset">⌂ Bản mệnh</span></div>
     </div>
-    <div class="track" id="track">
-      <div class="rail-line"></div>
-      <div class="head-now" id="head" style="left:0"></div>
-    </div>
+    <div class="track" id="track"><div class="rail-line"></div><div class="head-now" id="head" style="left:0"></div></div>
+    <div class="months" id="months"></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
 
 <script>
-/* ============== DATA (shape mirrors board.DTO; sample = 2004 Giáp Thân Nữ) ============== */
-const EL={Kim:'var(--kim)',Mộc:'var(--moc)',Thủy:'var(--thuy)',Hỏa:'var(--hoa)',Thổ:'var(--tho)'};
-const LUM={M:'16px',V:'12px',Đ:'8px',B:'5px',H:'2px'};
-const HOA={Lộc:'loc',Quyền:'quyen',Khoa:'khoa',Kỵ:'ky'};
-// 12 branches in canonical ring order (Tý..Hợi); board grid coords are authentic địa bàn.
 const RING=['Tý','Sửu','Dần','Mão','Thìn','Tỵ','Ngọ','Mùi','Thân','Dậu','Tuất','Hợi'];
 const GRID={Tỵ:[0,0],Ngọ:[0,1],Mùi:[0,2],Thân:[0,3],Thìn:[1,0],Dậu:[1,3],Mão:[2,0],Tuất:[2,3],Dần:[3,0],Sửu:[3,1],Tý:[3,2],Hợi:[3,3]};
-function S(nm,el,cls,b,hoa){return {nm,el,cls,b,hoa}}      // star
-const CHINH='major', PHU='', SAT='minor';
-// per palace: role, stem·element, đại-hạn age, stars[]
+const EL={Kim:'var(--kim)',Mộc:'var(--moc)',Thủy:'var(--thuy)',Hỏa:'var(--hoa)',Thổ:'var(--tho)'};
+const LUM={M:'15px',V:'11px',Đ:'8px',B:'5px',H:'2px'}, BW={M:'Miếu',V:'Vượng',Đ:'Đắc',B:'Bình',H:'Hãm'};
+const HOA={Lộc:'loc',Quyền:'quyen',Khoa:'khoa',Kỵ:'ky'};
+const ri=b=>RING.indexOf(b), brAt=i=>RING[((i%12)+12)%12];
+// vòng Tràng Sinh — Hỏa lục cục (Trường Sinh @ Dần), nghịch (Dương Nữ)
+const TS_ORDER=['Trường Sinh','Mộc Dục','Quan Đới','Lâm Quan','Đế Vượng','Suy','Bệnh','Tử','Mộ','Tuyệt','Thai','Dưỡng'];
+const TRANGSINH={}; TS_ORDER.forEach((s,i)=>TRANGSINH[brAt(ri('Dần')-i)]=s);
+// hung (sát) tinh → right column
+const SAT=new Set(['Kình Dương','Đà La','Hỏa Tinh','Linh Tinh','Địa Không','Địa Kiếp','Thiên Hình','Đại Hao','Tiểu Hao','Kiếp Sát','Thiên Khốc','Thiên Hư','Tang Môn','Bạch Hổ','Quan Phù','Quan Phủ','Tuế Phá','Phá Toái','Thiên Sứ','Thiên Thương','Cô Thần','Quả Tú','Phục Binh','Bệnh Phù','Điếu Khách','Phi Liêm','Thiên Riêu']);
+function S(nm,el,major,b){return {nm,el,major:!!major,b:b||null}}
 const CHART={
- Tuất:{role:'Mệnh',stem:'Giáp',el:'Hỏa',age:6,menh:1,stars:[S('Thái Âm','Thủy',CHINH,'M'),S('Địa Không','Hỏa',SAT),S('Tam Thai','Thổ',PHU),S('Tướng Quân','Mộc',PHU),S('Quốc Ấn','Thổ',PHU),S('Tang Môn','Mộc',PHU),S('Thiên Khốc','Thủy',PHU),S('Thiên Riêu','Thủy',PHU)]},
- Hợi:{role:'Phụ Mẫu',stem:'Ất',el:'Hỏa',age:116,stars:[S('Liêm Trinh','Hỏa',CHINH,'H'),S('Tham Lang','Thủy',CHINH,'H'),S('Linh Tinh','Hỏa',SAT),S('Cô Thần','Thổ',PHU),S('Tiểu Hao','Hỏa',SAT)]},
- Tý:{role:'Phúc Đức',stem:'Bính',el:'Thủy',age:106,than:1,stars:[S('Cự Môn','Thủy',CHINH,'V'),S('Địa Kiếp','Hỏa',SAT),S('Thanh Long','Thủy',PHU),S('Long Trì','Thủy',PHU),S('Đẩu Quân','Mộc',PHU),S('Quan Phủ','Hỏa',SAT)]},
- Sửu:{role:'Điền Trạch',stem:'Đinh',el:'Thủy',age:96,stars:[S('Thiên Tướng','Thủy',CHINH,'Đ'),S('Đà La','Kim',SAT),S('Hỏa Tinh','Hỏa',SAT),S('Thiên Khôi','Hỏa',PHU),S('Tả Phù','Thổ',PHU),S('Hữu Bật','Thủy',PHU),S('Nguyệt Đức','Thủy',PHU)]},
- Dần:{role:'Quan Lộc',stem:'Bính',el:'Hỏa',age:86,stars:[S('Thiên Đồng','Thủy',CHINH,'M'),S('Thiên Lương','Mộc',CHINH,'V'),S('Lộc Tồn','Thổ',PHU),S('Bác Sĩ','Thủy',PHU),S('Thiên Mã','Hỏa',PHU,null,'Lộc'),S('Tuế Phá','Hỏa',SAT),S('Phượng Các','Thổ',PHU)]},
- Mão:{role:'Nô Bộc',stem:'Đinh',el:'Hỏa',age:76,stars:[S('Vũ Khúc','Kim',CHINH,'Đ'),S('Thất Sát','Kim',CHINH,'H'),S('Kình Dương','Kim',SAT),S('Phong Cáo','Thổ',PHU),S('Long Đức','Mộc',PHU),S('Quan Phù','Hỏa',SAT),S('Thiên Thương','Kim',PHU)]},
- Thìn:{role:'Thiên Di',stem:'Mậu',el:'Mộc',age:66,stars:[S('Thái Dương','Hỏa',CHINH,'V'),S('Bát Tọa','Thổ',PHU),S('Phục Binh','Hỏa',PHU),S('Hoa Cái','Thổ',PHU),S('Bạch Hổ','Kim',SAT),S('Thiên La','Thổ',PHU)]},
- Tỵ:{role:'Tật Ách',stem:'Kỷ',el:'Mộc',age:56,stars:[S('Văn Khúc','Thủy',CHINH,'Đ'),S('Ân Quang','Hỏa',PHU),S('Đại Hao','Hỏa',SAT),S('Kiếp Sát','Kim',SAT),S('Phúc Đức','Thổ',PHU),S('Thiên Đức','Mộc',PHU),S('Thiên Trù','Thổ',PHU)]},
- Ngọ:{role:'Tài Bạch',stem:'Canh',el:'Thổ',age:46,stars:[S('Thiên Cơ','Mộc',CHINH,'Đ',null),S('Thiên Hình','Hỏa',SAT),S('Điếu Khách','Hỏa',PHU),S('Bệnh Phù','Thủy',SAT),S('Thiên Tài','Thổ',PHU)]},
- Mùi:{role:'Tử Tức',stem:'Tân',el:'Thổ',age:36,stars:[S('Tử Vi','Thổ',CHINH,'Đ'),S('Phá Quân','Thủy',CHINH,'V',null),S('Thiên Việt','Hỏa',PHU),S('Quả Tú','Thổ',PHU),S('Hồng Loan','Thủy',PHU),S('Thai Phụ','Thổ',PHU),S('Đường Phù','Thổ',PHU),S('Thiên Quan','Thổ',PHU)]},
- Thân:{role:'Phu Thê',stem:'Nhâm',el:'Kim',age:26,stars:[S('Thái Tuế','Hỏa',PHU),S('Phi Liêm','Hỏa',PHU),S('Thiên Thọ','Thổ',PHU)]},
- Dậu:{role:'Huynh Đệ',stem:'Quý',el:'Kim',age:16,stars:[S('Thiên Phủ','Thổ',CHINH,'B'),S('Văn Xương','Kim',CHINH,'Đ',null),S('Thiên Không','Hỏa',SAT),S('Thiên Khốc','Thủy',PHU),S('Đào Hoa','Mộc',PHU),S('Thiên Phúc','Thổ',PHU)]},
+ Tuất:{role:'Mệnh',stem:'Giáp',el:'Hỏa',age:6,menh:1,stars:[S('Thái Âm','Thủy',1,'M'),S('Địa Không','Hỏa',0,'H'),S('Tam Thai','Thổ'),S('Tướng Quân','Mộc'),S('Quốc Ấn','Thổ'),S('Thiên Y','Thủy'),S('Tang Môn','Mộc',0,'H'),S('Thiên Khốc','Thủy'),S('Thiên Riêu','Thủy',0,'Đ'),S('Địa Võng','Thổ')]},
+ Hợi:{role:'Phụ Mẫu',stem:'Ất',el:'Hỏa',age:116,stars:[S('Liêm Trinh','Hỏa',1,'H'),S('Tham Lang','Thủy',1,'H'),S('Linh Tinh','Hỏa',0,'H'),S('Cô Thần','Thổ'),S('Tiểu Hao','Hỏa')]},
+ Tý:{role:'Phúc Đức',stem:'Bính',el:'Thủy',age:106,than:1,stars:[S('Cự Môn','Thủy',1,'V'),S('Địa Kiếp','Hỏa',0,'H'),S('Thanh Long','Thủy'),S('Long Trì','Thủy'),S('Đẩu Quân','Mộc'),S('Quan Phù','Hỏa')]},
+ Sửu:{role:'Điền Trạch',stem:'Đinh',el:'Thủy',age:96,stars:[S('Thiên Tướng','Thủy',1,'Đ'),S('Đà La','Kim',0,'H'),S('Hỏa Tinh','Hỏa',0,'H'),S('Thiên Khôi','Hỏa'),S('Tả Phù','Thổ'),S('Hữu Bật','Thủy'),S('Nguyệt Đức','Thủy'),S('Thiên Hỉ','Thủy')]},
+ Dần:{role:'Quan Lộc',stem:'Bính',el:'Hỏa',age:86,stars:[S('Thiên Đồng','Thủy',1,'M'),S('Thiên Lương','Mộc',1,'V'),S('Lộc Tồn','Thổ'),S('Bác Sĩ','Thủy'),S('Thiên Mã','Hỏa'),S('Tuế Phá','Hỏa'),S('Thiên Hư','Thủy'),S('Phượng Các','Thổ'),S('Giải Thần','Mộc')]},
+ Mão:{role:'Nô Bộc',stem:'Đinh',el:'Hỏa',age:76,stars:[S('Vũ Khúc','Kim',1,'Đ'),S('Thất Sát','Kim',1,'H'),S('Kình Dương','Kim',0,'H'),S('Phong Cáo','Thổ'),S('Long Đức','Mộc'),S('Thiên Thương','Kim')]},
+ Thìn:{role:'Thiên Di',stem:'Mậu',el:'Mộc',age:66,stars:[S('Thái Dương','Hỏa',1,'V'),S('Bát Tọa','Thổ'),S('Hoa Cái','Thổ'),S('Phục Binh','Hỏa'),S('Bạch Hổ','Kim',0,'H'),S('Thiên La','Thổ'),S('Địa Giải','Mộc')]},
+ Tỵ:{role:'Tật Ách',stem:'Kỷ',el:'Mộc',age:56,stars:[S('Văn Khúc','Thủy',1,'Đ'),S('Ân Quang','Hỏa'),S('Phúc Đức','Thổ'),S('Thiên Đức','Mộc'),S('Thiên Giải','Mộc'),S('Thiên Trù','Thổ'),S('Văn Tinh','Thủy'),S('Đại Hao','Hỏa',0,'H'),S('Thiên Sứ','Thủy'),S('Kiếp Sát','Kim')]},
+ Ngọ:{role:'Tài Bạch',stem:'Canh',el:'Thổ',age:46,stars:[S('Thiên Cơ','Mộc',1,'Đ'),S('Thiên Tài','Thổ'),S('Điếu Khách','Hỏa'),S('Thiên Hình','Hỏa',0,'H'),S('Bệnh Phù','Thủy')]},
+ Mùi:{role:'Tử Tức',stem:'Tân',el:'Thổ',age:36,stars:[S('Tử Vi','Thổ',1,'Đ'),S('Phá Quân','Thủy',1,'V'),S('Thiên Việt','Hỏa'),S('Hồng Loan','Thủy'),S('Thai Phụ','Thổ'),S('Đường Phù','Thổ'),S('Thiên Quan','Thổ'),S('Hỉ Thần','Hỏa'),S('Quả Tú','Thổ')]},
+ Thân:{role:'Phu Thê',stem:'Nhâm',el:'Kim',age:26,stars:[S('Thiên Thọ','Thổ'),S('Thái Tuế','Hỏa'),S('Phi Liêm','Hỏa')]},
+ Dậu:{role:'Huynh Đệ',stem:'Quý',el:'Kim',age:16,stars:[S('Thiên Phủ','Thổ',1,'B'),S('Văn Xương','Kim',1,'Đ'),S('Thiên Quý','Thổ'),S('Đào Hoa','Mộc'),S('Thiên Phúc','Thổ'),S('Thiếu Dương','Hỏa',0,'H'),S('Phá Toái','Hỏa'),S('Thiên Không','Hỏa'),S('Lưu Hà','Thủy')]},
 };
-// natal Tứ Hóa (Giáp): Lộc→Liêm Trinh, Quyền→Phá Quân, Khoa→Vũ Khúc, Kỵ→Thái Dương
 const NATAL_HOA={'Liêm Trinh':'Lộc','Phá Quân':'Quyền','Vũ Khúc':'Khoa','Thái Dương':'Kỵ'};
-Object.values(CHART).forEach(p=>p.stars.forEach(s=>{if(NATAL_HOA[s.nm])s.hoa=NATAL_HOA[s.nm]}));
-const MARKERS={Tuần:['Hợi','Tý'],Triệt:['Dậu','Tuất']};
+const MARKERS=[{kind:'Tuần',a:'Hợi',b:'Tý'},{kind:'Triệt',a:'Dậu',b:'Tuất'}];
+/* cách cục (pattern) catalog → drives the DAG on star click */
+const PATTERNS=[
+ {name:'Tử Phủ Vũ Tướng',stars:['Tử Vi','Thiên Phủ','Vũ Khúc','Thiên Tướng'],note:'Cách đế vương — lãnh đạo, tổ chức, quý hiển.'},
+ {name:'Sát Phá Tham',stars:['Thất Sát','Phá Quân','Tham Lang'],note:'Cách khai phá, biến động — thăng trầm & bứt phá mạnh.'},
+ {name:'Cơ Nguyệt Đồng Lương',stars:['Thiên Cơ','Thái Âm','Thiên Đồng','Thiên Lương'],note:'Cách văn — hành chính, chuyên môn, tham mưu.'},
+ {name:'Cự Nhật',stars:['Cự Môn','Thái Dương'],note:'Cách ngôn luận — giảng dạy, pháp lý, ngoại giao.'},
+ {name:'Nhật Nguyệt',stars:['Thái Dương','Thái Âm'],note:'Âm dương điều hòa — quý cách khi miếu vượng.'},
+ {name:'Xương Khúc',stars:['Văn Xương','Văn Khúc'],note:'Văn chương, khoa bảng, học vấn.'},
+ {name:'Khôi Việt',stars:['Thiên Khôi','Thiên Việt'],note:'Quý nhân phù trợ, thi cử hanh thông.'},
+ {name:'Kình Đà',stars:['Kình Dương','Đà La'],note:'Sát cách — hao tổn, thương tật khi hãm địa.'},
+ {name:'Không Kiếp',stars:['Địa Không','Địa Kiếp'],note:'Phá tài — hợp kỹ thuật / tâm linh.'},
+ // positional patterns: only "form" when the condition holds in THIS chart
+ {name:'Lộc Mã giao trì',stars:['Lộc Tồn','Thiên Mã'],cond:()=>meet('Lộc Tồn','Thiên Mã'),note:'Lộc Tồn (hay Hóa Lộc) gặp Thiên Mã đồng cung / tam hợp — tài lộc lưu động, phát tài tha hương, giỏi giao thương.'},
+ {name:'Mã ngộ Sinh Vượng',stars:['Thiên Mã'],cond:()=>['Trường Sinh','Đế Vượng'].includes(TRANGSINH[palaceOf('Thiên Mã')]||''),note:'Thiên Mã cư cung Trường Sinh / Đế Vượng — “sinh vượng mã”, càng năng động, phát đạt.'},
+ {name:'Song Lộc',stars:['Lộc Tồn','Liêm Trinh'],cond:()=>meet('Lộc Tồn','Liêm Trinh'),note:'Lộc Tồn hội Hóa Lộc (Liêm hóa Lộc) — song lộc triều viên, phú cách.'},
+];
+function palaceOf(starName){for(const[br,p]of Object.entries(CHART))if(p.stars.some(s=>s.nm===starName))return br;return null}
+// "meet" = same palace (đồng cung) or tam phương tứ chính (tam hợp / xung chiếu)
+function meet(a,b){const pa=palaceOf(a),pb=palaceOf(b);if(!pa||!pb)return false;if(pa===pb)return true;const i=ri(pa);return pb===brAt(i+4)||pb===brAt(i+8)||pb===brAt(i+6)}
 
-/* projection timeline: year -> {cc, age, major(branch), tieu(branch), luu:{branch:[stars]}, hoaYear } */
+/* ---- annual (lưu niên) computation — validated vs cohoc 2026 ---- */
+const LOCTON=['Dần','Mão','Tỵ','Ngọ','Tỵ','Ngọ','Thân','Dậu','Hợi','Tý'];
+const TUHOA=[['Liêm Trinh','Phá Quân','Vũ Khúc','Thái Dương'],['Thiên Cơ','Thiên Lương','Tử Vi','Thái Âm'],['Thiên Đồng','Thiên Cơ','Văn Xương','Liêm Trinh'],['Thái Âm','Thiên Đồng','Thiên Cơ','Cự Môn'],['Tham Lang','Thái Âm','Hữu Bật','Thiên Cơ'],['Vũ Khúc','Tham Lang','Thiên Lương','Văn Khúc'],['Thái Dương','Vũ Khúc','Thái Âm','Thiên Đồng'],['Cự Môn','Thái Dương','Văn Khúc','Văn Xương'],['Thiên Lương','Tử Vi','Tả Phụ','Vũ Khúc'],['Phá Quân','Cự Môn','Thái Âm','Tham Lang']];
+const CAN=['Giáp','Ất','Bính','Đinh','Mậu','Kỷ','Canh','Tân','Nhâm','Quý'];
+function triad(yb,m){const b=brAt(yb); if(['Thân','Tý','Thìn'].includes(b))return m[0]; if(['Tỵ','Dậu','Sửu'].includes(b))return m[1]; if(['Dần','Ngọ','Tuất'].includes(b))return m[2]; return m[3]}
+function canChi(y){return CAN[(y+6)%10]+' '+brAt(y+8)}
 const BIRTH=2004;
-function ageOf(y){return y-BIRTH+1}
-// đại vận: Hỏa cục start 6 at Mệnh(Tuất), Dương Nữ ⇒ nghịch (ring order decreasing)
-const MENH_IDX=RING.indexOf('Tuất');
-function majorBranch(age){const step=Math.floor((age-6)/10); if(age<6)return null; return RING[((MENH_IDX-step)%12+12)%12]}
-function tieuBranch(year){ // demo: tiểu hạn at năm-branch's palace (nữ nghịch from a base)
-  const yb=(year-4)%12; return RING[((MENH_IDX - ((year-BIRTH))) %12+12)%12]||RING[yb]}
-// lưu niên sample for two showcase years
-const LUU={
- 2026:{cc:'Bính Ngọ', hoaYear:{Lộc:'Thiên Đồng',Quyền:'Thiên Cơ',Khoa:'Văn Xương',Kỵ:'Liêm Trinh'},
-   stars:{Ngọ:['Thái Tuế','Lộc Tồn'],Tý:['Thiên Mã','Tang Môn'],Mão:['Đào Hoa'],Dậu:['Kình Dương'],Tỵ:['Văn Xương']}},
- 2031:{cc:'Tân Hợi', hoaYear:{Lộc:'Cự Môn',Quyền:'Thái Dương',Khoa:'Văn Khúc',Kỵ:'Văn Xương'},
-   stars:{Hợi:['Thái Tuế'],Tỵ:['Thiên Mã'],Mùi:['Đào Hoa'],Sửu:['Kình Dương']}},
-};
+function annual(year){
+  const stem=(year+6)%10, yb=(year+8)%12, lt=ri(LOCTON[stem]);
+  const by={}; const add=(b,n)=>{(by[b]=by[b]||[]).push(n)};
+  add(LOCTON[stem],'Lộc Tồn'); add(brAt(lt+1),'Kình Dương'); add(brAt(lt-1),'Đà La');
+  add(brAt(yb),'Thái Tuế'); add(brAt(yb+2),'Tang Môn'); add(brAt(yb+8),'Bạch Hổ'); add(brAt(yb+6),'Tuế Phá');
+  add(triad(yb,['Dậu','Ngọ','Mão','Tý']),'Đào Hoa'); add(brAt(3-yb),'Hồng Loan');
+  add(triad(yb,['Dần','Hợi','Thân','Tỵ']),'Thiên Mã'); add(brAt(6-yb),'Thiên Khốc'); add(brAt(6+yb),'Thiên Hư');
+  return {cc:canChi(year), stem, yb:brAt(yb), hoa:{Lộc:TUHOA[stem][0],Quyền:TUHOA[stem][1],Khoa:TUHOA[stem][2],Kỵ:TUHOA[stem][3]}, stars:by};
+}
+function majorBranch(age){if(age<6)return null; return brAt(ri('Tuất')-Math.floor((age-6)/10))} // nghịch
+// tiểu hạn (Minor) — mirrors project.ActiveMinorCycle (cohoc-validated):
+// khởi theo tam hợp năm sinh, dịch (chi năm − chi năm sinh), Nam thuận / Nữ nghịch.
+const CHART_MALE=false, BIRTH_BR='Thân', SUBJ_LMONTH=10, SUBJ_HOUR=1; // âl tháng 10, giờ Sửu
+function tieuKhoi(){const b=BIRTH_BR; if(['Thân','Tý','Thìn'].includes(b))return 'Tuất'; if(['Dần','Ngọ','Tuất'].includes(b))return 'Thìn'; if(['Tỵ','Dậu','Sửu'].includes(b))return 'Mùi'; return 'Sửu'}
+function tieuBranch(year){const yb=(year+8)%12, bb=ri(BIRTH_BR), k=ri(tieuKhoi()); let d=yb-bb; if(!CHART_MALE)d=-d; return brAt(k+d)}
+// lưu nguyệt (Monthly) — từ cung tiểu hạn, lùi (tháng sinh−1), tiến giờ sinh, +tháng
+function luuNguyet(year,m){const minor=ri(tieuBranch(year)); return brAt(minor-(SUBJ_LMONTH-1)+SUBJ_HOUR+(m-1))}
+// lưu niên (Annual) — mirrors project.ActiveAnnualCycle: từ cung đại vận → đối cung →
+// đi theo chiều đại vận, mỗi năm-trong-vận một cung (KHÔNG phải vị trí lưu Thái Tuế).
+function luuNien(year){const age=year-BIRTH+1, mj=majorBranch(age); if(!mj)return null; let p=ri(mj); const step=age-CHART[mj].age;
+  if(step>0)p=(p+6)%12;
+  if(step>1){let dir=1; if(CHART[brAt(p+1)].age<CHART[brAt(p)].age)dir=-1; p=((p-dir)%12+12)%12; for(let i=2;i<step;i++)p=((p+dir)%12+12)%12;}
+  return brAt(p)}
 
-/* ============== RENDER BOARD ============== */
+/* ---- state ---- */
+let cells={}, state={year:2026, month:0, view:'board', focus:'Tuất'};
+
+/* ---- render board ---- */
 const boardEl=document.getElementById('board');
-let cells={}, state={year:2004, view:'board', focus:'Tuất'};
-
 function buildBoard(){
   boardEl.innerHTML='';
-  // center core
   const core=document.createElement('div'); core.className='core';
   core.innerHTML=`<svg class="armilla" viewBox="0 0 200 200" fill="none"><ellipse cx="100" cy="100" rx="92" ry="36" stroke="#d8b566" stroke-width=".7"/><ellipse cx="100" cy="100" rx="36" ry="92" stroke="#8b5cf6" stroke-width=".7"/><circle cx="100" cy="100" r="70" stroke="#d8b566" stroke-width=".5" opacity=".5"/></svg>
-    <div class="title">LÁ SỐ · 命盤</div>
-    <div class="yr" id="core-yr">2004</div><div class="yrcc" id="core-cc">Giáp Thân</div>
+    <div class="title">LÁ SỐ · 命盤</div><div class="yr" id="core-yr">2026</div><div class="yrcc" id="core-cc">Bính Ngọ</div>
     <div class="cuc">Hỏa lục cục · Mệnh Tuất · Thân cư Phúc Đức</div>
-    <div class="han" id="core-han">Đại vận <b>Tuất 6</b> · Tiểu hạn <b>Tuất</b></div>`;
-  // place 12 cells + core into 4x4
-  const slots={};
-  Object.entries(GRID).forEach(([br,[r,c]])=>{slots[r+'-'+c]=br});
+    <div class="han" id="core-han"></div>`;
+  const slots={}; Object.entries(GRID).forEach(([br,[r,c]])=>slots[r+'-'+c]=br);
   for(let r=0;r<4;r++)for(let c=0;c<4;c++){
     if((r===1||r===2)&&(c===1||c===2)){ if(r===1&&c===1)boardEl.appendChild(core); continue; }
-    const br=slots[r+'-'+c]; const p=CHART[br];
-    const cell=document.createElement('div'); cell.className='cell'+(p.menh?' menh':'')+(p.than?' than-seat':'');
-    cell.dataset.br=br;
-    cell.innerHTML=`<div class="veil"></div>
-      <div class="chead"><span class="role">${p.role}</span><span class="branch">${br}</span></div>
+    const br=slots[r+'-'+c], p=CHART[br];
+    const cell=document.createElement('div'); cell.className='cell'+(p.menh?' menh':''); cell.dataset.br=br;
+    cell.innerHTML=`<div class="chead"><span class="role">${p.role}</span><span class="branch">${br}</span></div>
       <div class="csub">${p.stem} · ${p.el} · <span class="age">đv ${p.age}</span></div>
-      <div class="stars"></div>`;
+      <div class="chinh"></div><div class="cols"><div class="col good"></div><div class="col bad"></div></div>
+      <div class="cfoot"><span class="ls">${TRANGSINH[br]||''}</span><span class="cyc"></span></div>`;
     boardEl.appendChild(cell); cells[br]=cell;
   }
-  renderStars();
-  applyMarkers();
+  renderStars(); placeMarkers();
 }
-
-function starEl(s,flow,pfx){
-  const e=document.createElement('div');
-  e.className='star '+(s.cls||'')+(flow?' flow':'');
-  e.style.setProperty('--el', EL[s.el]||'#cfd3e6');
-  if(s.b)e.style.setProperty('--lum', LUM[s.b]||'4px');
+function starEl(s,flow,pfx,yhoa){
+  const e=document.createElement('div'); e.className='star'+(s.major?' major':'')+(SAT.has(s.nm)?' bad':'')+(flow?' flow':'');
+  e.style.setProperty('--el', EL[s.el]||'#cfd3e6'); if(s.b)e.style.setProperty('--lum',LUM[s.b]||'4px');
   e.dataset.star=s.nm;
-  let h=''; if(s.hoa)h=`<span class="hoa" style="color:var(--${HOA[s.hoa]});background:rgba(255,255,255,.04)">${s.hoa}</span>`;
-  e.innerHTML=`${pfx?`<span class="pfx">${pfx}</span>`:''}<span class="nm">${s.nm}</span>${s.b?`<span class="b">${s.b}</span>`:''}${h}`;
+  e.dataset.tip=[flow?'Lưu niên':(s.el||''), s.b?BW[s.b]:'', (NATAL_HOA[s.nm]?'Hóa '+NATAL_HOA[s.nm]:''), (yhoa?'Lưu Hóa '+yhoa:'')].filter(Boolean).join(' · ');
+  let extra='';
+  const nh=NATAL_HOA[s.nm]; if(nh)extra+=`<span class="hoa" style="color:var(--${HOA[nh]})">${nh}</span>`;
+  if(yhoa)extra+=`<span class="hoa" style="color:var(--${HOA[yhoa]})">L.${yhoa}</span>`;
+  e.innerHTML=`${pfx?`<span class="pfx">${pfx}</span>`:''}<span class="nm">${s.nm}</span>${s.b?`<span class="b">${s.b}</span>`:''}${extra}`;
   return e;
 }
 function renderStars(){
-  const luu=LUU[state.year];
+  const a=(state.year!==BIRTH)?annual(state.year):null;
   Object.entries(CHART).forEach(([br,p])=>{
-    const box=cells[br].querySelector('.stars'); box.innerHTML='';
-    let i=0;
+    const chinh=cells[br].querySelector('.chinh'), good=cells[br].querySelector('.col.good'), bad=cells[br].querySelector('.col.bad');
+    chinh.innerHTML=''; good.innerHTML=''; bad.innerHTML=''; let i=0;
     p.stars.forEach(s=>{
-      const s2={...s};
-      if(luu&&luu.hoaYear){for(const[k,v]of Object.entries(luu.hoaYear))if(v===s.nm)s2.yhoa=k;}
-      const el=starEl(s2,false); el.style.animationDelay=(i*22)+'ms';
-      if(s2.yhoa){const t=document.createElement('span');t.className='hoa';t.style.color=`var(--${HOA[s2.yhoa]})`;t.textContent='L.'+s2.yhoa;el.appendChild(t);}
-      box.appendChild(el); i++;
+      const yhoa=a?Object.keys(a.hoa).find(k=>a.hoa[k]===s.nm):null;
+      const el=starEl(s,false,null,yhoa); el.style.animationDelay=(i++*18)+'ms';
+      (s.major?chinh:(SAT.has(s.nm)?bad:good)).appendChild(el);
     });
-    if(luu&&luu.stars[br])luu.stars[br].forEach(nm=>{
-      const el=starEl({nm,el:'Thủy',cls:''},true,'L.'); el.style.animationDelay=(i*22)+'ms'; box.appendChild(el); i++;
+    if(a&&a.stars[br])a.stars[br].forEach(nm=>{
+      const el=starEl({nm,el:'Thủy',major:false},true,'L.'); el.style.animationDelay=(i++*18)+'ms';
+      (SAT.has(nm)?bad:good).appendChild(el);
     });
   });
 }
-function applyMarkers(){
-  Object.values(cells).forEach(c=>{c.classList.remove('veiled');const t=c.querySelector('.veil-tag');if(t)t.remove()});
-  Object.entries(MARKERS).forEach(([kind,brs])=>brs.forEach(br=>{
-    cells[br].classList.add('veiled');
-    if(!cells[br].querySelector('.veil-tag')){const t=document.createElement('span');t.className='veil-tag';t.textContent=kind;cells[br].appendChild(t)}
-  }));
+/* tuần/triệt edge labels spanning two palaces */
+function placeMarkers(){
+  const m=document.getElementById('markers'); m.innerHTML='';
+  MARKERS.forEach(mk=>{
+    const [rA,cA]=GRID[mk.a],[rB,cB]=GRID[mk.b]; let x,y;
+    if(rA===rB){x=Math.max(cA,cB)/4*100; y=(rA+.5)/4*100;} else {y=Math.max(rA,rB)/4*100; x=(cA+.5)/4*100;}
+    const d=document.createElement('div'); d.className='mk '+(mk.kind==='Tuần'?'tuan':''); d.textContent=mk.kind;
+    d.style.left=x+'%'; d.style.top=y+'%'; m.appendChild(d);
+  });
 }
 
-/* ============== ASPECTS (tam phương tứ chính + xung chiếu) ============== */
+/* ---- aspects ---- */
 const asp=document.getElementById('aspects');
-function cellCenterPct(br){const [r,c]=GRID[br];return [(c+.5)/4*100,(r+.5)/4*100]}
-function showAspects(br){
-  asp.innerHTML=''; asp.classList.add('on');
-  const i=RING.indexOf(br);
-  const trine=[RING[(i+4)%12],RING[(i+8)%12]];      // tam hợp
-  const opp=RING[(i+6)%12];                           // xung chiếu
-  const pts=[br,...trine].map(cellCenterPct);
-  const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');
-  poly.setAttribute('points',pts.map(p=>p.join(',')).join(' ')); poly.setAttribute('class','tri-fill'); asp.appendChild(poly);
-  [[br,trine[0]],[trine[0],trine[1]],[trine[1],br]].forEach(([a,b])=>line(a,b,'trine'));
-  line(br,opp,'opp');
-}
-function line(a,b,cls){const [x1,y1]=cellCenterPct(a),[x2,y2]=cellCenterPct(b);
-  const l=document.createElementNS('http://www.w3.org/2000/svg','line');
-  l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);l.setAttribute('class',cls);asp.appendChild(l)}
+const cc=br=>{const[r,c]=GRID[br];return[(c+.5)/4*100,(r+.5)/4*100]};
+function ln(a,b,cls){const[x1,y1]=cc(a),[x2,y2]=cc(b);const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);l.setAttribute('class',cls);asp.appendChild(l)}
+function showAspects(br){asp.innerHTML='';asp.classList.add('on');const i=ri(br),tr=[brAt(i+4),brAt(i+8)],op=brAt(i+6);
+  const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');poly.setAttribute('points',[br,...tr].map(cc).map(p=>p.join(',')).join(' '));poly.setAttribute('class','tri-fill');asp.appendChild(poly);
+  ln(br,tr[0],'trine');ln(tr[0],tr[1],'trine');ln(tr[1],br,'trine');ln(br,op,'opp')}
 function hideAspects(){asp.classList.remove('on')}
 
-/* ============== TIME TRAVEL (FLIP moving stars) ============== */
-function snapshot(){const m={};document.querySelectorAll('.star[data-star]').forEach(e=>{m[e.dataset.star+'@'+e.closest('.cell').dataset.br]=e.getBoundingClientRect()});return m}
-function flip(prev){
-  document.querySelectorAll('.star[data-star]').forEach(e=>{
-    const key=e.dataset.star+'@'+e.closest('.cell').dataset.br;
-    // find same star in any previous cell
-    const old=Object.entries(prev).find(([k])=>k.startsWith(e.dataset.star+'@'));
-    if(old){const o=old[1],n=e.getBoundingClientRect();const dx=o.left-n.left,dy=o.top-n.top;
-      if(Math.abs(dx)>2||Math.abs(dy)>2){e.classList.add('moving');e.style.transform=`translate(${dx}px,${dy}px)`;
-        requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.transform='';setTimeout(()=>e.classList.remove('moving'),900)}))}}
-  });
-}
-function projectTo(year){
-  const prev=snapshot();
-  state.year=year;
-  const age=ageOf(year), mj=majorBranch(age), th=tieuBranch(year);
-  const cc=(LUU[year]&&LUU[year].cc)|| canChi(year);
-  document.getElementById('now-year').textContent=year;
-  document.getElementById('now-cc').textContent=cc;
-  document.getElementById('now-age').textContent=age+' tuổi';
-  document.getElementById('core-yr').textContent=year;
-  document.getElementById('core-cc').textContent=cc;
-  document.getElementById('core-han').innerHTML=`Đại vận <b>${mj||'—'} ${mj?CHART[mj].age:''}</b> · Tiểu hạn <b>${th||'—'}</b>`;
-  renderStars(); applyMarkers();
-  // đại-vận ring + tiểu-hạn lit
-  Object.values(cells).forEach(c=>c.classList.remove('major','show-major'));
-  if(mj){cells[mj].classList.add('major','show-major')}
-  flip(prev);
-  toast(year===BIRTH?'Bản mệnh — lá số gốc':`Vận năm ${year} · ${cc} · ${age} tuổi`);
-}
-const CAN=['Giáp','Ất','Bính','Đinh','Mậu','Kỷ','Canh','Tân','Nhâm','Quý'];
-const CHI=['Thân','Dậu','Tuất','Hợi','Tý','Sửu','Dần','Mão','Thìn','Tỵ','Ngọ','Mùi'];
-function canChi(y){return CAN[(y+6)%10]+' '+CHI[(y)%12]}
-
-/* scrubber ticks */
-const track=document.getElementById('track'), head=document.getElementById('head');
-const Y0=2004,Y1=2074;
-function buildTicks(){
-  for(let y=Y0;y<=Y1;y++){const dec=(y-Y0)%10===0;const t=document.createElement('div');
-    t.className='tick'+(dec?' decade':'');t.style.left=((y-Y0)/(Y1-Y0)*100)+'%';
-    t.innerHTML=`<i></i>${dec?`<span>${y}</span>`:''}`;
-    t.onclick=()=>{head.style.left=t.style.left;projectTo(y)};track.appendChild(t)}
-}
-track.addEventListener('click',e=>{if(e.target.closest('.tick'))return;
-  const rect=track.getBoundingClientRect();const f=(e.clientX-rect.left)/rect.width;
-  const y=Math.round(Y0+f*(Y1-Y0));head.style.left=(f*100)+'%';projectTo(y)});
-
-/* ============== FOCUS + AGENT ============== */
-const TIER1={
- Mệnh:'<b>Thái Âm miếu địa</b> thủ Mệnh tại Tuất — người trầm tĩnh, giàu trực giác và thẩm mỹ. Thái Âm là chủ tinh của sự nuôi dưỡng, tài lộc ngấm ngầm. Đắc cách khi sáng, kỵ khi cùng Hỏa Linh.',
- 'Tài Bạch':'<b>Thiên Cơ đắc địa</b> tại Tài Bạch — tài đến từ trí tuệ, mưu lược, biến hóa linh hoạt. Hợp nghề tư vấn, môi giới, kế hoạch.',
-};
-function openFocus(br){
-  state.focus=br; const p=CHART[br];
-  cells&&Object.values(cells).forEach(c=>c.classList.toggle('lit',c.dataset.br===br));
-  Object.values(cells).forEach(c=>c.classList.toggle('dim',c.dataset.br!==br));
+/* ---- focus (default lit; focus highlights tam phương tứ chính) ---- */
+const TIER1={Mệnh:'<b>Thái Âm miếu địa</b> thủ Mệnh tại Tuất — trầm tĩnh, giàu trực giác và thẩm mỹ; tài lộc ngấm ngầm. Đắc cách khi hội Xương Khúc; kỵ khi gặp Hỏa Linh.','Tài Bạch':'<b>Thiên Cơ đắc địa</b> — tài đến từ trí tuệ, mưu lược, biến hóa linh hoạt.'};
+function setFocus(br,dim){
+  const dg=document.getElementById('dag'); if(dg){dg.classList.remove('on'); const pm=document.getElementById('palace-mode'); if(pm)pm.style.display=''}
+  state.focus=br; const p=CHART[br], i=ri(br), rel=new Set([br,brAt(i+4),brAt(i+8),brAt(i+6)]);
+  Object.values(cells).forEach(c=>{const on=rel.has(c.dataset.br);c.classList.toggle('lit',on&&dim);c.classList.toggle('dim',dim&&!on)});
   document.getElementById('focus-k').textContent='CUNG · '+p.role.toUpperCase();
-  document.getElementById('focus-r').innerHTML=`${p.role} <small>— ${br} · ${p.stem} ${p.el}</small>`;
-  document.getElementById('tier1').innerHTML=TIER1[p.role]||`<b>${p.stars.filter(s=>s.cls==='major').map(s=>s.nm).join(', ')||'Vô chính diệu'}</b> tọa thủ cung ${p.role}. ${p.stars.length} sao · đại vận khởi ${p.age} tuổi.`;
-  const chips=document.getElementById('chips'); chips.innerHTML='';
-  p.stars.forEach(s=>{const c=document.createElement('span');c.className='chip'+(s.hoa?' hoa-'+HOA[s.hoa]:'');c.textContent=s.nm+(s.b?' '+s.b:'')+(s.hoa?' ·'+s.hoa:'');chips.appendChild(c)});
+  document.getElementById('focus-r').innerHTML=`${p.role} <small>— ${br} · ${p.stem} ${p.el} · ${TRANGSINH[br]}</small>`;
+  document.getElementById('tier1').innerHTML=TIER1[p.role]||`<b>${p.stars.filter(s=>s.major).map(s=>s.nm).join(', ')||'Vô chính diện'}</b> tọa cung ${p.role}. Đại vận khởi ${p.age} tuổi · Tràng Sinh: ${TRANGSINH[br]}.`;
+  const chips=document.getElementById('chips');chips.innerHTML='';
+  p.stars.forEach(s=>{const c=document.createElement('span');const nh=NATAL_HOA[s.nm];c.className='chip'+(nh?' hoa-'+HOA[nh]:'');c.textContent=s.nm+(s.b?' '+s.b:'')+(nh?' ·'+nh:'');chips.appendChild(c)});
   document.getElementById('think').classList.remove('on');document.getElementById('think').innerHTML='';
   showAspects(br);
 }
-function deFocus(){Object.values(cells).forEach(c=>c.classList.remove('dim','lit'));hideAspects()}
 
-/* simulated streamed agent analysis with refs */
-const THOUGHTS=['Đọc cấu trúc Mệnh–Tài–Quan (tam phương)…','Đối chiếu Thái Âm miếu với Tuần/Triệt…','Xét xung chiếu từ cung Thiên Di…','Tổng hợp cách cục & lưu niên hiện tại…'];
-function streamAnalysis(){
-  const t=document.getElementById('think'); t.classList.add('on'); t.innerHTML='';
-  let i=0;
-  const iv=setInterval(()=>{
-    if(i<THOUGHTS.length){const r=document.createElement('div');r.className='thinking-row';r.innerHTML=`<span class="tk"></span><span>${THOUGHTS[i]}</span>`;t.appendChild(r);i++;t.scrollIntoView({block:'end'})}
-    else{clearInterval(iv);typeAnswer(t)}
-  },650);
-}
-function typeAnswer(t){
-  const html=`<div class="answer" id="ans"></div>`;t.insertAdjacentHTML('beforeend',html);
-  const tokens=['<b>Mệnh Thái Âm miếu</b> tại ',R('Tuất'),' cho một nội tâm sâu, thiên về cảm thụ và tích lũy. ',
-   'Tam phương hội ',R('Tài Bạch'),' (Thiên Cơ đắc) và ',R('Quan Lộc'),' (Đồng–Lương) — ',
-   'trí tuệ sinh tài, sự nghiệp bền nhờ giúp người. ',
-   'Tuy nhiên ',R('Triệt'),' án ngữ Mệnh–Huynh khiến vận đầu đời nhiều trắc trở, hậu vận mới phát. ',
-   'Năm nay nên giữ chính tài, tránh đầu cơ theo ',R('Lưu Kỵ'),'.'];
-  const ans=document.getElementById('ans');let s=tokens.join(''),k=0;
-  const cur=document.createElement('span');cur.className='cursor';ans.appendChild(cur);
-  const iv=setInterval(()=>{if(k>=s.length){clearInterval(iv);cur.remove();bindRefs();return}
-    // append char (but keep tags intact by chunking on '<')
-    let next=s[k];if(s[k]==='<'){const end=s.indexOf('>',k);next=s.slice(k,end+1);k=end+1}else k++;
-    cur.insertAdjacentHTML('beforebegin',next);
-  },14);
-}
-function R(label){return `<span class="ref" data-ref="${label}">${label}</span>`}
-function bindRefs(){document.querySelectorAll('.ref').forEach(r=>{r.onmouseenter=()=>highlightRef(r.dataset.ref);r.onmouseleave=deFocusRefs})}
-const REFMAP={'Tuất':'Tuất','Tài Bạch':'Ngọ','Quan Lộc':'Dần','Triệt':'Dậu','Lưu Kỵ':'Hợi'};
-function highlightRef(l){const br=REFMAP[l];if(!br)return;cells[br].classList.add('lit')}
-function deFocusRefs(){Object.values(cells).forEach(c=>{if(c.dataset.br!==state.focus)c.classList.remove('lit')})}
-
-/* custom question */
-function askQuestion(q){
-  if(!q.trim())return;
-  const t=document.getElementById('think');t.classList.add('on');
-  t.insertAdjacentHTML('beforeend',`<div class="thinking-row" style="color:var(--paper)"><span class="tk" style="background:var(--brass);box-shadow:0 0 8px var(--brass)"></span><b>${q}</b></div>`);
-  const TH=['Định vị câu hỏi vào cung & lưu niên liên quan…','Truy hồi tri thức sao/cách cục…','Soạn luận giải…'];
-  let i=0;const iv=setInterval(()=>{if(i<TH.length){t.insertAdjacentHTML('beforeend',`<div class="thinking-row"><span class="tk"></span><span>${TH[i]}</span></div>`);i++;t.scrollTop=t.scrollHeight}else{clearInterval(iv);typeAnswer(t)}},560);
-}
-
-/* ============== GRAPH (constellation) ============== */
-const graphEl=document.getElementById('graph');
-function buildGraph(){
-  graphEl.innerHTML='';const cx=360,cy=360,R0=270;
-  const pos={};RING.forEach((br,i)=>{const a=-Math.PI/2+i/12*2*Math.PI;pos[br]=[cx+R0*Math.cos(a),cy+R0*Math.sin(a)]});
-  // edges
-  const eg=document.createElementNS('http://www.w3.org/2000/svg','g');
-  RING.forEach((br,i)=>{
-    addEdge(eg,pos[br],pos[RING[(i+4)%12]],'trine');addEdge(eg,pos[br],pos[RING[(i+6)%12]],'opp');
+/* ---- pattern DAG (click a star) ---- */
+function showPatterns(star){
+  const all=PATTERNS.filter(p=>p.stars.includes(star));
+  const pats=all.filter(p=>!p.cond||p.cond()), potential=all.filter(p=>p.cond&&!p.cond());
+  const dag=document.getElementById('dag'), pm=document.getElementById('palace-mode');
+  document.getElementById('focus-k').textContent='SAO · CÁCH CỤC';
+  document.getElementById('focus-r').innerHTML=`${star} <small>— cách cục liên quan</small>`;
+  pm.style.display='none'; dag.classList.add('on'); hideAspects();
+  const mem=new Set(); pats.forEach(p=>p.stars.forEach(s=>mem.add(palaceOf(s)))); mem.delete(null);
+  Object.values(cells).forEach(c=>{c.classList.toggle('lit',mem.has(c.dataset.br)); c.classList.toggle('dim',!mem.has(c.dataset.br))});
+  let html=`<span class="back" id="dag-back">‹ Quay lại cung ${state.focus}</span>`;
+  if(!all.length)html+=`<div class="pnote">Sao <b>${star}</b> không thuộc cách cục chính nào — xem ý nghĩa trong luận giải cung.</div>`;
+  else if(!pats.length)html+=`<div class="pnote">Sao <b>${star}</b> có thể vào cách <b>${potential.map(p=>p.name).join(', ')}</b> nhưng <b>chưa thành cách</b> (chưa hội đủ vị trí trong lá số này).</div>`;
+  pats.forEach(p=>{
+    const n=p.stars.length, H=n*42+8, ncy=H/2; let s=`<svg viewBox="0 0 318 ${H}">`;
+    p.stars.forEach((st,i)=>{const ly=24+i*42; s+=`<path class="pn-edge" d="M 76 ${ncy} C 142 ${ncy}, 150 ${ly}, 192 ${ly}"/>`});
+    s+=`<circle class="pn-node" cx="46" cy="${ncy}" r="30"/><text class="dt" x="46" y="${ncy+4}">${p.name.split(' ')[0]}</text>`;
+    p.stars.forEach((st,i)=>{const ly=24+i*42, br=palaceOf(st);
+      s+=`<rect class="pn-leaf ${br?'':'miss'}" x="192" y="${ly-15}" rx="8" width="122" height="30"/><text class="dt" x="253" y="${ly-1}">${st===star?'◆ ':''}${st}</text><text class="dt sub" x="253" y="${ly+10}">${br?CHART[br].role+' · '+br:'ngoài lá số'}</text>`});
+    html+=`<div class="pat"><div class="pname">${p.name}</div><div class="pnote">${p.note}</div>${s}</svg></div>`;
   });
-  graphEl.appendChild(eg);
-  RING.forEach(br=>{const p=CHART[br];const[x,y]=pos[br];
-    const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','gnode');g.style.cursor='pointer';
-    g.innerHTML=`<circle cx="${x}" cy="${y}" r="34"/><text x="${x}" y="${y-2}">${p.role}</text><text class="gb" x="${x}" y="${y+13}">${br}</text>`;
-    g.onclick=()=>{openFocus(br)};graphEl.appendChild(g)});
+  if(pats.length&&potential.length)html+=`<div class="pnote" style="opacity:.6">Cách tiềm năng (chưa thành): ${potential.map(p=>p.name).join(', ')}.</div>`;
+  if(pats.length)html+=`<div class="ask dag-ask"><input id="dag-q" placeholder="Hỏi về cách cục này…"><button id="dag-qsend">↳</button></div><div id="dag-ans"></div>`;
+  dag.innerHTML=html;
+  document.getElementById('dag-back').onclick=()=>{dag.classList.remove('on'); pm.style.display=''; setFocus(state.focus,true)};
+  if(pats.length){const dq=document.getElementById('dag-q'),send=()=>{if(!dq.value.trim())return;const a=document.getElementById('dag-ans');a.innerHTML='<div class="thinking-row"><span class="tk"></span><span>Phân tích cách cục…</span></div>';setTimeout(()=>typeAns(a,patternAnswer(star,pats),'dag-ans-txt'),650);dq.value=''};document.getElementById('dag-qsend').onclick=send;dq.addEventListener('keydown',e=>{if(e.key==='Enter')send()})}
 }
-function addEdge(g,a,b,cls){const l=document.createElementNS('http://www.w3.org/2000/svg','line');
-  l.setAttribute('x1',a[0]);l.setAttribute('y1',a[1]);l.setAttribute('x2',b[0]);l.setAttribute('y2',b[1]);l.setAttribute('class','gedge '+cls);g.appendChild(l)}
 
-/* ============== WIRING ============== */
-function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('on'),2200)}
+/* ---- time travel ---- */
+function snapshot(){const m={};document.querySelectorAll('.star[data-star]').forEach(e=>{if(!m[e.dataset.star])m[e.dataset.star]=e.getBoundingClientRect()});return m}
+function flip(prev){document.querySelectorAll('.star[data-star]').forEach(e=>{const o=prev[e.dataset.star];if(!o)return;const n=e.getBoundingClientRect();const dx=o.left-n.left,dy=o.top-n.top;if(Math.abs(dx)>2||Math.abs(dy)>2){e.classList.add('moving');e.style.transform=`translate(${dx}px,${dy}px)`;requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.transform='';setTimeout(()=>e.classList.remove('moving'),820)}))}})}
+function project(year,month){
+  const prev=snapshot(); state.year=year; state.month=month||0;
+  const age=year-BIRTH+1, mj=majorBranch(age), cc2=canChi(year);
+  document.getElementById('now-year').textContent=year; document.getElementById('now-cc').textContent=cc2; document.getElementById('now-age').textContent=age+' tuổi';
+  document.getElementById('core-yr').textContent=state.month?year+'·'+state.month:year;
+  document.getElementById('core-cc').textContent=cc2;
+  const ln2=luuNguyet(year,state.month||1);
+  document.getElementById('core-han').innerHTML=`Đại vận <b>${mj||'—'}${mj?' '+CHART[mj].age:''}</b> · Lưu niên <b>${luuNien(year)}</b> · Tiểu hạn <b>${tieuBranch(year)}</b>`+(state.month?` · Lưu nguyệt <b>${ln2}</b>`:'');
+  renderStars(); placeMarkers();
+  // highlight the three active cycle palaces: đại vận / lưu niên / tiểu hạn
+  const lnB=luuNien(year), thB=tieuBranch(year);
+  Object.values(cells).forEach(c=>{c.classList.remove('major-cyc','ln-cyc','th-cyc'); const b=c.querySelector('.cfoot .cyc'); if(b)b.innerHTML=''});
+  const badge=(br,cls,txt)=>{const b=cells[br]&&cells[br].querySelector('.cfoot .cyc'); if(b)b.insertAdjacentHTML('beforeend',`<span class="cb ${cls}">${txt}</span>`)};
+  if(mj){cells[mj].classList.add('major-cyc'); badge(mj,'dv','ĐV')}
+  if(year!==BIRTH){ if(cells[lnB]){cells[lnB].classList.add('ln-cyc'); badge(lnB,'ln','LN')} if(cells[thB]){cells[thB].classList.add('th-cyc'); badge(thB,'th','TH')} }
+  if(state.focus)setFocus(state.focus, !!document.querySelector('.cell.dim,.cell.lit'));
+  flip(prev);
+  toast(year===BIRTH?'Bản mệnh — lá số gốc':(state.month?`Tháng ${state.month} · ${cc2}`:`Lưu niên ${year} · ${cc2} · ${age} tuổi`));
+}
+
+/* scrubber */
+const Y0=2004,Y1=2074, track=document.getElementById('track'), head=document.getElementById('head');
+function yx(y){return (y-Y0)/(Y1-Y0)*100}
+function buildTicks(){for(let y=Y0;y<=Y1;y++){const dec=(y-Y0)%10===0;const t=document.createElement('div');t.className='tick'+(dec?' decade':'');t.style.left=yx(y)+'%';t.innerHTML=`<i></i>${dec?`<span>${y}</span>`:''}`;t.onclick=()=>goYear(y);track.appendChild(t)}}
+function goYear(y){head.style.left=yx(y)+'%';project(y,0);buildMonths()}
+track.addEventListener('click',e=>{if(e.target.closest('.tick'))return;const r=track.getBoundingClientRect();goYear(Math.round(Y0+(e.clientX-r.left)/r.width*(Y1-Y0)))});
+const monthsEl=document.getElementById('months');
+function buildMonths(){monthsEl.innerHTML='';const yb=document.createElement('div');yb.className='m year on';yb.textContent='Năm';yb.onclick=()=>{project(state.year,0);[...monthsEl.children].forEach(x=>x.classList.remove('on'));yb.classList.add('on')};monthsEl.appendChild(yb);
+  for(let m=1;m<=12;m++){const d=document.createElement('div');d.className='m';d.textContent='Th'+m;d.onclick=()=>{project(state.year,m);[...monthsEl.children].forEach(x=>x.classList.remove('on'));d.classList.add('on')};monthsEl.appendChild(d)}}
+document.getElementById('reset').onclick=()=>goYear(BIRTH);
+
+/* agent */
+const TH=['Đọc cấu trúc Mệnh–Tài–Quan (tam phương)…','Đối chiếu Thái Âm miếu với Tuần/Triệt…','Xét xung chiếu từ Thiên Di…','Tổng hợp cách cục & lưu niên…'];
+function stream(){const t=document.getElementById('think');t.classList.add('on');t.innerHTML='';let i=0;const iv=setInterval(()=>{if(i<TH.length){t.insertAdjacentHTML('beforeend',`<div class="thinking-row"><span class="tk"></span><span>${TH[i++]}</span></div>`);t.scrollTop=t.scrollHeight}else{clearInterval(iv);typeAns(t,menhAnswer())}},620)}
+const R=l=>`<span class="ref" data-ref="${l}">${l}</span>`;
+function menhAnswer(){return [`<b>Mệnh Thái Âm miếu</b> tại `,R('Tuất'),` cho nội tâm sâu, thiên cảm thụ. Tam phương hội `,R('Tài Bạch'),` (Thiên Cơ đắc) và `,R('Quan Lộc'),` (Đồng–Lương) — trí tuệ sinh tài. Song `,R('Triệt'),` án ngữ khiến tiền vận trắc trở, hậu vận mới phát; năm nay giữ chính tài, tránh `,R('Lưu Kỵ'),`.`].join('')}
+function patternAnswer(star,pats){if(!pats.length)return `Sao <b>${star}</b> chưa thành cách cục nào trong lá số này.`;
+  const p=pats[0], locs=p.stars.map(s=>{const b=palaceOf(s);return b?R(CHART[b].role):s});
+  return `Cách <b>${p.name}</b> thành hình qua ${p.stars.join(' · ')} — hội tại ${locs.join(', ')}. ${p.note}${p.cond?' Đây là cách theo vị trí: chỉ ứng khi các sao hội đủ — đúng như lá số này.':''}`}
+function typeAns(t, s, ansId){ansId=ansId||'ans'; t.insertAdjacentHTML('beforeend',`<div class="answer" id="${ansId}"></div>`);
+  const ans=document.getElementById(ansId),cur=document.createElement('span');cur.className='cursor';ans.appendChild(cur);let k=0;
+  const iv=setInterval(()=>{if(k>=s.length){clearInterval(iv);cur.remove();bindRefs();return}let nx=s[k];if(s[k]==='<'){const e=s.indexOf('>',k);nx=s.slice(k,e+1);k=e+1}else k++;cur.insertAdjacentHTML('beforebegin',nx)},13)}
+const REFMAP={'Triệt':'Dậu','Lưu Kỵ':'Hợi'};
+RING.forEach(b=>REFMAP[b]=b);
+Object.entries(CHART).forEach(([br,p])=>REFMAP[p.role]=br);
+function bindRefs(){document.querySelectorAll('.ref').forEach(r=>{r.onmouseenter=()=>{const b=REFMAP[r.dataset.ref];if(b)cells[b].classList.add('lit')};r.onmouseleave=()=>Object.values(cells).forEach(c=>{if(c.dataset.br!==state.focus)c.classList.remove('lit')})})}
+function ask(q){if(!q.trim())return;const t=document.getElementById('think');t.classList.add('on');t.insertAdjacentHTML('beforeend',`<div class="thinking-row"><span class="tk" style="background:var(--brass);box-shadow:0 0 8px var(--brass)"></span><b style="color:var(--paper)">${q}</b></div>`);const TT=['Định vị câu hỏi vào cung & lưu niên…','Truy hồi tri thức sao/cách cục…','Soạn luận giải…'];let i=0;const iv=setInterval(()=>{if(i<TT.length){t.insertAdjacentHTML('beforeend',`<div class="thinking-row"><span class="tk"></span><span>${TT[i++]}</span></div>`);t.scrollTop=t.scrollHeight}else{clearInterval(iv);typeAns(t,menhAnswer())}},560)}
+
+/* graph */
+const graphEl=document.getElementById('graph');
+function buildGraph(){graphEl.innerHTML='';const cx=380,cy=380,R0=290,pos={};RING.forEach((br,i)=>{const a=-Math.PI/2+i/12*2*Math.PI;pos[br]=[cx+R0*Math.cos(a),cy+R0*Math.sin(a)]});
+  const eg=document.createElementNS('http://www.w3.org/2000/svg','g');RING.forEach((br,i)=>{ge(eg,pos[br],pos[brAt(i+4)],'trine');ge(eg,pos[br],pos[brAt(i+6)],'opp')});graphEl.appendChild(eg);
+  RING.forEach(br=>{const p=CHART[br],[x,y]=pos[br];const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','gnode');g.innerHTML=`<circle cx="${x}" cy="${y}" r="36"/><text x="${x}" y="${y-2}">${p.role}</text><text class="gb" x="${x}" y="${y+13}">${br}</text>`;g.onclick=()=>setFocus(br,true);graphEl.appendChild(g)})}
+function ge(g,a,b,cls){const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',a[0]);l.setAttribute('y1',a[1]);l.setAttribute('x2',b[0]);l.setAttribute('y2',b[1]);l.setAttribute('class','gedge '+cls);g.appendChild(l)}
+
+/* wiring */
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('on'),2000)}
 boardEl.addEventListener('mouseover',e=>{const c=e.target.closest('.cell');if(c&&state.view==='board')showAspects(c.dataset.br)});
-boardEl.addEventListener('mouseleave',()=>{if(!asp.dataset.pinned)hideAspects()});
-boardEl.addEventListener('click',e=>{const c=e.target.closest('.cell');if(c)openFocus(c.dataset.br)});
-document.getElementById('analyze').onclick=streamAnalysis;
-document.getElementById('qsend').onclick=()=>{const q=document.getElementById('q');askQuestion(q.value);q.value=''};
-document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter'){document.getElementById('qsend').click()}});
+boardEl.addEventListener('mouseleave',()=>{if(state.focus)showAspects(state.focus);else hideAspects()});
+boardEl.addEventListener('click',e=>{const st=e.target.closest('.star'); if(st&&st.dataset.star){showPatterns(st.dataset.star);return} const c=e.target.closest('.cell'); if(c)setFocus(c.dataset.br,true)});
+document.getElementById('analyze').onclick=stream;
+document.getElementById('qsend').onclick=()=>{const q=document.getElementById('q');ask(q.value);q.value=''};
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('qsend').click()});
 document.getElementById('tab-board').onclick=()=>switchView('board');
 document.getElementById('tab-graph').onclick=()=>switchView('graph');
-function switchView(v){state.view=v;
-  document.getElementById('tab-board').classList.toggle('on',v==='board');
-  document.getElementById('tab-graph').classList.toggle('on',v==='graph');
-  boardEl.classList.toggle('off',v!=='board');asp.style.display=v==='board'?'block':'none';
-  document.getElementById('graph').classList.toggle('on',v==='graph');
-  if(v==='graph')buildGraph();
-}
+function switchView(v){state.view=v;document.getElementById('tab-board').classList.toggle('on',v==='board');document.getElementById('tab-graph').classList.toggle('on',v==='graph');boardEl.classList.toggle('off',v!=='board');asp.style.display=v==='board'?'block':'none';document.getElementById('markers').style.display=v==='board'?'block':'none';document.getElementById('graph').classList.toggle('on',v==='graph');if(v==='graph')buildGraph()}
 
-/* boot */
-buildBoard();buildTicks();buildGraph();openFocus('Tuất');
+/* birth-input form */
+let fGender='female', fCal='solar';
+const fTog=()=>{document.getElementById('f-male').classList.toggle('on',fGender==='male');document.getElementById('f-female').classList.toggle('on',fGender==='female')};
+const cTog=()=>{document.getElementById('f-solar').classList.toggle('on',fCal==='solar');document.getElementById('f-lunar').classList.toggle('on',fCal==='lunar')};
+document.getElementById('f-male').onclick=()=>{fGender='male';fTog()};
+document.getElementById('f-female').onclick=()=>{fGender='female';fTog()};
+document.getElementById('f-solar').onclick=()=>{fCal='solar';cTog()};
+document.getElementById('f-lunar').onclick=()=>{fCal='lunar';cTog()};
+document.getElementById('f-build').onclick=()=>{
+  const dv=document.getElementById('f-date').value, tv=document.getElementById('f-time').value||'00:00';
+  if(!dv){toast('Hãy chọn ngày sinh');return}
+  const [y,m,d]=dv.split('-').map(Number), h=+tv.split(':')[0];
+  const cc2=canChi(y), hb=RING[Math.floor(((h+1)%24)/2)];
+  document.querySelector('.rail .who').textContent=`${cc2} · ${fGender==='male'?'Nam':'Nữ'} mệnh`;
+  document.querySelector('.rail .meta').innerHTML=`<dt>Ngày sinh</dt><dd>${String(d).padStart(2,'0')}·${String(m).padStart(2,'0')}·${y}</dd><dt>Lịch</dt><dd class="vi">${fCal==='solar'?'Dương lịch':'Âm lịch'}</dd><dt>Giờ sinh</dt><dd class="vi">${tv} · giờ ${hb}</dd><dt>Năm sinh</dt><dd class="vi">${cc2}</dd>`;
+  toast(`Lập lá số ${cc2} · ${d}/${m}/${y} giờ ${hb} — nối API POST /v1/charts để an sao đầy đủ`);
+};
+
+/* boot — default 2026 (annual stars visible), all palaces lit */
+buildBoard(); buildTicks(); buildMonths(); buildGraph();
+head.style.left=yx(2026)+'%';
+project(2026,0);
+setFocus('Tuất',false);   // populate drawer + aspects, NO dimming by default
 setTimeout(()=>boardEl.classList.remove('boot'),900);
-setTimeout(()=>toast('Bản mệnh — di chuyển thanh thời gian để xem vận'),700);
+setTimeout(()=>toast('Lưu niên 2026 · kéo thanh thời gian / chọn tháng để xem vận'),700);
 </script>
 </body>
 </html>
