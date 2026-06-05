@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createAnalysisRun, getAnalysis, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
@@ -27,6 +27,12 @@ interface FocusDrawerProps {
 interface AnalysisSection {
   title: string;
   markdown: string;
+}
+
+interface ArticleHeading {
+  id: string;
+  level: 1 | 2 | 3;
+  text: string;
 }
 
 type AnalysisTarget = "chart" | "palace" | "pattern" | "phi_hoa";
@@ -1084,6 +1090,12 @@ function AgentWorkspace({
   const running = activeThread?.status === "running";
   const title = activeThread?.title ?? "Agent Workspace";
   const subtitle = activeThread?.subtitle ?? (targetCell ? `${targetCell.role} · Nguyên cục` : "Toàn lá số · Nguyên cục");
+  const articleHeadings = activeTab === "current" && activeThread ? extractArticleHeadings(activeThread) : [];
+
+  const scrollToHeading = (id: string) => {
+    const target = articleRef.current?.querySelector<HTMLElement>(`[data-heading-id="${id}"]`);
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="agent-layer" role="dialog" aria-modal="true" aria-label="Agent Workspace">
@@ -1102,7 +1114,8 @@ function AgentWorkspace({
           </div>
         </header>
 
-        <div className="agent-window-grid">
+        <div className={`agent-window-grid${articleHeadings.length > 0 ? " has-side" : ""}`}>
+          {articleHeadings.length > 0 && <ArticleSectionNav headings={articleHeadings} onSelect={scrollToHeading} />}
           <main className="agent-workspace-main">
             {activeTab === "history" ? (
               <HistoryPanel sections={historySections} loading={historyLoading} error={historyError} onRefresh={onRefreshHistory} onOpenSection={onOpenHistory} />
@@ -1123,7 +1136,7 @@ function AgentWorkspace({
                 />
                 <div className="agent-article" ref={articleRef} onScroll={onArticleScroll}>
                   {activeThread.sections.map((section, i) => (
-                    <AgentMarkdown key={i} section={section} running={running} onRefClick={onRefClick} />
+                    <AgentMarkdown key={i} section={section} sectionIndex={i} running={running} onRefClick={onRefClick} />
                   ))}
                 </div>
               </div>
@@ -1150,23 +1163,62 @@ function AgentWorkspace({
   );
 }
 
-function AgentMarkdown({ section, running, onRefClick }: {
+function ArticleSectionNav({ headings, onSelect }: {
+  headings: ArticleHeading[];
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <aside className="agent-workspace-side" aria-label="Mục lục bài luận">
+      <div className="agent-side-block">
+        <div className="agent-side-title">
+          <span>Mục lục</span>
+          <b>{headings.length}</b>
+        </div>
+        <nav className="agent-section-nav">
+          {headings.map((heading) => (
+            <button
+              key={heading.id}
+              className={`agent-section-link level-${heading.level}`}
+              type="button"
+              onClick={() => onSelect(heading.id)}
+            >
+              {heading.text}
+            </button>
+          ))}
+        </nav>
+      </div>
+    </aside>
+  );
+}
+
+function AgentMarkdown({ section, sectionIndex, running, onRefClick }: {
   section: AnalysisSection;
+  sectionIndex: number;
   running: boolean;
   onRefClick?: (roleName: string) => void;
 }) {
   const markdown = section.markdown || (running ? "_Đang nhận dữ liệu từ agent…_" : section.title);
-  return <MarkdownView markdown={markdown} onRefClick={onRefClick} />;
+  return <MarkdownView markdown={markdown} headingPrefix={articleHeadingPrefix(sectionIndex)} onRefClick={onRefClick} />;
 }
 
-function MarkdownView({ markdown, onRefClick }: {
+function MarkdownView({ markdown, headingPrefix, onRefClick }: {
   markdown: string;
+  headingPrefix?: string;
   onRefClick?: (roleName: string) => void;
 }) {
+  const headingIDsByLine = headingPrefix ? markdownHeadingIDsByLine(markdown, headingPrefix) : null;
+  const renderHeading = (level: ArticleHeading["level"], children: ReactNode, id?: string) => {
+    const Tag = `h${level}` as "h1" | "h2" | "h3";
+    return <Tag id={id} data-heading-id={id}>{children}</Tag>;
+  };
+
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       components={{
+        h1: ({ node, children }) => renderHeading(1, children, headingIDForNode(headingIDsByLine, node)),
+        h2: ({ node, children }) => renderHeading(2, children, headingIDForNode(headingIDsByLine, node)),
+        h3: ({ node, children }) => renderHeading(3, children, headingIDForNode(headingIDsByLine, node)),
         a: ({ href, children }) => (
           <span
             className="ref"
@@ -1186,6 +1238,61 @@ function MarkdownView({ markdown, onRefClick }: {
       {markdown}
     </ReactMarkdown>
   );
+}
+
+function markdownHeadingIDsByLine(markdown: string, prefix: string): Map<number, string> {
+  const ids = new Map<number, string>();
+  let headingIndex = 0;
+  markdown.split(/\r?\n/).forEach((line, index) => {
+    if (!/^(#{1,3})\s+(.+?)\s*#*\s*$/.test(line.trim())) return;
+    ids.set(index + 1, articleHeadingID(prefix, headingIndex));
+    headingIndex += 1;
+  });
+  return ids;
+}
+
+function headingIDForNode(idsByLine: Map<number, string> | null, node: unknown): string | undefined {
+  if (!idsByLine || !node || typeof node !== "object") return undefined;
+  const position = (node as { position?: { start?: { line?: number } } }).position;
+  const line = position?.start?.line;
+  return typeof line === "number" ? idsByLine.get(line) : undefined;
+}
+
+function extractArticleHeadings(thread: AgentThread): ArticleHeading[] {
+  const headings: ArticleHeading[] = [];
+  thread.sections.forEach((section, sectionIndex) => {
+    let headingIndex = 0;
+    for (const line of section.markdown.split(/\r?\n/)) {
+      const match = /^(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line.trim());
+      if (!match) continue;
+      const id = articleHeadingID(articleHeadingPrefix(sectionIndex), headingIndex);
+      headingIndex += 1;
+      const text = stripInlineMarkdown(match[2]);
+      if (!text) continue;
+      headings.push({
+        id,
+        level: match[1].length as ArticleHeading["level"],
+        text,
+      });
+    }
+  });
+  return headings;
+}
+
+function articleHeadingPrefix(sectionIndex: number): string {
+  return `agent-heading-${sectionIndex}`;
+}
+
+function articleHeadingID(prefix: string, headingIndex: number): string {
+  return `${prefix}-${headingIndex}`;
+}
+
+function stripInlineMarkdown(value: string): string {
+  return value
+    .replace(/\[([^\]]+)]\([^)]+\)/g, "$1")
+    .replace(/[`*_~]/g, "")
+    .replace(/<[^>]+>/g, "")
+    .trim();
 }
 
 function AgentThreadTabs({ threads, activeThreadID, onSelect, onClose }: {

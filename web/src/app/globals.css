@@ -822,7 +822,7 @@ body {
 .agent-window {
   position: relative;
   z-index: 1;
-  width: min(1120px, calc(100vw - 96px));
+  width: min(1240px, calc(100vw - 96px));
   height: min(860px, calc(100dvh - 72px));
   min-height: 0;
   display: grid;
@@ -893,6 +893,7 @@ body {
   grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
 }
+.agent-window-grid.has-side { grid-template-columns: 232px minmax(0, 1fr); }
 .agent-workspace-side {
   min-height: 0;
   overflow: auto;
@@ -917,6 +918,40 @@ body {
   color: var(--faint);
   font-weight: 500;
   letter-spacing: 0.02em;
+}
+.agent-section-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.agent-section-link {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--mist);
+  padding: 8px 9px;
+  font-family: var(--font-be-vietnam, "Be Vietnam Pro");
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.agent-section-link:hover {
+  border-color: rgba(216, 181, 102, 0.24);
+  background: rgba(216, 181, 102, 0.07);
+  color: var(--paper);
+}
+.agent-section-link.level-1 {
+  color: var(--brass);
+  font-weight: 650;
+}
+.agent-section-link.level-2 { padding-left: 17px; }
+.agent-section-link.level-3 {
+  padding-left: 29px;
+  color: var(--faint);
+  font-size: 11px;
 }
 .agent-workspace-main {
   min-width: 0;
@@ -2541,6 +2576,37 @@ body {
   .agent-window-grid {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 1fr);
+  }
+  .agent-window-grid.has-side {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .agent-workspace-side {
+    max-height: 128px;
+    padding: 10px 12px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(216, 181, 102, 0.14);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .agent-side-block { margin-bottom: 0; }
+  .agent-side-title { margin-bottom: 7px; }
+  .agent-section-nav {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .agent-section-link,
+  .agent-section-link.level-2,
+  .agent-section-link.level-3 {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 240px;
+    padding: 8px 10px;
+    border-color: rgba(154, 160, 181, 0.14);
+    border-radius: 999px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .agent-thread-tabs {
     flex-direction: row;
