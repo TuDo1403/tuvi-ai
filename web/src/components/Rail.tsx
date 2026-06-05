@@ -41,8 +41,8 @@ export function Rail({
           </g>
         </svg>
         <div className="brand">
-          Thiên Quan Đài
-          <small>tử vi · celestial observatory</small>
+          Tử Vi
+          <small>lá số · luận giải</small>
         </div>
       </div>
 

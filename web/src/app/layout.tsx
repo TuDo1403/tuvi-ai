@@ -30,8 +30,8 @@ const ibmMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Lá Số Tử Vi · Thiên Quan Đài",
-  description: "Celestial Observatory — Tử Vi astrology engine",
+  title: "Lá Số Tử Vi",
+  description: "Tử Vi astrology engine",
 };
 
 export default function RootLayout({

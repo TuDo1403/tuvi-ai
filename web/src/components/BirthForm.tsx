@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { BirthInput } from "@/lib/types";
+import { DEFAULT_BIRTH } from "@/lib/hooks";
 
 interface BirthFormProps {
   onSubmit: (input: BirthInput) => void;
@@ -9,10 +10,10 @@ interface BirthFormProps {
 }
 
 export function BirthForm({ onSubmit, loading }: BirthFormProps) {
-  const [calendar, setCalendar] = useState<"solar" | "lunar">("solar");
-  const [date, setDate] = useState("2004-12-03");
-  const [time, setTime] = useState("02:30");
-  const [male, setMale] = useState(false);
+  const [calendar, setCalendar] = useState<"solar" | "lunar">(DEFAULT_BIRTH.calendar);
+  const [date, setDate] = useState(formatDefaultDate(DEFAULT_BIRTH));
+  const [time, setTime] = useState(formatDefaultTime(DEFAULT_BIRTH));
+  const [male, setMale] = useState(DEFAULT_BIRTH.male);
 
   const handleBuild = () => {
     if (!date) return;
@@ -100,4 +101,12 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
       </button>
     </form>
   );
+}
+
+function formatDefaultDate(input: BirthInput): string {
+  return `${input.year}-${String(input.month).padStart(2, "0")}-${String(input.day).padStart(2, "0")}`;
+}
+
+function formatDefaultTime(input: BirthInput): string {
+  return `${String(input.hour).padStart(2, "0")}:${String(input.minute).padStart(2, "0")}`;
 }

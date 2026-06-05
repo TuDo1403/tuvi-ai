@@ -118,7 +118,7 @@ const cells: CellDTO[] = [
     major_age: 6, life_stage: "Bệnh", is_body_seat: false,
     grid: { row: 2, col: 3 },
     stars: [sc("Thái Âm", "M", ["Kỵ"]), s("Địa Không", "H"), s("Tam Thai"), s("Tướng Quân"), s("Quốc Ấn"), s("Thiên Y"), s("Tang Môn"), s("Thiên Khốc"), s("Thiên Riêu", "Đ"), s("Địa Võng")],
-    markers: [{ kind: "Tuần", rule: "" }], cycles: [],
+    markers: [{ kind: "Tuần", prefix: "", layer_id: 0, rule: "" }], cycles: [],
   },
   // index 11 → Hợi
   {
@@ -126,7 +126,7 @@ const cells: CellDTO[] = [
     major_age: 116, life_stage: "Tử", is_body_seat: false,
     grid: { row: 3, col: 3 },
     stars: [sc("Liêm Trinh", "H", ["Lộc"]), sc("Tham Lang", "H"), s("Linh Tinh", "H"), s("Cô Thần"), s("Tiểu Hao")],
-    markers: [], cycles: [],
+    markers: [{ kind: "Tuần", prefix: "", layer_id: 0, rule: "" }], cycles: [],
   },
 ];
 

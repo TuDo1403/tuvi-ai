@@ -10,18 +10,19 @@ export interface StarDTO {
   star_id: number;
   name: string;
   prefix: string;
+  element?: string;
   brightness: string; // "M"|"V"|"Đ"|"B"|"H"|""
   class: string;
   order: number;
   rule: string;
   transforms: string[];
   modifiers: string[];
-  // TODO(api): StarDTO should expose element (ngũ hành).
-  // We derive it client-side from STAR_ELEMENT map below.
 }
 
 export interface MarkerDTO {
   kind: string; // "Tuần" | "Triệt"
+  prefix: string; // "" natal, "L." lưu (flowing)
+  layer_id: number; // canon.SourceLayer — natal=0, annual=2
   rule: string;
 }
 
@@ -53,6 +54,23 @@ export interface CellDTO {
   cycles: CycleDTO[];
 }
 
+export interface PhiHoaDTO {
+  from_branch_id: number;
+  from_branch: string;
+  from_role_id: number;
+  from_role: string;
+  from_stem: string;
+  to_branch_id: number;
+  to_branch: string;
+  to_role_id: number;
+  to_role: string;
+  star_id: number;
+  star: string;
+  transform_id: number;
+  transform: string;
+  label: string;
+}
+
 export interface CenterDTO {
   build_hash: string;
   convention: string;
@@ -71,6 +89,7 @@ export interface CenterDTO {
 export interface BoardDTO {
   center: CenterDTO;
   cells: CellDTO[]; // 12 elements
+  phi_hoa?: PhiHoaDTO[];
 }
 
 export interface ChartResponse {
@@ -155,10 +174,50 @@ export interface PalaceResponse {
   palace: CellDTO;
 }
 
+export interface AnalysisSectionDTO {
+  signature: string;
+  chart_id: string;
+  entity_addr: string;
+  scope: string;
+  time: {
+    year?: number;
+    month?: number;
+    day?: number;
+    hour?: number;
+  };
+  locale: string;
+  model: string;
+  title: string;
+  markdown: string;
+  refs?: Array<{ kind: string; id: string }>;
+  trace?: unknown;
+  status: "draft" | "final";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnalysisResponse {
+  id: string;
+  sections: AnalysisSectionDTO[];
+}
+
 // SSE analysis event shape (api/internal/analysis/analysis.go)
 export interface AnalysisEvent {
-  type: "thinking" | "tool_call" | "tool_result" | "delta" | "section" | "done" | "error";
+  type: "state" | "thinking" | "tool_call" | "tool_result" | "memory_update" | "validation" | "delta" | "section" | "done" | "error";
   text?: string;
+  state?: {
+    state: string;
+    label: string;
+  };
+  memory_update?: {
+    scope: string;
+    entity_addr: string;
+    status: string;
+  };
+  validation?: {
+    status: "pass" | "fail";
+    issues?: string[];
+  };
   tool?: {
     name: string;
     state?: string;

@@ -4,15 +4,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { createChart, getGraph, getPalace, getView } from "./api";
 import type { BirthInput } from "./types";
 
-// Default birth data: solar 3/12/2004, hour 2:30, female
+// Default birth data: solar 14/03/2000, hour 15:30, male
 export const DEFAULT_BIRTH: BirthInput = {
   calendar: "solar",
-  day: 3,
-  month: 12,
-  year: 2004,
-  hour: 2,
+  day: 14,
+  month: 3,
+  year: 2000,
+  hour: 15,
   minute: 30,
-  male: false,
+  male: true,
   leap_month: false,
 };
 
@@ -31,19 +31,19 @@ export function useView(id: string | null, year: number, month?: number) {
   });
 }
 
-export function useGraph(id: string | null) {
+export function useGraph(id: string | null, year: number, month?: number) {
   return useQuery({
-    queryKey: ["graph", id],
-    queryFn: () => getGraph(id!),
+    queryKey: ["graph", id, year, month],
+    queryFn: () => getGraph(id!, year, month),
     enabled: !!id && id !== "sample",
     staleTime: 300_000,
   });
 }
 
-export function usePalace(id: string | null, roleId: number | null) {
+export function usePalace(id: string | null, roleId: number | null, year?: number, month?: number) {
   return useQuery({
-    queryKey: ["palace", id, roleId],
-    queryFn: () => getPalace(id!, roleId!),
+    queryKey: ["palace", id, roleId, year, month],
+    queryFn: () => getPalace(id!, roleId!, year, month),
     enabled: !!id && roleId !== null && id !== "sample",
     staleTime: 300_000,
   });

@@ -1,7 +1,7 @@
 "use client";
 
-import type { CellDTO } from "@/lib/types";
-import { SAT_SET } from "@/lib/elements";
+import type { CellDTO, StarDTO } from "@/lib/types";
+import { isMaleficStar } from "@/lib/elements";
 import { Star } from "./Star";
 
 // Determine which cycles are active in this cell
@@ -20,6 +20,7 @@ function cycleBadges(cell: CellDTO): { text: string; cls: string }[] {
     if (c.kind === "major") badges.push({ text: "ĐV", cls: "cb dv" });
     else if (c.kind === "annual") badges.push({ text: "LN", cls: "cb ln" });
     else if (c.kind === "minor") badges.push({ text: "TH", cls: "cb th" });
+    else if (c.kind === "monthly") badges.push({ text: "Ng", cls: "cb ng" });
   }
   return badges;
 }
@@ -31,7 +32,7 @@ interface CellProps {
   isDim: boolean;
   onHover: (branchId: number | null) => void;
   onClick: (roleId: number) => void;
-  onStarClick: (name: string) => void;
+  onStarClick: (star: StarDTO, cell: CellDTO) => void;
 }
 
 export function Cell({
@@ -48,24 +49,20 @@ export function Cell({
   const nonFlow = cell.stars.filter((s) => s.prefix !== "L." && s.prefix !== "Đ.");
   const chinhStars = nonFlow.filter((s) => s.class === "major");
   const catStars = nonFlow.filter(
-    (s) => s.class !== "major" && !SAT_SET.has(s.name),
+    (s) => s.class !== "major" && !isMaleficStar(s.name),
   );
   const satStars = nonFlow.filter(
-    (s) => s.class !== "major" && SAT_SET.has(s.name),
+    (s) => s.class !== "major" && isMaleficStar(s.name),
   );
 
   // Flowing stars (prefix "L." or "Đ.")
   const flowStars = cell.stars.filter(
-    (s) => s.prefix === "L." || s.prefix === "Đ.",
+    (s) => s.prefix !== "",
   );
-
-  // Split flow stars into cát/sát for column placement
-  const flowCat = flowStars.filter((s) => !SAT_SET.has(s.name));
-  const flowSat = flowStars.filter((s) => SAT_SET.has(s.name));
 
   const cycCls = cycleClasses(cell);
   const badges = cycleBadges(cell);
-  const hasMarker = cell.markers.length > 0;
+  const handleStarClick = (star: StarDTO) => onStarClick(star, cell);
 
   let cls = "cell";
   if (isMenhPalace) cls += " menh";
@@ -90,17 +87,17 @@ export function Cell({
         {cell.stem} · {cell.element} ·{" "}
         <span className="age">đv {cell.major_age}</span>
         {cell.is_body_seat && " · Thân"}
-        {hasMarker && (
-          <>
-            {" "}
-            {cell.markers.map((m, i) => (
-              <span key={i} className={`mk-inline ${m.kind === "Tuần" ? "tuan" : ""}`}>
-                {m.kind}
-              </span>
-            ))}
-          </>
-        )}
       </div>
+
+      {badges.length > 0 && (
+        <div className="cycle-flags" aria-label="Active time layers">
+          {badges.map((b, i) => (
+            <span key={`${b.text}-${i}`} className={b.cls}>
+              {b.text}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Chính tinh — distinct larger section */}
       {chinhStars.length > 0 && (
@@ -109,9 +106,20 @@ export function Cell({
             <Star
               key={s.id || s.name}
               star={s}
-              onStarClick={onStarClick}
+              onStarClick={handleStarClick}
             />
           ))}
+        </div>
+      )}
+
+      {flowStars.length > 0 && (
+        <div className="flow-layer" aria-label="Projected stars">
+          <span className="flow-label">Lưu</span>
+          <div>
+            {flowStars.map((s) => (
+              <Star key={`flow-strip-${s.id || s.name}`} star={s} isFlow onStarClick={handleStarClick} />
+            ))}
+          </div>
         </div>
       )}
 
@@ -119,32 +127,20 @@ export function Cell({
       <div className="cols">
         <div className="col good">
           {catStars.map((s) => (
-            <Star key={s.id || s.name} star={s} onStarClick={onStarClick} />
-          ))}
-          {flowCat.map((s) => (
-            <Star key={`flow-${s.id || s.name}`} star={s} isFlow onStarClick={onStarClick} />
+            <Star key={s.id || s.name} star={s} onStarClick={handleStarClick} />
           ))}
         </div>
         <div className="col bad">
           {satStars.map((s) => (
-            <Star key={s.id || s.name} star={s} onStarClick={onStarClick} />
-          ))}
-          {flowSat.map((s) => (
-            <Star key={`flow-${s.id || s.name}`} star={s} isFlow onStarClick={onStarClick} />
+            <Star key={s.id || s.name} star={s} onStarClick={handleStarClick} />
           ))}
         </div>
       </div>
 
-      {/* Footer: Tràng Sinh + cycle badges */}
+      {/* Footer: Tràng Sinh. Cycle badges (ĐV/LN/TH) render once, top-right via
+          .cycle-flags above — keeping them out of the footer avoids duplicates. */}
       <div className="cfoot">
         <span className="ls">{cell.life_stage}</span>
-        <span className="cyc">
-          {badges.map((b, i) => (
-            <span key={i} className={b.cls}>
-              {b.text}
-            </span>
-          ))}
-        </span>
       </div>
     </div>
   );

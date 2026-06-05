@@ -1,18 +1,21 @@
 "use client";
 
-import type { BoardDTO, CellDTO } from "@/lib/types";
+import type { BoardDTO, CellDTO, StarDTO } from "@/lib/types";
 import { Cell } from "./Cell";
 import { GRID_MAP, RING, branchAt } from "./AspectOverlay";
 
 interface BoardProps {
   board: BoardDTO;
   focusedRoleId: number | null;
+  // When false, no palace is emphasised — all cells render lit (the default).
+  // When true, the focused palace's tam-phương-tứ-chính is lit and the rest dim.
+  dimmed: boolean;
   // hoveredBranchId not used for dim/lit (Observatory handles hover → aspect overlay);
   // kept in props for future animation hooks.
   hoveredBranchId?: number | null;
   onCellHover: (branchId: number | null) => void;
   onCellClick: (roleId: number) => void;
-  onStarClick: (name: string) => void;
+  onStarClick: (star: StarDTO, cell: CellDTO) => void;
 }
 
 // Build a 4×4 slot map: "row-col" → CellDTO | "core"
@@ -60,13 +63,18 @@ function computeFocusState(
 export function Board({
   board,
   focusedRoleId,
+  dimmed,
   onCellHover,
   onCellClick,
   onStarClick,
 }: BoardProps) {
   const { cells, center } = board;
   const slotMap = buildSlotMap(cells);
-  const { lit, dim } = computeFocusState(cells, focusedRoleId);
+  // Only compute dim/lit when a palace is actively focused; otherwise every
+  // cell stays lit (clicking outside the board clears `dimmed`).
+  const { lit, dim } = dimmed
+    ? computeFocusState(cells, focusedRoleId)
+    : { lit: new Set<number>(), dim: new Set<number>() };
 
   // Mệnh palace is the one at role_id 0
   const menhBranchId = cells.find((c) => c.role_id === 0)?.branch_id ?? -1;

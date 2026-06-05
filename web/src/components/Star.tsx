@@ -4,33 +4,37 @@ import type { StarDTO } from "@/lib/types";
 import {
   BRIGHTNESS_LABEL,
   BRIGHTNESS_LUM,
-  HOA_CLASS,
-  SAT_SET,
+  elementColor,
+  isMaleficStar,
   starColor,
+  transformClass,
+  transformShortLabel,
 } from "@/lib/elements";
 
 interface StarProps {
   star: StarDTO;
   isFlow?: boolean; // true for L. / Đ. flowing stars
-  onStarClick?: (name: string) => void;
+  onStarClick?: (star: StarDTO) => void;
 }
 
 export function Star({ star, isFlow = false, onStarClick }: StarProps) {
   // "major" is the API class for chính tinh; order < 100 is the secondary check
   const isMajor = star.class === "major";
-  const isSat = SAT_SET.has(star.name);
-  const color = starColor(star.name);
+  const isSat = isMaleficStar(star.name);
+  const color = elementColor(star.element) ?? starColor(star.name);
   const lum = star.brightness ? BRIGHTNESS_LUM[star.brightness] ?? "4px" : "4px";
 
-  // Tứ Hóa transforms from StarDTO.transforms e.g. ["Lộc"] / ["Kỵ"]
-  const natalHoa = star.transforms?.find((t) => HOA_CLASS[t]);
+  // Tứ Hóa transforms from StarDTO.transforms e.g. "Hóa Lộc" / "L. Hóa Kỵ".
+  const transform = star.transforms?.find((t) => transformClass(t));
+  const transformKey = transform ? transformShortLabel(transform) : "";
   // L.* (prefix "L.") transforms — annual hoa
   const flowPrefix = star.prefix ?? "";
 
   const tip = [
     isFlow ? "Lưu niên" : "",
+    star.element ?? "",
     star.brightness ? BRIGHTNESS_LABEL[star.brightness] ?? "" : "",
-    natalHoa ? `Hóa ${natalHoa}` : "",
+    transform ?? "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -43,18 +47,18 @@ export function Star({ star, isFlow = false, onStarClick }: StarProps) {
       data-tip={tip}
       onClick={(e) => {
         e.stopPropagation();
-        onStarClick?.(star.name);
+        onStarClick?.(star);
       }}
     >
       {flowPrefix && <span className="pfx">{flowPrefix}</span>}
-      <span className="nm">{star.name}</span>
+      <span className="nm" style={{ color }}>{star.name}</span>
       {star.brightness && <span className="b">{star.brightness}</span>}
-      {natalHoa && (
+      {transform && (
         <span
           className="hoa"
-          style={{ color: `var(--${HOA_CLASS[natalHoa]})` }}
+          style={{ color: `var(--${transformClass(transform)})` }}
         >
-          {natalHoa}
+          {transformKey}
         </span>
       )}
     </div>

@@ -15,12 +15,22 @@ function branchAt(idx: number): string {
   return RING[((idx % 12) + 12) % 12];
 }
 
-// Center of a palace cell in SVG viewBox 0-100 coordinates
-function cc(branch: string): [number, number] {
+// Anchor for aspect lines, in SVG viewBox 0-100 coordinates. Instead of a
+// palace's centre (which makes lines slash across the dense neighbouring cells),
+// we use the point on its inner edge — the side facing the board centre. Every
+// anchor lands on the central 2×2 boundary, so the tam-phương triangle and the
+// xung-chiếu line are drawn inside the middle section, clear of the palace text.
+function branchAnchor(branch: string): [number, number] {
   const coord = GRID_MAP[branch];
   if (!coord) return [50, 50];
   const [r, c] = coord;
-  return [(c + 0.5) / 4 * 100, (r + 0.5) / 4 * 100];
+  let x = ((c + 0.5) / 4) * 100;
+  let y = ((r + 0.5) / 4) * 100;
+  if (c === 0) x = 25;
+  else if (c === 3) x = 75;
+  if (r === 0) y = 25;
+  else if (r === 3) y = 75;
+  return [x, y];
 }
 
 interface AspectOverlayProps {
@@ -36,10 +46,10 @@ export function AspectOverlay({ activeBranch, visible }: AspectOverlayProps) {
   const trines = [branchAt(idx + 4), branchAt(idx + 8)];
   const opp = branchAt(idx + 6);
 
-  const [ax, ay] = cc(activeBranch);
-  const [t1x, t1y] = cc(trines[0]);
-  const [t2x, t2y] = cc(trines[1]);
-  const [ox, oy] = cc(opp);
+  const [ax, ay] = branchAnchor(activeBranch);
+  const [t1x, t1y] = branchAnchor(trines[0]);
+  const [t2x, t2y] = branchAnchor(trines[1]);
+  const [ox, oy] = branchAnchor(opp);
 
   return (
     <svg
@@ -62,4 +72,4 @@ export function AspectOverlay({ activeBranch, visible }: AspectOverlayProps) {
   );
 }
 
-export { RING, GRID_MAP, branchAt };
+export { RING, GRID_MAP, branchAt, branchAnchor };

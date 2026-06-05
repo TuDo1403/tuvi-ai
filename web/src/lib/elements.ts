@@ -99,6 +99,10 @@ export const STAR_ELEMENT: Record<string, NguhanhElement> = {
   "Thiếu Âm": "Thủy",
 };
 
+const STAR_ELEMENT_BY_NAME = new Map(
+  Object.entries(STAR_ELEMENT).map(([name, element]) => [normalizeName(name), element]),
+);
+
 // CSS variable for each element
 export const ELEMENT_COLOR: Record<string, string> = {
   Kim: "var(--kim)",
@@ -108,8 +112,13 @@ export const ELEMENT_COLOR: Record<string, string> = {
   Thổ: "var(--tho)",
 };
 
+export function elementColor(element: string | undefined): string | undefined {
+  if (!element) return undefined;
+  return ELEMENT_COLOR[element];
+}
+
 export function starColor(name: string): string {
-  const el = STAR_ELEMENT[name];
+  const el = STAR_ELEMENT_BY_NAME.get(normalizeName(name));
   return el ? ELEMENT_COLOR[el] : "#cfd3e6";
 }
 
@@ -124,6 +133,12 @@ export const SAT_SET = new Set([
   "Điếu Khách", "Phi Liêm", "Thiên Riêu",
 ]);
 
+const SAT_SET_NORMALIZED = new Set([...SAT_SET].map(normalizeName));
+
+export function isMaleficStar(name: string): boolean {
+  return SAT_SET_NORMALIZED.has(normalizeName(name));
+}
+
 // Tứ Hóa transform label → CSS variable suffix
 export const HOA_CLASS: Record<string, string> = {
   "Lộc": "loc",
@@ -131,6 +146,18 @@ export const HOA_CLASS: Record<string, string> = {
   "Khoa": "khoa",
   "Kỵ": "ky",
 };
+
+export function transformClass(label: string): string | undefined {
+  return HOA_CLASS[transformShortLabel(label)];
+}
+
+export function transformShortLabel(label: string): string {
+  return label.replace(/^\s*[A-ZĐ]\.\s*/i, "").replace(/^Hóa\s+/i, "").trim();
+}
+
+function normalizeName(value: string): string {
+  return value.trim().toLocaleLowerCase("vi-VN");
+}
 
 // Brightness label map
 export const BRIGHTNESS_LABEL: Record<string, string> = {
