@@ -11,8 +11,8 @@ interface BirthFormProps {
 
 export function BirthForm({ onSubmit, loading }: BirthFormProps) {
   const [calendar, setCalendar] = useState<"solar" | "lunar">(DEFAULT_BIRTH.calendar);
-  const [day, setDay] = useState(String(DEFAULT_BIRTH.day));
-  const [month, setMonth] = useState(String(DEFAULT_BIRTH.month));
+  const [day, setDay] = useState(pad2(DEFAULT_BIRTH.day));
+  const [month, setMonth] = useState(pad2(DEFAULT_BIRTH.month));
   const [year, setYear] = useState(String(DEFAULT_BIRTH.year));
   const [time, setTime] = useState(formatDefaultTime(DEFAULT_BIRTH));
   const [male, setMale] = useState(DEFAULT_BIRTH.male);
@@ -68,40 +68,47 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
 
       {/* Date + time */}
       <div className="date-parts" aria-label="Ngày sinh theo thứ tự ngày tháng năm">
-        <div>
+        <div className="date-field">
           <label>Ngày <span>DD</span></label>
           <input
-            type="number"
-            min={1}
-            max={31}
+            aria-label="Ngày sinh DD"
+            type="text"
             inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={2}
             placeholder="14"
             value={day}
-            onChange={(e) => setDay(e.target.value)}
+            onBlur={() => setDay((value) => padDatePart(value, 31))}
+            onChange={(e) => setDay(digitsOnly(e.target.value).slice(0, 2))}
           />
         </div>
-        <div>
+        <span className="date-sep" aria-hidden="true">/</span>
+        <div className="date-field">
           <label>Tháng <span>MM</span></label>
           <input
-            type="number"
-            min={1}
-            max={12}
+            aria-label="Tháng sinh MM"
+            type="text"
             inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={2}
             placeholder="03"
             value={month}
-            onChange={(e) => setMonth(e.target.value)}
+            onBlur={() => setMonth((value) => padDatePart(value, 12))}
+            onChange={(e) => setMonth(digitsOnly(e.target.value).slice(0, 2))}
           />
         </div>
-        <div>
+        <span className="date-sep" aria-hidden="true">/</span>
+        <div className="date-field date-year-field">
           <label>Năm <span>YYYY</span></label>
           <input
-            type="number"
-            min={1800}
-            max={2200}
+            aria-label="Năm sinh YYYY"
+            type="text"
             inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={4}
             placeholder="2000"
             value={year}
-            onChange={(e) => setYear(e.target.value)}
+            onChange={(e) => setYear(digitsOnly(e.target.value).slice(0, 4))}
           />
         </div>
       </div>
@@ -152,4 +159,18 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
 
 function formatDefaultTime(input: BirthInput): string {
   return `${String(input.hour).padStart(2, "0")}:${String(input.minute).padStart(2, "0")}`;
+}
+
+function digitsOnly(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function padDatePart(value: string, max: number): string {
+  const numeric = Number(value);
+  if (!Number.isInteger(numeric) || numeric < 1 || numeric > max) return value;
+  return pad2(numeric);
 }

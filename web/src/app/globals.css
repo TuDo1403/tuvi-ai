@@ -2025,9 +2025,20 @@ body {
 .form .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
 .form .date-parts {
   display: grid;
-  grid-template-columns: 0.82fr 0.82fr 1.18fr;
-  gap: 7px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.45fr);
+  gap: 5px;
+  align-items: end;
   margin-top: 9px;
+}
+.form .date-field { min-width: 0; }
+.form .date-year-field { min-width: 64px; }
+.form .date-sep {
+  align-self: end;
+  padding-bottom: 7px;
+  color: var(--brass-dim);
+  font-family: var(--font-ibm-mono, "IBM Plex Mono");
+  font-size: 13px;
+  line-height: 1;
 }
 .form input[type="date"],
 .form input[type="time"] { color-scheme: dark; font-family: var(--font-be-vietnam, "Be Vietnam Pro"); }
