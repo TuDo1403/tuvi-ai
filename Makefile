@@ -6,6 +6,12 @@ PLATFORM ?= local
 GOOS ?= $(shell go env GOOS)
 GOARCH ?= $(shell go env GOARCH)
 VERBOSE ?= false
+COMPOSE ?= docker compose
+COMPOSE_FILE ?= docker-compose.yml
+API_SERVICE ?= api
+DB_SERVICE ?= postgres
+DB_USER ?= tuvi
+DB_NAME ?= tuvi
 
 # Platform mappings
 ifeq ($(PLATFORM),linux)
@@ -39,7 +45,7 @@ ifeq ($(VERBOSE),true)
 	TEST_FLAGS := -v
 endif
 
-.PHONY: help test build run clean docker deps qa
+.PHONY: help test build run clean docker docker-build docker-run docker-down backend-build backend-up backend-down backend-logs backend-restart db-up db-shell db-reset deps qa
 
 # Default target
 help: ## Show available commands and usage
@@ -56,6 +62,8 @@ help: ## Show available commands and usage
 	@echo "  make build COMPONENT=server PLATFORM=linux  # Build server for Linux"
 	@echo "  make test VERBOSE=true               # Run tests with verbose output"
 	@echo "  make run COMPONENT=cli               # Run CLI instead of server"
+	@echo "  make backend-up                      # Start API + persistent Postgres"
+	@echo "  make db-shell                        # Open psql in the compose database"
 	@echo ""
 	@echo "Variables:"
 	@echo "  COMPONENT: all, server, cli (default: all)"
@@ -111,33 +119,38 @@ else
 	go run ./cmd/server
 endif
 
-# Docker with component selection
-docker: ## Build and run with docker-compose
-	@echo "Starting services with Docker..."
-	cd deployments && docker-compose up --build
+# Docker backend
+docker: backend-up ## Build and run backend API + persistent Postgres
 
-docker-build: ## Build Docker images (COMPONENT=server|cli|all)
-	@echo "Building Docker images for $(COMPONENT)..."
-ifeq ($(COMPONENT),server)
-	docker build -f deployments/Dockerfile.server -t tuvi-server:latest .
-else ifeq ($(COMPONENT),cli)
-	docker build -f deployments/Dockerfile.cli -t tuvi-cli:latest .
-else
-	docker build -f deployments/Dockerfile.server -t tuvi-server:latest .
-	docker build -f deployments/Dockerfile.cli -t tuvi-cli:latest .
-endif
+docker-build: backend-build ## Build backend Docker image
 
-docker-run: ## Run Docker container (COMPONENT=server|cli)
-ifeq ($(COMPONENT),cli)
-	@echo "Running CLI container (interactive)..."
-	docker run -it --env-file .env tuvi-cli:latest
-else
-	@echo "Running server container..."
-	docker run -p 8081:8081 --env-file .env tuvi-server:latest
-endif
+docker-run: backend-up ## Run backend Docker services
 
-docker-down: ## Stop docker services
-	cd deployments && docker-compose down
+docker-down: backend-down ## Stop backend Docker services
+
+backend-build: ## Build backend API Docker image
+	$(COMPOSE) -f $(COMPOSE_FILE) build $(API_SERVICE)
+
+backend-up: ## Start backend API with persistent Postgres
+	$(COMPOSE) -f $(COMPOSE_FILE) up --build -d $(DB_SERVICE) $(API_SERVICE)
+
+backend-down: ## Stop backend API and Postgres without deleting data
+	$(COMPOSE) -f $(COMPOSE_FILE) down
+
+backend-logs: ## Follow backend API logs
+	$(COMPOSE) -f $(COMPOSE_FILE) logs -f $(API_SERVICE)
+
+backend-restart: ## Restart backend API after code/config changes
+	$(COMPOSE) -f $(COMPOSE_FILE) up --build -d $(API_SERVICE)
+
+db-up: ## Start only the persistent Postgres service
+	$(COMPOSE) -f $(COMPOSE_FILE) up -d $(DB_SERVICE)
+
+db-shell: ## Open psql in the compose Postgres database
+	$(COMPOSE) -f $(COMPOSE_FILE) exec $(DB_SERVICE) psql -U $(DB_USER) -d $(DB_NAME)
+
+db-reset: ## Stop services and delete persisted Postgres volume
+	$(COMPOSE) -f $(COMPOSE_FILE) down -v
 
 # Dependencies
 deps: ## Install and update dependencies
@@ -191,4 +204,4 @@ list: ## List built binaries
 	@echo "Built binaries:"
 	@ls -la bin/ 2>/dev/null || echo "No binaries found (run 'make build')"
 
-.DEFAULT_GOAL := help 
+.DEFAULT_GOAL := help
