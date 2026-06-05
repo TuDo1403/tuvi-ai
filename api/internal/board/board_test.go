@@ -72,9 +72,11 @@ func TestBuildDTOSortsStarsByRegistryOrder(t *testing.T) {
 	require.Len(t, stars, 2)
 	require.Equal(t, uint16(canon.StarTuVi), stars[0].StarID)
 	require.Equal(t, "Tử vi", stars[0].Name)
+	require.Equal(t, "Thổ", stars[0].Element)
 	require.Equal(t, "B", stars[0].Brightness)
 	require.Equal(t, uint16(canon.StarBacSi), stars[1].StarID)
 	require.Equal(t, "Bác sĩ", stars[1].Name)
+	require.Empty(t, stars[1].Element)
 	require.Empty(t, stars[1].Brightness)
 	// New fields present and well-formed even when empty.
 	require.NotNil(t, stars[0].Transforms)
@@ -113,6 +115,29 @@ func TestTuHoaAppearsOnBoard(t *testing.T) {
 		"Giáp year: Liêm Trinh must carry Hóa Lộc")
 }
 
+func TestBuildDTOExposesPalacePhiHoaFlights(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(3, 12, 2004, 2, 30, false), conv)
+	require.NoError(t, err)
+
+	dto, err := Build(nc, conv)
+	require.NoError(t, err)
+
+	require.Len(t, dto.PhiHoa, canon.BranchCount*canon.TransformCount)
+	source := canon.BranchTy
+	locAssignment := ansao.NatalTuHoa(nc.Seats[source].Stem)[0]
+	targetBranch := requirePlacementBranch(t, nc, locAssignment.Star)
+
+	flight := requirePhiHoa(t, dto, source, canon.TransformLoc)
+	require.Equal(t, uint8(source), flight.FromBranchID)
+	require.Equal(t, lexicon.Vietnamese.Stem(nc.Seats[source].Stem), flight.FromStem)
+	require.Equal(t, uint8(targetBranch), flight.ToBranchID)
+	require.Equal(t, uint16(locAssignment.Star), flight.StarID)
+	require.Equal(t, lexicon.Vietnamese.Transform(canon.TransformLoc), flight.Transform)
+	require.Contains(t, flight.Label, flight.Star)
+	require.Contains(t, flight.Label, flight.ToRole)
+}
+
 func TestBuildViewExposesProjectedCyclesAndStars(t *testing.T) {
 	conv := convention.CohocVNReference()
 	nc, err := ansao.Build(ansao.SubjectFromSolar(22, 5, 1985, 3, 0, false), conv)
@@ -129,6 +154,7 @@ func TestBuildViewExposesProjectedCyclesAndStars(t *testing.T) {
 	monthly := dto.Cells[view.Cycles.Monthly.Palace]
 	require.Contains(t, cycleLabels(monthly.Cycles), "Nguyệt hạn")
 	require.True(t, containsStarPrefix(dto, "L."), "projected board should include annual flowing stars")
+	require.True(t, containsFlowStarWithElement(dto), "flowing stars should expose canonical star elements for coloring")
 	require.Equal(t, len(view.Effective), starCount(dto), "projected board should render every effective placement")
 }
 
@@ -193,6 +219,17 @@ func starCount(dto DTO) int {
 	return count
 }
 
+func containsFlowStarWithElement(dto DTO) bool {
+	for _, cell := range dto.Cells {
+		for _, star := range cell.Stars {
+			if star.Prefix != "" && star.Element != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func requireFirstAnnualTransform(t *testing.T, view project.ChartView) (canon.StarID, canon.Transform) {
 	t.Helper()
 	for _, rp := range view.Effective {
@@ -217,4 +254,26 @@ func requireStar(t *testing.T, dto DTO, id canon.StarID) StarDTO {
 	}
 	t.Fatalf("star %d not found", id)
 	return StarDTO{}
+}
+
+func requirePhiHoa(t *testing.T, dto DTO, from canon.Branch, transform canon.Transform) PhiHoaDTO {
+	t.Helper()
+	for _, flight := range dto.PhiHoa {
+		if flight.FromBranchID == uint8(from) && flight.TransformID == uint8(transform) {
+			return flight
+		}
+	}
+	t.Fatalf("phi hoa flight from branch %d transform %d not found", from, transform)
+	return PhiHoaDTO{}
+}
+
+func requirePlacementBranch(t *testing.T, nc *chart.NatalChart, star canon.StarID) canon.Branch {
+	t.Helper()
+	for _, placement := range nc.Placements {
+		if placement.ID == star && placement.Source.Layer == canon.LayerNatal {
+			return placement.At
+		}
+	}
+	t.Fatalf("natal placement for star %d not found", star)
+	return 0
 }

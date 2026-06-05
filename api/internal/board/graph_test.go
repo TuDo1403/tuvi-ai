@@ -36,6 +36,9 @@ func TestBuildGraphLocalizesNodesAndEdges(t *testing.T) {
 	cycle := requireGraphNode(t, dto, coregraph.CycleNodeID(canon.LayerAnnual))
 	require.Equal(t, "cycle", cycle.Kind)
 	require.Equal(t, "Lưu niên", cycle.Label)
+	minor := requireGraphNode(t, dto, coregraph.CycleNodeID(canon.LayerMinorCycle))
+	require.Equal(t, "cycle", minor.Kind)
+	require.Equal(t, "Tiểu hạn", minor.Label)
 
 	edge := requireGraphEdge(
 		t,

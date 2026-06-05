@@ -62,6 +62,7 @@ func typedViewFromSourceCase(t *testing.T, tc sourcePatternCase) project.ChartVi
 		nc.Seats[i] = chart.Seat{Branch: canon.Branch(i)}
 	}
 	nc.Seats[canon.BranchTy].Element = typedElement(tc.SelfElement)
+	nc.Subject.YearStem, nc.Subject.YearBranch = typedBirthYearForElement(typedElement(tc.SelfElement))
 
 	var placements []resolve.ResolvedPlacement
 	var markers []chart.MarkerSpan
@@ -160,6 +161,23 @@ func typedElement(token string) canon.Element {
 		return canon.ElementFire
 	default:
 		return canon.ElementUnknown
+	}
+}
+
+func typedBirthYearForElement(element canon.Element) (canon.Stem, canon.Branch) {
+	switch element {
+	case canon.ElementWater:
+		return canon.StemBinh, canon.BranchTy
+	case canon.ElementWood:
+		return canon.StemMau, canon.BranchThin
+	case canon.ElementMetal:
+		return canon.StemGiap, canon.BranchTy
+	case canon.ElementEarth:
+		return canon.StemBinh, canon.BranchTuat
+	case canon.ElementFire:
+		return canon.StemBinh, canon.BranchDan
+	default:
+		return canon.StemGiap, canon.BranchTy
 	}
 }
 

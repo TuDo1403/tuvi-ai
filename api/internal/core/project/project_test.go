@@ -102,7 +102,7 @@ func TestProjectBuildsProjectedViewAndDoesNotMutateChart(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, wantMajor, view.Cycles.Major)
 	require.Equal(t, wantAnnual, view.Cycles.Annual)
-	require.Equal(t, canon.LayerAnnual, view.Cycles.Minor.Layer)
+	require.Equal(t, canon.LayerMinorCycle, view.Cycles.Minor.Layer)
 	require.Equal(t, canon.BranchThin, view.Cycles.Minor.Palace)
 	require.Equal(t, canon.BranchNgo, view.Cycles.Minor.Branch)
 	requireTransformOnAnyPlacement(t, view.Effective, ansao.AnnualTuHoa(2026)[0])

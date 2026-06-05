@@ -1,6 +1,8 @@
 package pattern
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -26,6 +28,49 @@ func TestDetectSatPhaThamOnSampleChart(t *testing.T) {
 	require.ElementsMatch(t, []canon.Branch{canon.BranchDan, canon.BranchNgo, canon.BranchTuat}, match.Branches)
 	require.ElementsMatch(t, []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang}, match.Stars)
 	require.NotEmpty(t, match.Placements)
+}
+
+func TestDetectsRequestedPatternsOnDefaultChart(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(3, 12, 2004, 2, 30, false), conv)
+	require.NoError(t, err)
+	view, err := project.Project(nc, project.TimeCoord{Year: 2026}, conv)
+	require.NoError(t, err)
+	matches := Detect(view)
+
+	dongLuong := requirePattern(t, matches, ID("dong_luong_dac_cach_dan_than"))
+	require.Equal(t, canon.BranchDan, dongLuong.Focus)
+	require.ElementsMatch(t, []canon.StarID{canon.StarThienDong, canon.StarThienLuong}, dongLuong.Stars)
+
+	menhKhongThanKiep := requirePattern(t, matches, ID("menh_khong_than_kiep"))
+	require.Equal(t, canon.BranchTuat, menhKhongThanKiep.Focus)
+	require.ElementsMatch(t, []canon.StarID{canon.StarDiaKhong, canon.StarDiaKiep}, menhKhongThanKiep.Stars)
+
+	liemTham := requirePattern(t, matches, ID("liem_tham_ty_hoi"))
+	require.Equal(t, canon.BranchHoi, liemTham.Focus)
+	require.ElementsMatch(t, []canon.StarID{canon.StarLiemTrinh, canon.StarThamLang}, liemTham.Stars)
+}
+
+func TestDetectsVCDDaLaByBirthYearElementOnDefaultMaleChart(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(14, 3, 2000, 15, 30, true), conv)
+	require.NoError(t, err)
+	view, err := project.Project(nc, project.TimeCoord{Year: 2026}, conv)
+	require.NoError(t, err)
+
+	matches := Detect(view)
+	var match Match
+	found := false
+	for _, m := range matches {
+		if m.ID == ID("vcd_da_la_dac_dia_hop_hanh_voi_menh") && m.Focus == canon.BranchMui {
+			match = m
+			found = true
+			break
+		}
+	}
+	require.Truef(t, found, "missing VCD Đà La match at Mùi in %v", matches)
+	require.Equal(t, canon.BranchMui, match.Focus)
+	require.ElementsMatch(t, []canon.StarID{canon.StarDaLa}, match.Stars)
 }
 
 func TestDefaultDefinitionsExposeSatPhaThamRule(t *testing.T) {
@@ -61,6 +106,7 @@ func TestDefaultDefinitionsImportRepresentableLegacyCatalog(t *testing.T) {
 		ID("rieu_y"):                         {"Riêu Y", []canon.StarID{canon.StarThienRieu, canon.StarThienY}, []RelationMode{RelationConjunction, RelationTriad}},
 		ID("khoc_hu"):                        {"Khốc Hư", []canon.StarID{canon.StarThienKhoc, canon.StarThienHu}, []RelationMode{RelationConjunction, RelationTriad}},
 		ID("khong_kiep"):                     {"Không Kiếp", []canon.StarID{canon.StarDiaKhong, canon.StarDiaKiep}, []RelationMode{RelationConjunction, RelationTriad}},
+		ID("menh_khong_than_kiep"):           {"Mệnh Không Thân Kiếp", []canon.StarID{canon.StarDiaKhong, canon.StarDiaKiep}, []RelationMode{RelationConjunction}},
 		ID("hoa_linh_hinh_viet"):             {"Hỏa Linh Hình Việt", []canon.StarID{canon.StarHoaTinh, canon.StarLinhTinh, canon.StarThienHinh, canon.StarThienViet}, []RelationMode{RelationConjunction, RelationTriad}},
 		ID("tu_duc"):                         {"Tứ Đức", []canon.StarID{canon.StarPhucDuc, canon.StarThienDuc, canon.StarNguyetDuc}, []RelationMode{RelationTriad}},
 		ID("binh_hinh_tuong_an"):             {"Binh Hình Tướng Ấn", []canon.StarID{canon.StarPhucBinh, canon.StarThienHinh, canon.StarTuongQuan, canon.StarQuocAn}, []RelationMode{RelationConjunction, RelationTriad}},
@@ -73,13 +119,16 @@ func TestDefaultDefinitionsImportRepresentableLegacyCatalog(t *testing.T) {
 		ID("phu_phung_khong_xu_thien_khong"): {"Phủ Phùng Không Xứ", []canon.StarID{canon.StarThienPhu, canon.StarThienKhong}, []RelationMode{RelationConjunction}},
 		ID("ma_ngo_khong_vong_dia_khong"):    {"Mã Ngộ Không Vong", []canon.StarID{canon.StarThienMa, canon.StarDiaKhong}, []RelationMode{RelationConjunction}},
 		ID("ma_ngo_khong_vong_thien_khong"):  {"Mã Ngộ Không Vong", []canon.StarID{canon.StarThienMa, canon.StarThienKhong}, []RelationMode{RelationConjunction}},
+		ID("ma_tang"):                        {"Mã Tang", []canon.StarID{canon.StarThienMa, canon.StarTangMon}, []RelationMode{RelationConjunction}},
 		ID("ma_khoc_khach"):                  {"Mã Khốc Khách", []canon.StarID{canon.StarThienMa, canon.StarThienKhoc, canon.StarDieuKhach}, []RelationMode{RelationConjunction}},
 		ID("tu_linh_cai_long_ho_phuong"):     {"Tứ linh cái long hổ phượng", []canon.StarID{canon.StarThanhLong, canon.StarHoaCai, canon.StarLongTri, canon.StarPhuongCac}, []RelationMode{RelationConjunction, RelationTriad}},
 		ID("hong_khong_co_qua"):              {"Hồng Không Cô Quả", []canon.StarID{canon.StarHongLoan, canon.StarThienKhong, canon.StarCoThan, canon.StarQuaTu}, []RelationMode{RelationOpposition, RelationTriad}},
 		ID("song_hao"):                       {"Song Hao", []canon.StarID{canon.StarDaiHao, canon.StarTieuHao}, []RelationMode{RelationOpposition, RelationTriad}},
 		ID("thai_phu_phong_cao"):             {"Thai Phụ Phong Cáo", []canon.StarID{canon.StarThaiPhu, canon.StarPhongCao}, []RelationMode{RelationOpposition, RelationTriad}},
 		ID("co_cu_dong"):                     {"Cơ Cự Đồng", []canon.StarID{canon.StarThienCo, canon.StarCuMon, canon.StarThienDong}, []RelationMode{RelationTriad}},
+		ID("dong_luong_dac_cach_dan_than"):   {"Đồng Lương Đắc Cách Dần Thân", []canon.StarID{canon.StarThienDong, canon.StarThienLuong}, []RelationMode{RelationConjunction}},
 		ID("cu_nhat"):                        {"Cự Nhật", []canon.StarID{canon.StarCuMon, canon.StarThaiDuong}, []RelationMode{RelationTriad}},
+		ID("liem_tham_ty_hoi"):               {"Liêm Tham Tỵ Hợi", []canon.StarID{canon.StarLiemTrinh, canon.StarThamLang}, []RelationMode{RelationConjunction}},
 		PatternSatPhaTham:                    {"Sát Phá Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang}, []RelationMode{RelationTriad}},
 		ID("dao_hong_sat_pha_tham"):          {"Đào Hồng Sát Phá Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang, canon.StarDaoHoa}, []RelationMode{RelationTriad}},
 		ID("sat_pha_liem_tham"):              {"Sát Phá Liêm Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang, canon.StarLiemTrinh}, []RelationMode{RelationTriad}},
@@ -140,6 +189,7 @@ func TestDefaultDefinitionsImportFullSourceCatalog(t *testing.T) {
 		ID("rieu_y"),
 		ID("khoc_hu"),
 		ID("khong_kiep"),
+		ID("menh_khong_than_kiep"),
 		ID("vcd_dac_tam_khong"),
 		ID("hoa_linh_hinh_viet"),
 		ID("tu_duc"),
@@ -158,6 +208,7 @@ func TestDefaultDefinitionsImportFullSourceCatalog(t *testing.T) {
 		ID("ma_ngo_khong_vong_tuan"),
 		ID("ma_ngo_triet"),
 		ID("ma_ngo_lam_quan"),
+		ID("ma_tang"),
 		ID("phu_phung_khong_xu_tuan"),
 		ID("phu_phung_khong_xu_dia_khong"),
 		ID("phu_phung_khong_xu_thien_khong"),
@@ -172,7 +223,9 @@ func TestDefaultDefinitionsImportFullSourceCatalog(t *testing.T) {
 		ID("song_hao"),
 		ID("thai_phu_phong_cao"),
 		ID("co_cu_dong"),
+		ID("dong_luong_dac_cach_dan_than"),
 		ID("cu_nhat"),
+		ID("liem_tham_ty_hoi"),
 		PatternSatPhaTham,
 		ID("dao_hong_sat_pha_tham"),
 		ID("sat_pha_liem_tham"),
@@ -248,6 +301,65 @@ func TestDetectWithDefinitionsEvaluatesAnyConfiguredRelation(t *testing.T) {
 	require.ElementsMatch(t, []canon.Branch{canon.BranchTy, canon.BranchNgo}, match.Branches)
 	require.ElementsMatch(t, []canon.StarID{canon.StarTaPhu, canon.StarHuuBat}, match.Stars)
 	require.Len(t, match.Placements, 2)
+}
+
+func TestDetectWithDefinitionsKeepsProjectedStarPatternOccurrence(t *testing.T) {
+	view := project.ChartView{Effective: []resolve.ResolvedPlacement{
+		syntheticPlacementInLayer(canon.StarTaPhu, canon.BranchTy, canon.LayerNatal),
+		syntheticPlacementInLayer(canon.StarHuuBat, canon.BranchTy, canon.LayerNatal),
+		syntheticPlacementInLayer(canon.StarTaPhu, canon.BranchTy, canon.LayerAnnual),
+		syntheticPlacementInLayer(canon.StarHuuBat, canon.BranchTy, canon.LayerAnnual),
+	}}
+
+	matches := DetectWithDefinitions(view, []Definition{
+		{
+			ID:        ID("same_palace_pair"),
+			Name:      "Same Palace Pair",
+			Required:  []canon.StarID{canon.StarTaPhu, canon.StarHuuBat},
+			Relations: []RelationMode{RelationConjunction},
+			Scope:     ScopeNatal,
+		},
+	})
+
+	require.Len(t, matches, 2)
+	require.Contains(t, placementSets(matches), "0,1")
+	require.Contains(t, placementSets(matches), "2,3")
+}
+
+func TestDefaultDefinitionsDetectProjectedMaTang(t *testing.T) {
+	view := syntheticPatternView([]resolve.ResolvedPlacement{
+		syntheticPlacementInLayer(canon.StarThienMa, canon.BranchThan, canon.LayerAnnual),
+		syntheticPlacementInLayer(canon.StarTangMon, canon.BranchThan, canon.LayerAnnual),
+	}, nil)
+
+	matches := DetectWithDefinitions(view, DefaultDefinitions())
+	match := requirePattern(t, matches, ID("ma_tang"))
+	require.Equal(t, RelationConjunction, match.Relation)
+	require.Equal(t, canon.BranchThan, match.Focus)
+	require.ElementsMatch(t, []canon.StarID{canon.StarThienMa, canon.StarTangMon}, match.Stars)
+	require.ElementsMatch(t, []int{0, 1}, match.Placements)
+}
+
+func TestProjectedPassDoesNotCreateVCDFromFlowingMalefic(t *testing.T) {
+	view := syntheticPatternView([]resolve.ResolvedPlacement{
+		syntheticPlacementInLayer(canon.StarDaLa, canon.BranchThin, canon.LayerAnnual),
+	}, nil)
+
+	matches := DetectWithDefinitions(view, []Definition{
+		{
+			ID:        ID("projected_vcd_leak"),
+			Name:      "Projected VCD Leak",
+			Required:  []canon.StarID{canon.StarDaLa},
+			Relations: []RelationMode{RelationConjunction},
+			Scope:     ScopeNatal,
+			Requirements: []Requirement{
+				EmptyMajorPalaceRequirement(),
+				FocusStarRequirement(canon.StarDaLa),
+			},
+		},
+	})
+
+	require.Empty(t, matches)
 }
 
 func TestDetectWithDefinitionsByFocusReportsFocusPalace(t *testing.T) {
@@ -376,7 +488,9 @@ func TestDetectWithDefinitionsMatchesEmptyMajorPalaceAndExaltedSelfElement(t *te
 	view := syntheticPatternView([]resolve.ResolvedPlacement{
 		syntheticPlacement(canon.StarDiaKhong, canon.BranchTy, canon.StarMalefic, canon.BrightnessDac, 0),
 	}, nil)
-	view.Natal.Seats[canon.BranchTy].Element = canon.ElementFire
+	view.Natal.Subject.YearStem = canon.StemBinh
+	view.Natal.Subject.YearBranch = canon.BranchDan
+	view.Natal.Seats[canon.BranchTy].Element = canon.ElementMetal
 	view.Natal.RoleAt[canon.RoleSelf] = canon.BranchTy
 
 	matches := DetectWithDefinitions(view, []Definition{
@@ -396,11 +510,29 @@ func TestDetectWithDefinitionsMatchesEmptyMajorPalaceAndExaltedSelfElement(t *te
 	requirePattern(t, matches, ID("vcd_exalted_self_element"))
 }
 
+func TestDetectWithDefinitionsMatchesDaLaAgainstBirthYearElement(t *testing.T) {
+	view := syntheticPatternView([]resolve.ResolvedPlacement{
+		syntheticPlacement(canon.StarDaLa, canon.BranchTy, canon.StarMalefic, canon.BrightnessDac, 0),
+	}, nil)
+	view.Natal.Subject.YearStem = canon.StemGiap
+	view.Natal.Subject.YearBranch = canon.BranchTy
+	view.Natal.Seats[canon.BranchTy].Element = canon.ElementFire
+	view.Natal.RoleAt[canon.RoleSelf] = canon.BranchTy
+
+	matches := DetectWithDefinitions(view, DefaultDefinitions())
+
+	match := requirePattern(t, matches, ID("vcd_da_la_dac_dia_hop_hanh_voi_menh"))
+	require.Equal(t, canon.BranchTy, match.Focus)
+	require.ElementsMatch(t, []canon.StarID{canon.StarDaLa}, match.Stars)
+}
+
 func TestDetectWithDefinitionsRejectsEmptyMajorPalaceWhenMajorStarPresent(t *testing.T) {
 	view := syntheticPatternView([]resolve.ResolvedPlacement{
 		syntheticPlacement(canon.StarDiaKhong, canon.BranchTy, canon.StarMalefic, canon.BrightnessDac, 0),
 		syntheticPlacement(canon.StarTuVi, canon.BranchTy, canon.StarMajor, canon.BrightnessMieu, 0),
 	}, nil)
+	view.Natal.Subject.YearStem = canon.StemBinh
+	view.Natal.Subject.YearBranch = canon.BranchDan
 	view.Natal.Seats[canon.BranchTy].Element = canon.ElementFire
 	view.Natal.RoleAt[canon.RoleSelf] = canon.BranchTy
 
@@ -512,4 +644,22 @@ func syntheticPlacement(star canon.StarID, branch canon.Branch, class canon.Star
 		Transforms: transforms,
 		Class:      class,
 	}
+}
+
+func syntheticPlacementInLayer(star canon.StarID, branch canon.Branch, layer canon.SourceLayer) resolve.ResolvedPlacement {
+	placement := syntheticPlacement(star, branch, canon.StarAssist, canon.BrightnessNone, 0)
+	placement.Source.Layer = layer
+	return placement
+}
+
+func placementSets(matches []Match) []string {
+	out := make([]string, 0, len(matches))
+	for _, match := range matches {
+		parts := make([]string, 0, len(match.Placements))
+		for _, placement := range match.Placements {
+			parts = append(parts, fmt.Sprintf("%d", placement))
+		}
+		out = append(out, strings.Join(parts, ","))
+	}
+	return out
 }

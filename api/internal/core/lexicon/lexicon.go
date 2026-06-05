@@ -160,6 +160,8 @@ func (Lexicon) SourcePrefix(l canon.SourceLayer) string {
 		return "D."
 	case canon.LayerHourly:
 		return "H."
+	case canon.LayerMinorCycle:
+		return "TH"
 	default:
 		return ""
 	}

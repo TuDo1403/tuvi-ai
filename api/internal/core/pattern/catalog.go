@@ -34,6 +34,7 @@ var defaultDefinitions = []Definition{
 	sourceStarDefinition(ID("rieu_y"), "Riêu Y", []canon.StarID{canon.StarThienRieu, canon.StarThienY}, []Requirement{FocusAnyStarRequirement(canon.StarThienRieu, canon.StarThienY)}, nil, RelationConjunction, RelationTriad),
 	sourceStarDefinition(ID("khoc_hu"), "Khốc Hư", []canon.StarID{canon.StarThienKhoc, canon.StarThienHu}, []Requirement{FocusAnyStarRequirement(canon.StarThienKhoc, canon.StarThienHu)}, nil, RelationConjunction, RelationTriad),
 	sourceStarDefinition(ID("khong_kiep"), "Không Kiếp", []canon.StarID{canon.StarDiaKhong, canon.StarDiaKiep}, nil, nil, RelationConjunction, RelationTriad),
+	sourceDefinition(ID("menh_khong_than_kiep"), "Mệnh Không Thân Kiếp", []Requirement{FocusRoleRequirement(canon.RoleSelf), RoleStarRequirement(canon.RoleSelf, canon.StarDiaKhong), BodySeatStarRequirement(canon.StarDiaKiep)}, nil, nil, RelationConjunction),
 
 	sourceDefinition(ID("vcd_dac_tam_khong"), "VCD Đắc Tam Không", []Requirement{EmptyMajorPalaceRequirement(), StarRequirement(canon.StarThienKhong), StarRequirement(canon.StarDiaKhong), MarkerRequirement(canon.MarkerTuan)}, nil, nil, RelationConjunction, RelationTriad),
 	sourceStarDefinition(ID("hoa_linh_hinh_viet"), "Hỏa Linh Hình Việt", []canon.StarID{canon.StarHoaTinh, canon.StarLinhTinh, canon.StarThienHinh, canon.StarThienViet}, nil, nil, RelationConjunction, RelationTriad),
@@ -56,6 +57,7 @@ var defaultDefinitions = []Definition{
 	sourceDefinition(ID("ma_ngo_khong_vong_tuan"), "Mã Ngộ Không Vong", []Requirement{StarRequirement(canon.StarThienMa), MarkerRequirement(canon.MarkerTuan)}, nil, nil, RelationConjunction),
 	sourceDefinition(ID("ma_ngo_triet"), "Mã Ngộ Triệt", []Requirement{StarRequirement(canon.StarThienMa), MarkerRequirement(canon.MarkerTriet)}, nil, nil, RelationConjunction),
 	sourceDefinition(ID("ma_ngo_lam_quan"), "Mã Ngộ Lâm Quan", []Requirement{StarRequirement(canon.StarThienMa), LifeStageRequirement(canon.LifeOffice)}, nil, nil, RelationConjunction),
+	sourceStarDefinition(ID("ma_tang"), "Mã Tang", []canon.StarID{canon.StarThienMa, canon.StarTangMon}, nil, nil, RelationConjunction),
 	sourceDefinition(ID("phu_phung_khong_xu_tuan"), "Phủ Phùng Không Xứ", []Requirement{StarRequirement(canon.StarThienPhu), MarkerRequirement(canon.MarkerTuan)}, nil, nil, RelationConjunction),
 	sourceStarDefinition(ID("phu_phung_khong_xu_dia_khong"), "Phủ Phùng Không Xứ", []canon.StarID{canon.StarThienPhu, canon.StarDiaKhong}, nil, nil, RelationConjunction),
 	sourceStarDefinition(ID("phu_phung_khong_xu_thien_khong"), "Phủ Phùng Không Xứ", []canon.StarID{canon.StarThienPhu, canon.StarThienKhong}, nil, nil, RelationConjunction),
@@ -72,7 +74,9 @@ var defaultDefinitions = []Definition{
 	sourceStarDefinition(ID("thai_phu_phong_cao"), "Thai Phụ Phong Cáo", []canon.StarID{canon.StarThaiPhu, canon.StarPhongCao}, []Requirement{FocusAnyStarRequirement(canon.StarThaiPhu, canon.StarPhongCao)}, nil, RelationOpposition, RelationTriad),
 
 	sourceStarDefinition(ID("co_cu_dong"), "Cơ Cự Đồng", []canon.StarID{canon.StarThienCo, canon.StarCuMon, canon.StarThienDong}, nil, nil, RelationTriad),
+	sourceDefinition(ID("dong_luong_dac_cach_dan_than"), "Đồng Lương Đắc Cách Dần Thân", []Requirement{FocusBranchRequirement(canon.BranchDan, canon.BranchThan), StarRequirement(canon.StarThienDong), StarRequirement(canon.StarThienLuong)}, nil, nil, RelationConjunction),
 	sourceStarDefinition(ID("cu_nhat"), "Cự Nhật", []canon.StarID{canon.StarCuMon, canon.StarThaiDuong}, nil, nil, RelationTriad),
+	sourceDefinition(ID("liem_tham_ty_hoi"), "Liêm Tham Tỵ Hợi", []Requirement{FocusBranchRequirement(canon.BranchTi, canon.BranchHoi), StarRequirement(canon.StarLiemTrinh), StarRequirement(canon.StarThamLang)}, nil, nil, RelationConjunction),
 	sourceStarDefinition(PatternSatPhaTham, "Sát Phá Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang}, nil, []Requirement{FocusStarRequirement(canon.StarVuKhuc), FocusStarRequirement(canon.StarLiemTrinh), FocusStarRequirement(canon.StarTuVi)}, RelationTriad),
 	sourceStarDefinition(ID("dao_hong_sat_pha_tham"), "Đào Hồng Sát Phá Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang, canon.StarDaoHoa}, nil, []Requirement{FocusStarRequirement(canon.StarVuKhuc), FocusStarRequirement(canon.StarLiemTrinh), FocusStarRequirement(canon.StarTuVi)}, RelationTriad),
 	sourceStarDefinition(ID("sat_pha_liem_tham"), "Sát Phá Liêm Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang, canon.StarLiemTrinh}, nil, nil, RelationTriad),
@@ -136,7 +140,7 @@ func starIDsFromRequirements(reqs []Requirement) []canon.StarID {
 	seen := map[canon.StarID]bool{}
 	for _, req := range reqs {
 		switch req.Kind {
-		case RequirementStar, RequirementExaltedSelfElement:
+		case RequirementStar, RequirementExaltedSelfElement, RequirementRoleStar, RequirementBodySeatStar:
 			if req.Star != canon.StarNone && !seen[req.Star] {
 				seen[req.Star] = true
 				out = append(out, req.Star)

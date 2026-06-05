@@ -109,7 +109,7 @@ const (
 	LifeNurture                   // Dưỡng
 )
 
-// SourceLayer says which temporal layer placed a star.
+// SourceLayer says which natal or temporal layer produced an overlay.
 type SourceLayer uint8
 
 const (
@@ -119,6 +119,7 @@ const (
 	LayerMonthly                       // lưu nguyệt (monthly)
 	LayerDaily                         // lưu nhật (daily)
 	LayerHourly                        // lưu thời (hourly)
+	LayerMinorCycle                    // tiểu hạn (TH)
 )
 
 // MarkerKind is the kind of boundary marker (Tuần/Triệt).

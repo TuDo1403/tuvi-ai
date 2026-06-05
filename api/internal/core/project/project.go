@@ -126,7 +126,7 @@ func ActiveMinorCycle(nc *chart.NatalChart, year int) (CycleOverlay, error) {
 	}
 	palace := start.Add(delta)
 	return CycleOverlay{
-		Layer:  canon.LayerAnnual,
+		Layer:  canon.LayerMinorCycle,
 		Palace: palace,
 		Stem:   nc.Seats[palace].Stem,
 		Branch: yearBranch,

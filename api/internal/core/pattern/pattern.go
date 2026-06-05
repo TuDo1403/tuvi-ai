@@ -23,6 +23,22 @@ const (
 	RelationViewingSet
 )
 
+// RelationKey returns the wire-safe identifier for a matched pattern relation.
+func RelationKey(relation RelationMode) string {
+	switch relation {
+	case RelationConjunction:
+		return "same_palace"
+	case RelationTriad:
+		return "triad"
+	case RelationOpposition:
+		return "opposition"
+	case RelationViewingSet:
+		return "viewing_set"
+	default:
+		return "unknown"
+	}
+}
+
 type ScopeMode uint8
 
 const (
@@ -41,6 +57,10 @@ const (
 	RequirementEmptyMajorPalace
 	RequirementLifeStage
 	RequirementExaltedSelfElement
+	RequirementFocusBranch
+	RequirementFocusRole
+	RequirementRoleStar
+	RequirementBodySeatStar
 )
 
 type RequirementTarget uint8
@@ -55,6 +75,8 @@ type Requirement struct {
 	Target    RequirementTarget
 	Star      canon.StarID
 	Stars     []canon.StarID
+	Branches  []canon.Branch
+	Role      canon.PalaceRole
 	Transform canon.Transform
 	Marker    canon.MarkerKind
 	LifeStage canon.LifeStage
@@ -94,6 +116,22 @@ func LifeStageRequirement(stage canon.LifeStage) Requirement {
 
 func ExaltedSelfElementRequirement(star canon.StarID) Requirement {
 	return Requirement{Kind: RequirementExaltedSelfElement, Target: TargetFocus, Star: star}
+}
+
+func FocusBranchRequirement(branches ...canon.Branch) Requirement {
+	return Requirement{Kind: RequirementFocusBranch, Target: TargetFocus, Branches: append([]canon.Branch(nil), branches...)}
+}
+
+func FocusRoleRequirement(role canon.PalaceRole) Requirement {
+	return Requirement{Kind: RequirementFocusRole, Target: TargetFocus, Role: role}
+}
+
+func RoleStarRequirement(role canon.PalaceRole, star canon.StarID) Requirement {
+	return Requirement{Kind: RequirementRoleStar, Target: TargetPool, Role: role, Star: star}
+}
+
+func BodySeatStarRequirement(star canon.StarID) Requirement {
+	return Requirement{Kind: RequirementBodySeatStar, Target: TargetPool, Star: star}
 }
 
 type Definition struct {
@@ -160,18 +198,56 @@ func DetectWithDefinitions(view project.ChartView, definitions []Definition) []M
 	focusMatches := DetectWithDefinitionsByFocus(view, definitions)
 	var out []Match
 	seen := map[string]bool{}
+	// occurrence collapses matches of the same pattern over the same placements
+	// that differ only by the relation lens used to detect them: a conjunct pair
+	// (đồng cung) also satisfies the looser opposition/triad pool, which would
+	// otherwise surface one occurrence several times (e.g. Lộc Mã Giao Trì shown
+	// as both đồng cung and xung chiếu). We keep the tightest satisfied relation.
+	occurrence := map[string]int{}
 	for _, fm := range focusMatches {
 		key := matchKey(fm.Match)
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
+
+		occKey := occurrenceKey(fm.Match)
+		if i, ok := occurrence[occKey]; ok {
+			if relationRank(fm.Match.Relation) < relationRank(out[i].Relation) {
+				out[i] = fm.Match
+			}
+			continue
+		}
+		occurrence[occKey] = len(out)
 		out = append(out, fm.Match)
 	}
 	return out
 }
 
 func DetectWithDefinitionsByFocus(view project.ChartView, definitions []Definition) []FocusMatch {
+	out := detectWithDefinitionsByFocus(view, definitions)
+	projected, originalIndices := projectedOnlyView(view)
+	if len(originalIndices) == 0 {
+		return out
+	}
+
+	seen := map[string]bool{}
+	for _, fm := range out {
+		seen[focusMatchKey(fm.Focus, fm.Match)] = true
+	}
+	for _, fm := range detectWithDefinitionsByFocus(projected, projectedScopeDefinitions(definitions)) {
+		fm.Match = remapMatchPlacements(fm.Match, originalIndices)
+		key := focusMatchKey(fm.Focus, fm.Match)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, fm)
+	}
+	return out
+}
+
+func detectWithDefinitionsByFocus(view project.ChartView, definitions []Definition) []FocusMatch {
 	ctx := newContext(view)
 	var out []FocusMatch
 	seen := map[string]bool{}
@@ -195,6 +271,72 @@ func DetectWithDefinitionsByFocus(view project.ChartView, definitions []Definiti
 			}
 		}
 	}
+	return out
+}
+
+func projectedScopeDefinitions(definitions []Definition) []Definition {
+	out := make([]Definition, 0, len(definitions))
+	for _, def := range definitions {
+		// Empty-palace patterns such as VCD are natal structural conditions.
+		// Running them against a projected-only view would make every palace look
+		// empty of natal major stars, allowing L. malefics to create false VCDs.
+		if definitionHasRequirement(def, RequirementEmptyMajorPalace) {
+			continue
+		}
+		projected := cloneDefinition(def)
+		projected.Scope = ScopeProjected
+		out = append(out, projected)
+	}
+	return out
+}
+
+func definitionHasRequirement(def Definition, kind RequirementKind) bool {
+	for _, req := range definitionRequirements(def) {
+		if req.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+func projectedOnlyView(view project.ChartView) (project.ChartView, []int) {
+	projected := view
+	projected.Effective = nil
+	originalIndices := []int{}
+	for i, placement := range view.Effective {
+		if placement.Source.Layer == canon.LayerNatal {
+			continue
+		}
+		projected.Effective = append(projected.Effective, placement)
+		originalIndices = append(originalIndices, i)
+	}
+	projected.Markers = nil
+	for _, marker := range view.Markers {
+		if marker.Source.Layer == canon.LayerNatal {
+			continue
+		}
+		projected.Markers = append(projected.Markers, marker)
+	}
+	return projected, originalIndices
+}
+
+func remapMatchPlacements(match Match, originalIndices []int) Match {
+	match.Placements = remapPlacementIndices(match.Placements, originalIndices)
+	for i := range match.Explanation {
+		match.Explanation[i].Placements = remapPlacementIndices(match.Explanation[i].Placements, originalIndices)
+	}
+	return match
+}
+
+func remapPlacementIndices(indices []int, originalIndices []int) []int {
+	out := make([]int, 0, len(indices))
+	for _, index := range indices {
+		if index < 0 || index >= len(originalIndices) {
+			continue
+		}
+		out = append(out, originalIndices[index])
+	}
+	sort.Ints(out)
 	return out
 }
 
@@ -416,9 +558,46 @@ func matchRequirement(req Requirement, branches []canon.Branch, scope ScopeMode,
 		return false
 	case RequirementExaltedSelfElement:
 		return exaltedSelfElementStarInBranches(ctx, branches, scope, req.Star, collector)
+	case RequirementFocusBranch:
+		if len(branches) == 0 || !containsBranch(req.Branches, branches[0]) {
+			return false
+		}
+		collector.addExplanation(explanationFor(req, []canon.Branch{branches[0]}, nil, nil))
+		return true
+	case RequirementFocusRole:
+		if ctx.view.Natal == nil || len(branches) == 0 {
+			return false
+		}
+		branch := ctx.view.Natal.SeatOf(req.Role)
+		if branches[0] != branch {
+			return false
+		}
+		collector.addExplanation(explanationFor(req, []canon.Branch{branch}, nil, nil))
+		return true
+	case RequirementRoleStar:
+		if ctx.view.Natal == nil {
+			return false
+		}
+		return starAtBranch(ctx, ctx.view.Natal.SeatOf(req.Role), scope, req, collector)
+	case RequirementBodySeatStar:
+		if ctx.view.Natal == nil {
+			return false
+		}
+		return starAtBranch(ctx, ctx.view.Natal.BodyAt, scope, req, collector)
 	default:
 		return false
 	}
+}
+
+func starAtBranch(ctx context, branch canon.Branch, scope ScopeMode, req Requirement, collector *matchCollector) bool {
+	ref := firstStarInBranches(ctx.index[req.Star], []canon.Branch{branch}, scope)
+	if ref.index < 0 {
+		return false
+	}
+	collector.addStar(req.Star)
+	collector.addPlacement(ref.index)
+	collector.addExplanation(explanationFor(req, []canon.Branch{branch}, []int{ref.index}, nil))
+	return true
 }
 
 func explanationFor(req Requirement, branches []canon.Branch, placements []int, mutate func(*Explanation)) Explanation {
@@ -505,7 +684,7 @@ func exaltedSelfElementStarInBranches(ctx context, branches []canon.Branch, scop
 	if !ok {
 		return false
 	}
-	selfElement := ctx.view.Natal.Seats[ctx.view.Natal.SeatOf(canon.RoleSelf)].Element
+	selfElement := chart.NapAmElement(ctx.view.Natal.Subject.YearStem, ctx.view.Natal.Subject.YearBranch)
 	if selfElement == canon.ElementUnknown || starElement != selfElement {
 		return false
 	}
@@ -577,6 +756,9 @@ func definitionRelations(def Definition) []RelationMode {
 
 func definitionRequirements(def Definition) []Requirement {
 	out := append([]Requirement(nil), def.Requirements...)
+	if len(out) > 0 {
+		return out
+	}
 	for _, star := range def.Required {
 		out = append(out, StarRequirement(star))
 	}
@@ -585,6 +767,9 @@ func definitionRequirements(def Definition) []Requirement {
 
 func focusExcludedRequirements(def Definition) []Requirement {
 	out := append([]Requirement(nil), def.FocusExcluded...)
+	if len(out) > 0 {
+		return out
+	}
 	for _, star := range def.Excluded {
 		out = append(out, FocusStarRequirement(star))
 	}
@@ -597,6 +782,32 @@ func matchKey(match Match) string {
 
 func focusMatchKey(focus canon.Branch, match Match) string {
 	return fmt.Sprintf("%d:%s", focus, matchKey(match))
+}
+
+// occurrenceKey identifies a pattern occurrence by its definition and the exact
+// placements it binds, independent of the relation used to detect it. Placements
+// are already sorted by matchCollector.placements(), so the key is stable.
+func occurrenceKey(match Match) string {
+	return fmt.Sprintf("%s:%v", match.ID, match.Placements)
+}
+
+// relationRank orders relations from most to least specific by the size of the
+// palace pool they span (conjunction = 1 palace, opposition = 2, triad = 3,
+// viewing set = 4). When one occurrence satisfies several relations, the tightest
+// best describes it. Note this differs from the RelationMode iota order.
+func relationRank(r RelationMode) int {
+	switch r {
+	case RelationConjunction:
+		return 1
+	case RelationOpposition:
+		return 2
+	case RelationTriad:
+		return 3
+	case RelationViewingSet:
+		return 4
+	default:
+		return 5
+	}
 }
 
 func containsBranch(branches []canon.Branch, branch canon.Branch) bool {
@@ -627,6 +838,7 @@ func cloneRequirements(reqs []Requirement) []Requirement {
 	for i, req := range reqs {
 		out[i] = req
 		out[i].Stars = append([]canon.StarID(nil), req.Stars...)
+		out[i].Branches = append([]canon.Branch(nil), req.Branches...)
 	}
 	return out
 }

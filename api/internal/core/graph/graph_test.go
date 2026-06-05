@@ -37,6 +37,7 @@ func TestToGraphBuildsFixedBranchAndProjectionEdges(t *testing.T) {
 	require.True(t, g.HasEdge(ChartNodeID, PalaceNodeID(nc.BodyAt), canon.EdgeBodySeat))
 	require.True(t, g.HasEdge(CycleNodeID(canon.LayerMajorCycle), PalaceNodeID(view.Cycles.Major.Palace), canon.EdgeActivatedByCycle))
 	require.True(t, g.HasEdge(CycleNodeID(canon.LayerAnnual), PalaceNodeID(view.Cycles.Annual.Palace), canon.EdgeActivatedByCycle))
+	require.True(t, g.HasEdge(CycleNodeID(canon.LayerMinorCycle), PalaceNodeID(view.Cycles.Minor.Palace), canon.EdgeActivatedByCycle))
 	require.True(t, g.HasEdge(CycleNodeID(canon.LayerMonthly), PalaceNodeID(view.Cycles.Monthly.Palace), canon.EdgeActivatedByCycle))
 	spt := requireGraphPattern(t, matches, pattern.PatternSatPhaTham)
 	sptNodeID := PatternMatchNodeID(spt)

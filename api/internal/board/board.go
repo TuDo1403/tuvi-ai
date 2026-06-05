@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 
+	"tuvi/internal/core/ansao"
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/chart"
 	"tuvi/internal/core/convention"
@@ -19,6 +20,7 @@ import (
 type DTO struct {
 	Center CenterDTO                  `json:"center"`
 	Cells  [canon.BranchCount]CellDTO `json:"cells"`
+	PhiHoa []PhiHoaDTO                `json:"phi_hoa"`
 }
 
 // CenterDTO contains chart-wide metadata shown in the square board center.
@@ -67,6 +69,7 @@ type StarDTO struct {
 	StarID     uint16   `json:"star_id"`
 	Name       string   `json:"name"`
 	Prefix     string   `json:"prefix"`
+	Element    string   `json:"element"`
 	Brightness string   `json:"brightness"`
 	Class      string   `json:"class"`
 	Order      uint16   `json:"order"`
@@ -75,10 +78,15 @@ type StarDTO struct {
 	Modifiers  []string `json:"modifiers"`
 }
 
-// MarkerDTO is a Tuần/Triệt span rendered inside each affected cell.
+// MarkerDTO is one Tuần/Triệt void-marker affecting a cell. A marker spans two
+// adjacent seats; the engine emits one entry per affected seat. LayerID/Prefix
+// identify the span's source layer (natal vs lưu) so a client can pair the two
+// seats sharing a (Kind, LayerID) into a single span and prefix flowing markers.
 type MarkerDTO struct {
-	Kind string `json:"kind"`
-	Rule string `json:"rule"`
+	Kind    string `json:"kind"`
+	Prefix  string `json:"prefix"`
+	LayerID uint8  `json:"layer_id"`
+	Rule    string `json:"rule"`
 }
 
 // CycleDTO marks an active temporal cycle in a palace.
@@ -92,6 +100,25 @@ type CycleDTO struct {
 	Stem     string `json:"stem"`
 	Branch   string `json:"branch"`
 	BranchID uint8  `json:"branch_id"`
+}
+
+// PhiHoaDTO is one palace-stem Tứ Hóa flight: a source palace emits a
+// transformation to the palace containing that transform's host star.
+type PhiHoaDTO struct {
+	FromBranchID uint8  `json:"from_branch_id"`
+	FromBranch   string `json:"from_branch"`
+	FromRoleID   uint8  `json:"from_role_id"`
+	FromRole     string `json:"from_role"`
+	FromStem     string `json:"from_stem"`
+	ToBranchID   uint8  `json:"to_branch_id"`
+	ToBranch     string `json:"to_branch"`
+	ToRoleID     uint8  `json:"to_role_id"`
+	ToRole       string `json:"to_role"`
+	StarID       uint16 `json:"star_id"`
+	Star         string `json:"star"`
+	TransformID  uint8  `json:"transform_id"`
+	Transform    string `json:"transform"`
+	Label        string `json:"label"`
 }
 
 // Build creates a semantic board DTO from an immutable natal chart.
@@ -141,7 +168,7 @@ func buildDTO(
 		byBranch[rp.At] = append(byBranch[rp.At], rp)
 	}
 
-	dto := DTO{Center: Center(nc)}
+	dto := DTO{Center: Center(nc), PhiHoa: phiHoaDTOs(nc, conv)}
 	for i := 0; i < canon.BranchCount; i++ {
 		b := canon.Branch(i)
 		cell := buildCell(nc, conv, b, byBranch[b], markers, cyclesForBranch(cycles, b))
@@ -240,11 +267,14 @@ func starDTO(rp resolve.ResolvedPlacement, reg registry.StarRegistry, lex lexico
 		}
 	}
 
+	def, _ := reg.Star(rp.ID)
+
 	return StarDTO{
 		ID:         fmt.Sprintf("star:%d", rp.ID),
 		StarID:     uint16(rp.ID),
 		Name:       lex.Star(reg, rp.ID),
 		Prefix:     lex.SourcePrefix(rp.Source.Layer),
+		Element:    lex.Element(def.Element),
 		Brightness: lex.Brightness(rp.Brightness),
 		Class:      lex.Class(rp.Class),
 		Order:      rp.Order,
@@ -260,7 +290,12 @@ func markersForBranch(spans []chart.MarkerSpan, b canon.Branch, lex lexicon.Lexi
 		if !m.Affects(b) {
 			continue
 		}
-		out = append(out, MarkerDTO{Kind: lex.Marker(m.Kind), Rule: string(m.Rule)})
+		out = append(out, MarkerDTO{
+			Kind:    lex.Marker(m.Kind),
+			Prefix:  lex.SourcePrefix(m.Source.Layer),
+			LayerID: uint8(m.Source.Layer),
+			Rule:    string(m.Rule),
+		})
 	}
 	return out
 }
@@ -290,6 +325,70 @@ func cycleDTO(kind, label string, c project.CycleOverlay, lex lexicon.Lexicon) C
 		Branch:   lex.Branch(c.Branch),
 		BranchID: uint8(c.Branch),
 	}
+}
+
+func phiHoaDTOs(nc *chart.NatalChart, conv convention.Convention) []PhiHoaDTO {
+	if nc == nil {
+		return []PhiHoaDTO{}
+	}
+
+	lex := lexicon.Vietnamese
+	starBranch := make(map[canon.StarID]canon.Branch, len(nc.Placements))
+	for _, placement := range nc.Placements {
+		if placement.Source.Layer != canon.LayerNatal {
+			continue
+		}
+		if _, ok := starBranch[placement.ID]; ok {
+			continue
+		}
+		starBranch[placement.ID] = placement.At
+	}
+
+	out := make([]PhiHoaDTO, 0, canon.BranchCount*canon.TransformCount)
+	for i := 0; i < canon.BranchCount; i++ {
+		from := canon.Branch(i)
+		fromSeat := nc.Seats[from]
+		for _, assignment := range ansao.NatalTuHoa(fromSeat.Stem) {
+			transform, ok := transformFromBits(assignment.Bits)
+			if !ok {
+				continue
+			}
+			to, ok := starBranch[assignment.Star]
+			if !ok {
+				continue
+			}
+			toSeat := nc.Seats[to]
+			transformLabel := lex.Transform(transform)
+			starLabel := lex.Star(conv.Registry, assignment.Star)
+			out = append(out, PhiHoaDTO{
+				FromBranchID: uint8(from),
+				FromBranch:   lex.Branch(from),
+				FromRoleID:   uint8(fromSeat.Role),
+				FromRole:     lex.Role(fromSeat.Role),
+				FromStem:     lex.Stem(fromSeat.Stem),
+				ToBranchID:   uint8(to),
+				ToBranch:     lex.Branch(to),
+				ToRoleID:     uint8(toSeat.Role),
+				ToRole:       lex.Role(toSeat.Role),
+				StarID:       uint16(assignment.Star),
+				Star:         starLabel,
+				TransformID:  uint8(transform),
+				Transform:    transformLabel,
+				Label:        fmt.Sprintf("%s %s → %s", transformLabel, starLabel, lex.Role(toSeat.Role)),
+			})
+		}
+	}
+
+	return out
+}
+
+func transformFromBits(bits canon.TransformBits) (canon.Transform, bool) {
+	for transform := canon.TransformLoc; transform < canon.TransformCount; transform++ {
+		if bits.Has(canon.LayerNatal, transform) {
+			return transform, true
+		}
+	}
+	return 0, false
 }
 
 func cyclesForBranch(cycles []CycleDTO, b canon.Branch) []CycleDTO {

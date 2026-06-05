@@ -52,3 +52,32 @@ func FixedBrightness(rule canon.RuleID, mieu, vuong, dac, binh, ham []canon.Bran
 	}
 	return BrightnessSpec{Kind: canon.BrightnessRuleFixedBranchTable, Table: table, Rule: rule}
 }
+
+// KnownBrightness builds a materialized branch table from confirmed seats only.
+// Unlisted seats resolve to BrightnessNone, not Invalid, so partial source data
+// can be represented without guessing unsupported brightness values.
+func KnownBrightness(rule canon.RuleID, mieu, vuong, dac, binh, ham []canon.Branch) BrightnessSpec {
+	var table [canon.BranchCount]canon.Brightness
+	var assigned [canon.BranchCount]bool
+	for i := range table {
+		table[i] = canon.BrightnessNone
+	}
+	put := func(bs []canon.Branch, v canon.Brightness) {
+		for _, b := range bs {
+			if b >= canon.BranchCount {
+				panic("convention: branch out of range")
+			}
+			if assigned[b] {
+				panic("convention: duplicate brightness branch")
+			}
+			assigned[b] = true
+			table[b] = v
+		}
+	}
+	put(mieu, canon.BrightnessMieu)
+	put(vuong, canon.BrightnessVuong)
+	put(dac, canon.BrightnessDac)
+	put(binh, canon.BrightnessBinh)
+	put(ham, canon.BrightnessHam)
+	return BrightnessSpec{Kind: canon.BrightnessRuleFixedBranchTable, Table: table, Rule: rule}
+}

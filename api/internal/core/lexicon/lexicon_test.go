@@ -153,6 +153,7 @@ func TestSpotValues(t *testing.T) {
 	require.Equal(t, "Thủy nhị cục", lex.Bureau(chart.BureauWater2))
 	require.Equal(t, "Hỏa lục cục", lex.Bureau(chart.BureauFire6))
 	require.Equal(t, "Đ.", lex.SourcePrefix(canon.LayerMajorCycle))
+	require.Equal(t, "TH", lex.SourcePrefix(canon.LayerMinorCycle))
 	require.Equal(t, "", lex.SourcePrefix(canon.LayerNatal))
 	require.Equal(t, "Triệt", lex.Marker(canon.MarkerTriet))
 	require.Equal(t, "Tuần", lex.Marker(canon.MarkerTuan))

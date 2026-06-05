@@ -36,3 +36,27 @@ func TestFixedBrightnessPanicsOnDuplicate(t *testing.T) {
 		FixedBrightness("brightness.dup", B(canon.BranchTi), B(canon.BranchTi), nil, nil, nil)
 	})
 }
+
+func TestKnownBrightnessDefaultsUnlistedSeatsToNone(t *testing.T) {
+	spec := KnownBrightness("brightness.known",
+		nil,
+		nil,
+		B(canon.BranchMui),
+		nil,
+		B(canon.BranchDan),
+	)
+
+	require.Equal(t, canon.BrightnessRuleFixedBranchTable, spec.Kind)
+	require.Equal(t, canon.BrightnessDac, spec.Table[canon.BranchMui])
+	require.Equal(t, canon.BrightnessHam, spec.Table[canon.BranchDan])
+	require.Equal(t, canon.BrightnessNone, spec.Table[canon.BranchTy])
+	for b := canon.Branch(0); b < canon.BranchCount; b++ {
+		require.NotEqual(t, canon.BrightnessInvalid, spec.Table[b])
+	}
+}
+
+func TestKnownBrightnessPanicsOnDuplicate(t *testing.T) {
+	require.Panics(t, func() {
+		KnownBrightness("brightness.dup", nil, nil, B(canon.BranchMui), nil, B(canon.BranchMui))
+	})
+}

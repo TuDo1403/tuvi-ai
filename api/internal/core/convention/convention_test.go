@@ -18,6 +18,8 @@ func TestCohocVNReferenceBrightness(t *testing.T) {
 	require.Equal(t, canon.BrightnessMieu, c.Brightness(canon.StarThaiAm, canon.BranchDau).Value)    // Thái Âm @ Dậu = Miếu
 	require.Equal(t, canon.RuleID("brightness.classic.vn.thai_duong"),
 		c.Brightness(canon.StarThaiDuong, canon.BranchNgo).Rule)
+	require.Equal(t, canon.BrightnessDac, c.Brightness(canon.StarDaLa, canon.BranchMui).Value) // Đà La @ Mùi = Đắc
+	require.Equal(t, canon.BrightnessNone, c.Brightness(canon.StarDaLa, canon.BranchTy).Value) // unobserved seat, not guessed
 
 	// all 14 chính tinh must have a full table; resolving any seat must never
 	// yield Invalid, and every star must be present in the map.

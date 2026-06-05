@@ -336,6 +336,8 @@ func sourceLayerLabel(layer canon.SourceLayer) string {
 		return "Nhật hạn"
 	case canon.LayerHourly:
 		return "Thời hạn"
+	case canon.LayerMinorCycle:
+		return "Tiểu hạn"
 	default:
 		return ""
 	}
@@ -439,6 +441,14 @@ func patternRequirementKindLabel(kind pattern.RequirementKind) string {
 		return "vòng Trường Sinh"
 	case pattern.RequirementExaltedSelfElement:
 		return "đắc địa hợp hành"
+	case pattern.RequirementFocusBranch:
+		return "đúng cung"
+	case pattern.RequirementFocusRole:
+		return "đúng cung chức"
+	case pattern.RequirementRoleStar:
+		return "sao tại cung chức"
+	case pattern.RequirementBodySeatStar:
+		return "sao tại cung Thân"
 	default:
 		return ""
 	}
