@@ -282,14 +282,20 @@ func (cc *ChartCalculator) GeneratePalaceDetail(chart *Chart, p *Palace) string 
 	}
 
 	out := fmt.Sprintf("\nCung: %s", p.GetName())
-	out += fmt.Sprintf("\n%s", mainCombinations[0])
+	if len(mainCombinations) > 0 {
+		out += fmt.Sprintf("\n%s", mainCombinations[0])
+	}
 	out += fmt.Sprintf("\nChính tinh: %s", mainStarPos)
 	out += fmt.Sprintf("\nPhụ tinh: %s", strings.Join(subStrs, ", "))
-	out += fmt.Sprintf("\n%s", thaiTueCircles[0])
+	if len(thaiTueCircles) > 0 {
+		out += fmt.Sprintf("\n%s", thaiTueCircles[0])
+	}
 	if len(locTonCircles) > 0 {
 		out += fmt.Sprintf("\n%s", locTonCircles[0])
 	}
-	out += fmt.Sprintf("\n%s\n", trangSinhCircles[0])
+	if len(trangSinhCircles) > 0 {
+		out += fmt.Sprintf("\n%s\n", trangSinhCircles[0])
+	}
 	specialEffectStrs := make([]string, len(specialEffects))
 	for i, effect := range specialEffects {
 		specialEffectStrs[i] = effect.String()

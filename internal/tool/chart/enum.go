@@ -13,16 +13,16 @@ const (
 func (e Element) String() string {
 	switch e {
 	case Water:
-		return "Thủy"
+		return "Water"
 	case Wood:
-		return "Mộc"
+		return "Wood"
 	case Fire:
-		return "Hỏa"
+		return "Fire"
 	case Earth:
-		return "Thổ"
+		return "Earth"
 	case Metal:
-		return "Kim"
+		return "Metal"
 	default:
-		return "Không xác định"
+		return "Unknown"
 	}
 }

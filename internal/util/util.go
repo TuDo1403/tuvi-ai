@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/packages/pagination"
@@ -119,48 +118,29 @@ func RemoveVietnameseAccents(s string) string {
 }
 
 // Combine generates all combinations of r elements from the input slice.
-// Optimized with goroutines at the top level.
 func Combine[T comparable](input []T, r int) [][]T {
 	n := len(input)
 	if r > n || r <= 0 {
 		return nil
 	}
 
-	var result [][]T
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-
-	// seqHelper performs the remaining selections sequentially.
-	var seqHelper func(start, idx int, comb []T)
-	seqHelper = func(start, idx int, comb []T) {
+	result := [][]T{}
+	comb := make([]T, r)
+	var helper func(start, idx int)
+	helper = func(start, idx int) {
 		if idx == r {
 			tmp := make([]T, r)
 			copy(tmp, comb)
-			mu.Lock()
 			result = append(result, tmp)
-			mu.Unlock()
 			return
 		}
 		limit := n - (r - idx) + 1
 		for i := start; i < limit; i++ {
 			comb[idx] = input[i]
-			seqHelper(i+1, idx+1, comb)
+			helper(i+1, idx+1)
 		}
 	}
-
-	// At the top level, spawn a goroutine for each initial element.
-	limit := n - r + 1
-	for i := range limit {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			localComb := make([]T, r)
-			localComb[0] = input[i]
-			seqHelper(i+1, 1, localComb)
-		}(i)
-	}
-
-	wg.Wait()
+	helper(0, 0)
 	return result
 }
 
