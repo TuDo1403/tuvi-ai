@@ -1,0 +1,363 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	createAnalysisRunSQL = `
+INSERT INTO analysis_runs (
+    id,
+    chart_id,
+    entity_addr,
+    scope,
+    year,
+    month,
+    day,
+    hour,
+    question,
+    topic,
+    request_key,
+    status
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING
+    id,
+    chart_id,
+    entity_addr,
+    scope,
+    year,
+    month,
+    day,
+    hour,
+    question,
+    topic,
+    request_key,
+    status,
+    error,
+    final_signature,
+    created_at,
+    updated_at,
+    completed_at`
+
+	getAnalysisRunSQL = `
+SELECT
+    id,
+    chart_id,
+    entity_addr,
+    scope,
+    year,
+    month,
+    day,
+    hour,
+    question,
+    topic,
+    request_key,
+    status,
+    error,
+    final_signature,
+    created_at,
+    updated_at,
+    completed_at
+FROM analysis_runs
+WHERE id = $1`
+
+	getActiveAnalysisRunSQL = `
+SELECT
+    id,
+    chart_id,
+    entity_addr,
+    scope,
+    year,
+    month,
+    day,
+    hour,
+    question,
+    topic,
+    request_key,
+    status,
+    error,
+    final_signature,
+    created_at,
+    updated_at,
+    completed_at
+FROM analysis_runs
+WHERE chart_id = $1
+  AND request_key = $2
+  AND status IN ('queued', 'running')
+ORDER BY created_at DESC
+LIMIT 1`
+
+	updateAnalysisRunStatusSQL = `
+UPDATE analysis_runs
+SET status = $2,
+    error = $3,
+    final_signature = $4,
+    updated_at = now(),
+    completed_at = CASE WHEN $2 IN ('done', 'error', 'cancelled', 'interrupted') THEN now() ELSE completed_at END
+WHERE id = $1
+RETURNING
+    id,
+    chart_id,
+    entity_addr,
+    scope,
+    year,
+    month,
+    day,
+    hour,
+    question,
+    topic,
+    request_key,
+    status,
+    error,
+    final_signature,
+    created_at,
+    updated_at,
+    completed_at`
+
+	appendAnalysisRunEventSQL = `
+WITH next AS (
+    UPDATE analysis_runs
+    SET next_seq = next_seq + 1,
+        updated_at = now()
+    WHERE id = $1
+    RETURNING next_seq - 1 AS seq
+)
+INSERT INTO analysis_run_events (run_id, seq, event_type, payload, text)
+SELECT $1, next.seq, $2, $3, $4 FROM next
+RETURNING run_id, seq, event_type, payload, text, created_at`
+
+	listAnalysisRunEventsSQL = `
+SELECT run_id, seq, event_type, payload, text, created_at
+FROM analysis_run_events
+WHERE run_id = $1 AND seq > $2
+ORDER BY seq
+LIMIT $3`
+
+	listAnalysisRunsSQL = `
+SELECT
+    id,
+    chart_id,
+    entity_addr,
+    scope,
+    year,
+    month,
+    day,
+    hour,
+    question,
+    topic,
+    request_key,
+    status,
+    error,
+    final_signature,
+    created_at,
+    updated_at,
+    completed_at
+FROM analysis_runs
+WHERE chart_id = $1
+  AND ($2 = '' OR status = $2)
+ORDER BY created_at DESC
+LIMIT $3`
+)
+
+// PostgresAnalysisRunRepository stores durable analysis runs in Postgres.
+type PostgresAnalysisRunRepository struct {
+	pool *pgxpool.Pool
+}
+
+// NewPostgresAnalysisRunRepository creates a pgx-backed run repository.
+func NewPostgresAnalysisRunRepository(pool *pgxpool.Pool) *PostgresAnalysisRunRepository {
+	return &PostgresAnalysisRunRepository{pool: pool}
+}
+
+func (r *PostgresAnalysisRunRepository) CreateAnalysisRun(ctx context.Context, input AnalysisRunInput) (AnalysisRun, error) {
+	if err := r.ready(); err != nil {
+		return AnalysisRun{}, err
+	}
+	normalized, err := normalizeAnalysisRunInput(input)
+	if err != nil {
+		return AnalysisRun{}, err
+	}
+	return scanAnalysisRun(r.pool.QueryRow(ctx,
+		createAnalysisRunSQL,
+		normalized.ID,
+		normalized.ChartID,
+		normalized.EntityAddr,
+		normalized.Scope,
+		int(normalized.Time.Year),
+		int(normalized.Time.Month),
+		int(normalized.Time.Day),
+		int(normalized.Time.Hour),
+		normalized.Question,
+		normalized.Topic,
+		normalized.RequestKey,
+		normalized.Status,
+	))
+}
+
+func (r *PostgresAnalysisRunRepository) GetAnalysisRun(ctx context.Context, id string) (AnalysisRun, bool, error) {
+	if err := r.ready(); err != nil {
+		return AnalysisRun{}, false, err
+	}
+	run, err := scanAnalysisRun(r.pool.QueryRow(ctx, getAnalysisRunSQL, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AnalysisRun{}, false, nil
+	}
+	if err != nil {
+		return AnalysisRun{}, false, err
+	}
+	return run, true, nil
+}
+
+func (r *PostgresAnalysisRunRepository) GetActiveAnalysisRun(ctx context.Context, chartID, requestKey string) (AnalysisRun, bool, error) {
+	if err := r.ready(); err != nil {
+		return AnalysisRun{}, false, err
+	}
+	run, err := scanAnalysisRun(r.pool.QueryRow(ctx, getActiveAnalysisRunSQL, chartID, requestKey))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AnalysisRun{}, false, nil
+	}
+	if err != nil {
+		return AnalysisRun{}, false, err
+	}
+	return run, true, nil
+}
+
+func (r *PostgresAnalysisRunRepository) UpdateAnalysisRunStatus(ctx context.Context, input AnalysisRunStatusInput) (AnalysisRun, error) {
+	if err := r.ready(); err != nil {
+		return AnalysisRun{}, err
+	}
+	normalized, err := normalizeAnalysisRunStatusInput(input)
+	if err != nil {
+		return AnalysisRun{}, err
+	}
+	return scanAnalysisRun(r.pool.QueryRow(ctx, updateAnalysisRunStatusSQL, normalized.ID, normalized.Status, normalized.Error, normalized.FinalSignature))
+}
+
+func (r *PostgresAnalysisRunRepository) AppendAnalysisRunEvent(ctx context.Context, input AnalysisRunEventInput) (AnalysisRunEvent, error) {
+	if err := r.ready(); err != nil {
+		return AnalysisRunEvent{}, err
+	}
+	normalized, err := normalizeAnalysisRunEventInput(input)
+	if err != nil {
+		return AnalysisRunEvent{}, err
+	}
+	return scanAnalysisRunEvent(r.pool.QueryRow(ctx, appendAnalysisRunEventSQL, normalized.RunID, normalized.EventType, normalized.Payload, normalized.Text))
+}
+
+func (r *PostgresAnalysisRunRepository) ListAnalysisRunEvents(ctx context.Context, query AnalysisRunEventsQuery) ([]AnalysisRunEvent, error) {
+	if err := r.ready(); err != nil {
+		return nil, err
+	}
+	limit := query.Limit
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	rows, err := r.pool.Query(ctx, listAnalysisRunEventsSQL, query.RunID, query.AfterSeq, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AnalysisRunEvent{}
+	for rows.Next() {
+		event, err := scanAnalysisRunEvent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (r *PostgresAnalysisRunRepository) ListAnalysisRuns(ctx context.Context, query AnalysisRunsQuery) ([]AnalysisRun, error) {
+	if err := r.ready(); err != nil {
+		return nil, err
+	}
+	limit := query.Limit
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	rows, err := r.pool.Query(ctx, listAnalysisRunsSQL, query.ChartID, query.Status, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AnalysisRun{}
+	for rows.Next() {
+		run, err := scanAnalysisRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, run)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (r *PostgresAnalysisRunRepository) ready() error {
+	if r == nil || r.pool == nil {
+		return fmt.Errorf("store: nil postgres pool")
+	}
+	return nil
+}
+
+type analysisRunRow interface {
+	Scan(dest ...any) error
+}
+
+func scanAnalysisRun(row analysisRunRow) (AnalysisRun, error) {
+	var run AnalysisRun
+	var year, month, day, hour int
+	if err := row.Scan(
+		&run.ID,
+		&run.ChartID,
+		&run.EntityAddr,
+		&run.Scope,
+		&year,
+		&month,
+		&day,
+		&hour,
+		&run.Question,
+		&run.Topic,
+		&run.RequestKey,
+		&run.Status,
+		&run.Error,
+		&run.FinalSignature,
+		&run.CreatedAt,
+		&run.UpdatedAt,
+		&run.CompletedAt,
+	); err != nil {
+		return AnalysisRun{}, err
+	}
+	run.Time.Year = year
+	run.Time.Month = uint8(month)
+	run.Time.Day = uint8(day)
+	run.Time.Hour = uint8(hour)
+	return run, nil
+}
+
+func scanAnalysisRunEvent(row analysisRunRow) (AnalysisRunEvent, error) {
+	var event AnalysisRunEvent
+	if err := row.Scan(
+		&event.RunID,
+		&event.Seq,
+		&event.EventType,
+		&event.Payload,
+		&event.Text,
+		&event.CreatedAt,
+	); err != nil {
+		return AnalysisRunEvent{}, err
+	}
+	event.Payload = append([]byte(nil), event.Payload...)
+	return event, nil
+}

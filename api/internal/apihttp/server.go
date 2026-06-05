@@ -4,6 +4,7 @@ package apihttp
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -37,6 +39,8 @@ const (
 	maxAnalysisTraceJSONBytes = 4096
 	maxAnalysisTraceTextRunes = 512
 	internalAPITokenHeader    = "X-Tuvi-Internal-Token"
+	runStreamPollInterval     = 125 * time.Millisecond
+	runStreamBatchSize        = 200
 )
 
 // Server is the read API for chart creation and board retrieval.
@@ -45,8 +49,11 @@ type Server struct {
 	repo         store.ChartRepository
 	cache        *store.NatalCache
 	analysisRepo store.AnalysisRepository
+	runRepo      store.AnalysisRunRepository
 	analyzer     analysis.Analyzer
 	analysisRuns singleflight.Group
+	runMu        sync.Mutex
+	activeRuns   map[string]context.CancelFunc
 	metrics      serverMetrics
 }
 
@@ -116,6 +123,23 @@ type analyzeQuery struct {
 	Topic       string
 	Time        project.TimeCoord
 	HasQuestion bool
+}
+
+type analysisRunRequest struct {
+	Scope    string `json:"scope"`
+	Entity   string `json:"entity"`
+	Question string `json:"question"`
+	Topic    string `json:"topic"`
+	Time     struct {
+		Year  int `json:"year"`
+		Month int `json:"month"`
+		Day   int `json:"day"`
+		Hour  int `json:"hour"`
+	} `json:"time"`
+}
+
+type analysisRunResponse struct {
+	Run store.AnalysisRun `json:"run"`
 }
 
 type analysisTraceBuilder struct {
@@ -345,6 +369,11 @@ func NewServerWithStore(conv convention.Convention, repo store.ChartRepository, 
 
 // NewServerWithAnalysis creates a chart HTTP server with analysis dependencies.
 func NewServerWithAnalysis(conv convention.Convention, repo store.ChartRepository, cache *store.NatalCache, analysisRepo store.AnalysisRepository, analyzer analysis.Analyzer) *Server {
+	return NewServerWithAnalysisRuns(conv, repo, cache, analysisRepo, store.NewMemoryAnalysisRunRepository(), analyzer)
+}
+
+// NewServerWithAnalysisRuns creates a chart HTTP server with durable run dependencies.
+func NewServerWithAnalysisRuns(conv convention.Convention, repo store.ChartRepository, cache *store.NatalCache, analysisRepo store.AnalysisRepository, runRepo store.AnalysisRunRepository, analyzer analysis.Analyzer) *Server {
 	if repo == nil {
 		repo = store.NewMemoryChartRepository()
 	}
@@ -354,7 +383,10 @@ func NewServerWithAnalysis(conv convention.Convention, repo store.ChartRepositor
 	if analysisRepo == nil {
 		analysisRepo = store.NewMemoryAnalysisRepository()
 	}
-	return &Server{conv: conv, repo: repo, cache: cache, analysisRepo: analysisRepo, analyzer: analyzer}
+	if runRepo == nil {
+		runRepo = store.NewMemoryAnalysisRunRepository()
+	}
+	return &Server{conv: conv, repo: repo, cache: cache, analysisRepo: analysisRepo, runRepo: runRepo, analyzer: analyzer, activeRuns: map[string]context.CancelFunc{}}
 }
 
 // Handler returns the full HTTP handler with CORS preflight support.
@@ -363,6 +395,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", s.handleHealth)
 	mux.HandleFunc("/metrics", s.handleMetrics)
+	mux.HandleFunc("/v1/analysis-runs/", s.handleAnalysisRunByID)
 	mux.HandleFunc("/v1/charts", s.handleCharts)
 	mux.HandleFunc("/v1/charts/", s.handleChartByID)
 
@@ -463,10 +496,6 @@ func (s *Server) listCharts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleChartByID(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
-		return
-	}
 	rest := strings.TrimPrefix(r.URL.Path, "/v1/charts/")
 	parts := strings.Split(rest, "/")
 	id := parts[0]
@@ -487,6 +516,10 @@ func (s *Server) handleChartByID(w http.ResponseWriter, r *http.Request) {
 
 	if len(parts) > 1 {
 		s.handleChartSubroute(w, r, record, parts[1:])
+		return
+	}
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
 		return
 	}
 
@@ -525,6 +558,12 @@ func (s *Server) handleChartSubroute(w http.ResponseWriter, r *http.Request, rec
 			return
 		}
 		s.handleChartAnalyze(w, r, record)
+	case "analysis-runs":
+		if len(parts) != 1 {
+			writeError(w, http.StatusNotFound, "not_found", "chart route not found")
+			return
+		}
+		s.handleChartAnalysisRuns(w, r, record)
 	case "palace":
 		if len(parts) != 2 {
 			writeError(w, http.StatusNotFound, "not_found", "chart route not found")
@@ -643,34 +682,392 @@ func (s *Server) handleChartAnalyze(w http.ResponseWriter, r *http.Request, reco
 	}
 	signature := analysisSignature(record, req.Scope, req.Entity, req.Time, "", req.Question)
 	setSSEHeaders(w)
-	if !req.HasQuestion {
-		cached, ok, err := s.analysisRepo.GetAnalysisBySignature(r.Context(), signature)
-		if err != nil {
-			writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
-			return
-		}
-		if ok && cached.Status == store.AnalysisStatusFinal {
-			writeSSE(w, string(analysis.EventSection), cached)
-			writeSSE(w, string(analysis.EventDone), map[string]bool{"cached": true})
-			return
-		}
-	}
-
-	if req.HasQuestion {
-		s.streamAnalysisEvents(w, r.Context(), record, req, signature)
-		return
-	}
-
-	value, err, _ := s.analysisRuns.Do(signature, func() (any, error) {
-		return s.collectAnalysisEvents(r.Context(), record, req, signature)
-	})
+	run, err := s.createOrReuseAnalysisRun(r.Context(), record, req, signature)
 	if err != nil {
 		writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
 		return
 	}
-	for _, event := range value.([]analysis.Event) {
-		writeAnalysisEvent(w, event)
+	s.streamAnalysisRunEvents(w, r, run.ID, 0)
+}
+
+func (s *Server) handleChartAnalysisRuns(w http.ResponseWriter, r *http.Request, record store.ChartRecord) {
+	switch r.Method {
+	case http.MethodPost:
+		s.handleCreateAnalysisRun(w, r, record)
+	case http.MethodGet:
+		runs, err := s.runRepo.ListAnalysisRuns(r.Context(), store.AnalysisRunsQuery{
+			ChartID: record.ID,
+			Status:  strings.TrimSpace(r.URL.Query().Get("status")),
+			Limit:   50,
+		})
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "analysis_run_store_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"runs": runs})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
 	}
+}
+
+func (s *Server) handleCreateAnalysisRun(w http.ResponseWriter, r *http.Request, record store.ChartRecord) {
+	if s.analyzer == nil {
+		writeError(w, http.StatusServiceUnavailable, "analysis_unavailable", "analysis analyzer is not configured")
+		return
+	}
+	var body analysisRunRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		return
+	}
+	req := analyzeQueryFromRunRequest(body)
+	signature := analysisSignature(record, req.Scope, req.Entity, req.Time, "", req.Question)
+	run, err := s.createOrReuseAnalysisRun(r.Context(), record, req, signature)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "analysis_run_create_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, analysisRunResponse{Run: run})
+}
+
+func (s *Server) handleAnalysisRunByID(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/v1/analysis-runs/")
+	parts := strings.Split(strings.Trim(rest, "/"), "/")
+	if len(parts) == 0 || parts[0] == "" {
+		writeError(w, http.StatusNotFound, "not_found", "analysis run not found")
+		return
+	}
+	runID := parts[0]
+	if len(parts) == 1 {
+		if r.Method != http.MethodGet {
+			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+			return
+		}
+		run, ok, err := s.runRepo.GetAnalysisRun(r.Context(), runID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "analysis_run_store_failed", err.Error())
+			return
+		}
+		if !ok {
+			writeError(w, http.StatusNotFound, "not_found", "analysis run not found")
+			return
+		}
+		writeJSON(w, http.StatusOK, analysisRunResponse{Run: run})
+		return
+	}
+	if len(parts) == 2 && parts[1] == "stream" {
+		if r.Method != http.MethodGet {
+			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+			return
+		}
+		s.streamAnalysisRunEvents(w, r, runID, afterSeqFromRequest(r))
+		return
+	}
+	writeError(w, http.StatusNotFound, "not_found", "analysis run route not found")
+}
+
+func analyzeQueryFromRunRequest(body analysisRunRequest) analyzeQuery {
+	scope := strings.TrimSpace(body.Scope)
+	question := strings.TrimSpace(body.Question)
+	if scope == "" {
+		if question != "" {
+			scope = "reading"
+		} else {
+			scope = "overview"
+		}
+	}
+	entity := strings.TrimSpace(body.Entity)
+	if entity == "" {
+		entity = "chart"
+	}
+	topic := strings.TrimSpace(body.Topic)
+	if topic == "" {
+		topic = inferTopic(question, entity)
+	}
+	t := project.TimeCoord{}
+	if body.Time.Year > 0 {
+		t.Year = body.Time.Year
+	}
+	if body.Time.Month > 0 && body.Time.Month <= 12 {
+		t.Month = uint8(body.Time.Month)
+	}
+	if body.Time.Day > 0 && body.Time.Day <= 31 {
+		t.Day = uint8(body.Time.Day)
+	}
+	if body.Time.Hour >= 0 && body.Time.Hour <= 23 {
+		t.Hour = uint8(body.Time.Hour)
+	}
+	if question != "" && topic != "timing" && !questionRequestsTime(question) {
+		t = project.TimeCoord{}
+	}
+	return analyzeQuery{Scope: scope, Entity: entity, Question: question, Topic: topic, Time: t, HasQuestion: question != ""}
+}
+
+func (s *Server) createOrReuseAnalysisRun(ctx context.Context, record store.ChartRecord, req analyzeQuery, requestKey string) (store.AnalysisRun, error) {
+	if active, ok, err := s.runRepo.GetActiveAnalysisRun(ctx, record.ID, requestKey); err != nil {
+		return store.AnalysisRun{}, err
+	} else if ok {
+		if active.Status == store.AnalysisRunQueued || s.isRunActive(active.ID) {
+			if active.Status == store.AnalysisRunQueued {
+				s.startAnalysisRunWorker(record, req, requestKey, active)
+			}
+			return active, nil
+		}
+		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: active.ID, Status: store.AnalysisRunInterrupted, Error: "run was active in a previous API process"})
+	}
+
+	run, err := s.runRepo.CreateAnalysisRun(ctx, store.AnalysisRunInput{
+		ID:         newAnalysisRunID(),
+		ChartID:    record.ID,
+		EntityAddr: req.Entity,
+		Scope:      req.Scope,
+		Time:       req.Time,
+		Question:   req.Question,
+		Topic:      req.Topic,
+		RequestKey: requestKey,
+		Status:     store.AnalysisRunQueued,
+	})
+	if err != nil {
+		return store.AnalysisRun{}, err
+	}
+
+	if !req.HasQuestion {
+		if cached, ok, err := s.analysisRepo.GetAnalysisBySignature(ctx, requestKey); err != nil {
+			return store.AnalysisRun{}, err
+		} else if ok && cached.Status == store.AnalysisStatusFinal {
+			if err := s.appendRunAnalysisEvent(context.Background(), run.ID, analysis.Event{Type: analysis.EventSection, Section: analysisSectionInput(cached)}); err != nil {
+				return store.AnalysisRun{}, err
+			}
+			_ = s.appendRunDone(context.Background(), run.ID, true)
+			updated, err := s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: run.ID, Status: store.AnalysisRunDone, FinalSignature: cached.Signature})
+			if err != nil {
+				return store.AnalysisRun{}, err
+			}
+			return updated, nil
+		}
+	}
+
+	s.startAnalysisRunWorker(record, req, requestKey, run)
+	return run, nil
+}
+
+func (s *Server) startAnalysisRunWorker(record store.ChartRecord, req analyzeQuery, requestKey string, run store.AnalysisRun) {
+	s.runMu.Lock()
+	if _, exists := s.activeRuns[run.ID]; exists {
+		s.runMu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.activeRuns[run.ID] = cancel
+	s.runMu.Unlock()
+
+	go func() {
+		defer func() {
+			s.runMu.Lock()
+			delete(s.activeRuns, run.ID)
+			s.runMu.Unlock()
+		}()
+		s.executeAnalysisRun(ctx, record, req, requestKey, run.ID)
+	}()
+}
+
+func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecord, req analyzeQuery, requestKey string, runID string) {
+	if _, err := s.runRepo.UpdateAnalysisRunStatus(ctx, store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunRunning}); err != nil {
+		return
+	}
+	trace := newAnalysisTraceBuilder("apihttp.durable_run", req)
+	appendEvent := func(event analysis.Event) {
+		trace.record(event)
+		if err := s.appendRunAnalysisEvent(ctx, runID, event); err != nil {
+			_ = s.appendRunAnalysisEvent(context.Background(), runID, analysis.Event{Type: analysis.EventError, Text: err.Error()})
+		}
+	}
+
+	anchorEvent := analysis.Event{Type: analysis.EventState, State: &analysis.StateEvent{State: "anchor_chart", Label: "Anchored chart and analysis session"}}
+	appendEvent(anchorEvent)
+	baselineEvents, err := s.ensureBaselineMemory(ctx, record)
+	if err != nil {
+		appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
+	} else {
+		for _, event := range baselineEvents {
+			appendEvent(event)
+		}
+	}
+	draftEvent := analysis.Event{Type: analysis.EventState, State: &analysis.StateEvent{State: "draft_answer", Label: "Starting OpenCode analysis agent"}}
+	appendEvent(draftEvent)
+
+	stream, err := s.analyzer.Analyze(ctx, analysis.Request{
+		ChartID:       record.ID,
+		EntityAddr:    req.Entity,
+		Scope:         req.Scope,
+		Time:          req.Time,
+		Question:      req.Question,
+		Topic:         req.Topic,
+		MethodProfile: "tam_hop_80_phi_tinh_20",
+		Prompt:        analysisPrompt(record, req),
+	})
+	if err != nil {
+		appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
+		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: err.Error()})
+		_ = s.appendRunDone(context.Background(), runID, false)
+		return
+	}
+
+	var final strings.Builder
+	for event := range stream {
+		if event.Type == analysis.EventDone {
+			continue
+		}
+		if fatal, message := fatalAnalysisToolError(event); fatal {
+			appendEvent(event)
+			errorEvent := analysis.Event{Type: analysis.EventError, Text: message}
+			appendEvent(errorEvent)
+			_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: message})
+			_ = s.appendRunDone(context.Background(), runID, false)
+			return
+		}
+		if event.Type == analysis.EventDelta && event.Text != "" {
+			final.WriteString(event.Text)
+		}
+		normalized, err := s.normalizeAnalysisEvent(ctx, record, req, requestKey, event, trace)
+		if err != nil {
+			appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
+			continue
+		}
+		appendEvent(normalized)
+	}
+
+	if ctx.Err() != nil {
+		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunCancelled, Error: ctx.Err().Error()})
+		_ = s.appendRunDone(context.Background(), runID, false)
+		return
+	}
+
+	validationEvent := analysis.Event{Type: analysis.EventValidation, Validation: &analysis.ValidationEvent{Status: "pass", Issues: []string{}}}
+	trace.record(validationEvent)
+	stored, err := s.persistHistoryAnalysis(context.Background(), record, req, final.String(), trace.raw(final.String()))
+	if err != nil {
+		appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
+		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: err.Error()})
+		_ = s.appendRunDone(context.Background(), runID, false)
+		return
+	}
+	if stored.Signature != "" {
+		appendEvent(analysis.Event{Type: analysis.EventMemoryUpdate, MemoryUpdate: &analysis.MemoryUpdateEvent{Scope: stored.Scope, EntityAddr: stored.EntityAddr, Status: "updated"}})
+	}
+	if err := s.appendRunAnalysisEvent(context.Background(), runID, validationEvent); err != nil {
+		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: err.Error()})
+		return
+	}
+	finalSignature := stored.Signature
+	_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunDone, FinalSignature: finalSignature})
+	_ = s.appendRunDone(context.Background(), runID, false)
+}
+
+func (s *Server) streamAnalysisRunEvents(w http.ResponseWriter, r *http.Request, runID string, afterSeq int64) {
+	setSSEHeaders(w)
+	if _, ok, err := s.runRepo.GetAnalysisRun(r.Context(), runID); err != nil {
+		writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
+		return
+	} else if !ok {
+		writeSSE(w, string(analysis.EventError), map[string]string{"error": "analysis run not found"})
+		return
+	}
+	ticker := time.NewTicker(runStreamPollInterval)
+	defer ticker.Stop()
+	for {
+		events, err := s.runRepo.ListAnalysisRunEvents(r.Context(), store.AnalysisRunEventsQuery{RunID: runID, AfterSeq: afterSeq, Limit: runStreamBatchSize})
+		if err != nil {
+			writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
+			return
+		}
+		for _, event := range events {
+			afterSeq = event.Seq
+			writeRunSSE(w, event)
+			if event.EventType == string(analysis.EventDone) {
+				return
+			}
+		}
+		if len(events) == runStreamBatchSize {
+			continue
+		}
+		run, ok, err := s.runRepo.GetAnalysisRun(r.Context(), runID)
+		if err != nil {
+			writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
+			return
+		}
+		if !ok {
+			writeSSE(w, string(analysis.EventError), map[string]string{"error": "analysis run not found"})
+			return
+		}
+		if analysisRunStatusTerminal(run.Status) {
+			if run.Status != store.AnalysisRunDone {
+				writeRunSSE(w, store.AnalysisRunEvent{Seq: afterSeq + 1, EventType: string(analysis.EventError), Payload: json.RawMessage(fmt.Sprintf(`{"text":%q}`, run.Error))})
+			}
+			return
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (s *Server) appendRunAnalysisEvent(ctx context.Context, runID string, event analysis.Event) error {
+	eventType, payload, text, err := runEventPayload(event)
+	if err != nil {
+		return err
+	}
+	_, err = s.runRepo.AppendAnalysisRunEvent(ctx, store.AnalysisRunEventInput{RunID: runID, EventType: eventType, Payload: payload, Text: text})
+	return err
+}
+
+func (s *Server) appendRunDone(ctx context.Context, runID string, cached bool) error {
+	payload, _ := json.Marshal(map[string]bool{"ok": true, "cached": cached})
+	_, err := s.runRepo.AppendAnalysisRunEvent(ctx, store.AnalysisRunEventInput{RunID: runID, EventType: string(analysis.EventDone), Payload: payload})
+	return err
+}
+
+func fatalAnalysisToolError(event analysis.Event) (bool, string) {
+	if event.Type != analysis.EventToolResult || event.Tool == nil || strings.ToLower(strings.TrimSpace(event.Tool.State)) != "error" {
+		return false, ""
+	}
+	output := toolOutputText(event.Tool.Output)
+	if !strings.Contains(strings.ToLower(output), "not connected") {
+		return false, ""
+	}
+	name := strings.TrimSpace(event.Tool.Name)
+	if name == "" {
+		name = "MCP tool"
+	}
+	return true, fmt.Sprintf("OpenCode MCP tool %s is not connected; restart the OpenCode server or reconnect MCP before running analysis again.", name)
+}
+
+func toolOutputText(raw json.RawMessage) string {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 {
+		return ""
+	}
+	var text string
+	if err := json.Unmarshal(raw, &text); err == nil {
+		return text
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err == nil {
+		encoded, err := json.Marshal(value)
+		if err == nil {
+			return string(encoded)
+		}
+	}
+	return string(raw)
+}
+
+func (s *Server) isRunActive(runID string) bool {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	_, ok := s.activeRuns[runID]
+	return ok
 }
 
 func (s *Server) streamAnalysisEvents(w http.ResponseWriter, ctx context.Context, record store.ChartRecord, req analyzeQuery, signature string) {
@@ -1449,37 +1846,67 @@ func setSSEHeaders(w http.ResponseWriter) {
 }
 
 func writeAnalysisEvent(w http.ResponseWriter, event analysis.Event) {
+	eventType, payload, _, err := runEventPayload(event)
+	if err != nil {
+		writeSSE(w, string(analysis.EventError), map[string]string{"text": err.Error()})
+		return
+	}
+	writeSSE(w, eventType, payload)
+}
+
+func runEventPayload(event analysis.Event) (string, json.RawMessage, string, error) {
+	eventType := string(event.Type)
+	var data any
+	text := ""
 	switch event.Type {
 	case analysis.EventState:
-		if event.State != nil {
-			writeSSE(w, string(event.Type), event.State)
-			return
+		if event.State == nil {
+			data = map[string]bool{"ok": true}
+		} else {
+			data = event.State
 		}
 	case analysis.EventMemoryUpdate:
-		if event.MemoryUpdate != nil {
-			writeSSE(w, string(event.Type), event.MemoryUpdate)
-			return
+		if event.MemoryUpdate == nil {
+			data = map[string]bool{"ok": true}
+		} else {
+			data = event.MemoryUpdate
 		}
 	case analysis.EventValidation:
-		if event.Validation != nil {
-			writeSSE(w, string(event.Type), event.Validation)
-			return
+		if event.Validation == nil {
+			data = map[string]bool{"ok": true}
+		} else {
+			data = event.Validation
 		}
 	case analysis.EventSection:
-		if event.Section != nil {
-			writeSSE(w, string(event.Type), event.Section)
-			return
+		if event.Section == nil {
+			data = map[string]bool{"ok": true}
+		} else {
+			data = event.Section
 		}
 	case analysis.EventToolCall, analysis.EventToolResult:
-		writeSSE(w, string(event.Type), event.Tool)
-		return
+		if event.Tool == nil {
+			data = map[string]bool{"ok": true}
+		} else {
+			data = event.Tool
+		}
+	case analysis.EventDelta, analysis.EventError, analysis.EventThinking:
+		text = event.Text
+		data = map[string]string{"text": event.Text}
+	case analysis.EventDone:
+		data = map[string]bool{"ok": true}
 	default:
 		if event.Text != "" {
-			writeSSE(w, string(event.Type), map[string]string{"text": event.Text})
-			return
+			text = event.Text
+			data = map[string]string{"text": event.Text}
+		} else {
+			data = map[string]bool{"ok": true}
 		}
 	}
-	writeSSE(w, string(event.Type), map[string]bool{"ok": true})
+	payload, err := json.Marshal(data)
+	if err != nil {
+		return eventType, nil, text, err
+	}
+	return eventType, payload, text, nil
 }
 
 func writeSSE(w http.ResponseWriter, event string, data any) {
@@ -1492,6 +1919,80 @@ func writeSSE(w http.ResponseWriter, event string, data any) {
 	if flusher, ok := w.(http.Flusher); ok {
 		flusher.Flush()
 	}
+}
+
+func writeRunSSE(w http.ResponseWriter, event store.AnalysisRunEvent) {
+	payload := runPayloadWithSeq(event.Payload, event.Seq)
+	_, _ = fmt.Fprintf(w, "id: %d\n", event.Seq)
+	_, _ = fmt.Fprintf(w, "event: %s\n", event.EventType)
+	_, _ = fmt.Fprintf(w, "data: %s\n\n", payload)
+	if flusher, ok := w.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+func runPayloadWithSeq(raw json.RawMessage, seq int64) json.RawMessage {
+	var value map[string]any
+	if err := json.Unmarshal(raw, &value); err != nil || value == nil {
+		encoded, _ := json.Marshal(map[string]any{"seq": seq, "payload": string(raw)})
+		return encoded
+	}
+	value["seq"] = seq
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return raw
+	}
+	return encoded
+}
+
+func afterSeqFromRequest(r *http.Request) int64 {
+	raw := strings.TrimSpace(r.Header.Get("Last-Event-ID"))
+	if raw == "" {
+		raw = strings.TrimSpace(r.URL.Query().Get("after"))
+	}
+	if raw == "" {
+		return 0
+	}
+	seq, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || seq < 0 {
+		return 0
+	}
+	return seq
+}
+
+func analysisRunStatusTerminal(status string) bool {
+	switch status {
+	case store.AnalysisRunDone, store.AnalysisRunError, store.AnalysisRunCancelled, store.AnalysisRunInterrupted:
+		return true
+	default:
+		return false
+	}
+}
+
+func analysisSectionInput(section store.AnalysisSection) *store.AnalysisInput {
+	return &store.AnalysisInput{
+		Signature:  section.Signature,
+		ChartID:    section.ChartID,
+		EntityAddr: section.EntityAddr,
+		Scope:      section.Scope,
+		Time:       section.Time,
+		Locale:     section.Locale,
+		Model:      section.Model,
+		Title:      section.Title,
+		Markdown:   section.Markdown,
+		Refs:       section.Refs,
+		Trace:      section.Trace,
+		Status:     section.Status,
+	}
+}
+
+func newAnalysisRunID() string {
+	var bytes [16]byte
+	if _, err := rand.Read(bytes[:]); err != nil {
+		fallback := sha256.Sum256([]byte(strconv.FormatInt(time.Now().UnixNano(), 10)))
+		return hex.EncodeToString(fallback[:16])
+	}
+	return hex.EncodeToString(bytes[:])
 }
 
 func etagFor(key string) string {

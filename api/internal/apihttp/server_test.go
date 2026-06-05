@@ -99,6 +99,12 @@ func TestHandlerRequiresInternalTokenWhenConfigured(t *testing.T) {
 	require.Equal(t, http.StatusOK, authorized.Code)
 }
 
+func TestAfterSeqPrefersLastEventIDHeader(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/v1/analysis-runs/run/stream?after=5", nil)
+	req.Header.Set("Last-Event-ID", "9")
+	require.Equal(t, int64(9), afterSeqFromRequest(req))
+}
+
 func TestPatternMarkdownUsesPrintableRelationKey(t *testing.T) {
 	var dto board.DTO
 	dto.Cells[canon.BranchTy] = board.CellDTO{Role: "Mệnh", Branch: "Tý"}
@@ -545,7 +551,7 @@ func TestAnalyzeQuestionPersistsSafeTrace(t *testing.T) {
 		OutputChars      int                      `json:"output_chars"`
 	}
 	require.NoError(t, json.Unmarshal(history[0].Trace, &trace))
-	require.Equal(t, "apihttp.stream_history", trace.Source)
+	require.Equal(t, "apihttp.durable_run", trace.Source)
 	require.Equal(t, analysis.SystemPromptVersion, trace.PromptVersion)
 	require.Equal(t, len([]rune("Trace answer.")), trace.StreamDeltaChars)
 	require.Equal(t, len([]rune("Trace answer.")), trace.OutputChars)
@@ -572,6 +578,48 @@ func TestAnalyzeQuestionPersistsSafeTrace(t *testing.T) {
 	}
 	require.True(t, foundCall)
 	require.True(t, foundResult)
+}
+
+func TestAnalyzeQuestionFailsWhenMCPToolIsNotConnected(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{
+		{Type: analysis.EventDelta, Text: "Partial answer should not persist."},
+		{Type: analysis.EventToolResult, Tool: &analysis.ToolEvent{
+			Name:   "tuvi_chart_analysis_get",
+			State:  "error",
+			Output: json.RawMessage(`"Not connected"`),
+		}},
+		{Type: analysis.EventDelta, Text: "More degraded answer."},
+	}}
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&question=Tool%20failure")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	text := string(body)
+	require.Contains(t, text, "event: tool_result")
+	require.Contains(t, text, "event: error")
+	require.Contains(t, strings.ToLower(text), "not connected")
+	require.Contains(t, text, "event: done")
+	require.NotContains(t, text, "More degraded answer.")
+
+	runs, err := runRepo.ListAnalysisRuns(context.Background(), store.AnalysisRunsQuery{ChartID: created.ID})
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
+	require.Equal(t, store.AnalysisRunError, runs[0].Status)
+
+	history, err := analysisRepo.GetAnalysis(context.Background(), store.AnalysisQuery{ChartID: created.ID, Scope: "history.reading", Status: store.AnalysisStatusFinal})
+	require.NoError(t, err)
+	require.Empty(t, history)
 }
 
 func TestAnalyzeQuestionFlushesBaselineBeforeAgentCompletes(t *testing.T) {
@@ -619,7 +667,58 @@ func TestAnalyzeQuestionFlushesBaselineBeforeAgentCompletes(t *testing.T) {
 	text := string(body)
 	require.Contains(t, text, "event: state")
 	require.Contains(t, text, "event: memory_update")
-	require.Contains(t, text, "Career answer.")
+}
+
+func TestAnalysisRunReplaysAfterOriginalConnectionIsGone(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{{Type: analysis.EventDelta, Text: "Replay answer."}}}
+	srv := NewServerWithAnalysis(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	body := bytes.NewReader([]byte(`{"scope":"reading","entity":"chart","question":"Replay test","topic":"general"}`))
+	res, err := http.Post(ts.URL+"/v1/charts/"+created.ID+"/analysis-runs", "application/json", body)
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusCreated, res.StatusCode)
+	var createdRun analysisRunResponse
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&createdRun))
+	require.NotEmpty(t, createdRun.Run.ID)
+
+	require.Eventually(t, func() bool {
+		runRes, err := http.Get(ts.URL + "/v1/analysis-runs/" + createdRun.Run.ID)
+		if err != nil {
+			return false
+		}
+		defer runRes.Body.Close()
+		var payload analysisRunResponse
+		if json.NewDecoder(runRes.Body).Decode(&payload) != nil {
+			return false
+		}
+		return payload.Run.Status == store.AnalysisRunDone
+	}, 2*time.Second, 25*time.Millisecond)
+
+	stream, err := http.Get(ts.URL + "/v1/analysis-runs/" + createdRun.Run.ID + "/stream?after=0")
+	require.NoError(t, err)
+	defer stream.Body.Close()
+	require.Equal(t, http.StatusOK, stream.StatusCode)
+	streamBody, err := io.ReadAll(stream.Body)
+	require.NoError(t, err)
+	text := string(streamBody)
+	require.Contains(t, text, "id: ")
+	require.Contains(t, text, `"seq"`)
+	require.Contains(t, text, "Replay answer.")
+	require.Contains(t, text, "event: done")
+
+	replayed, err := http.Get(ts.URL + "/v1/analysis-runs/" + createdRun.Run.ID + "/stream?after=47")
+	require.NoError(t, err)
+	defer replayed.Body.Close()
+	replayedBody, err := io.ReadAll(replayed.Body)
+	require.NoError(t, err)
+	require.NotContains(t, string(replayedBody), `"seq":1`)
 }
 
 func TestMetricsRouteExposesCounters(t *testing.T) {

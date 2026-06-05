@@ -51,6 +51,28 @@ func TestAnalysisMigrationAndQueriesDefineEntitySectionStore(t *testing.T) {
 	require.Contains(t, queries, "-- name: GetAnalysisForChart :many")
 }
 
+func TestAnalysisRunMigrationAndQueriesDefineDurableStreamStore(t *testing.T) {
+	up := readDBFile(t, "migrations/0003_analysis_runs.up.sql")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS analysis_runs")
+	require.Contains(t, up, "request_key TEXT NOT NULL")
+	require.Contains(t, up, "next_seq BIGINT NOT NULL DEFAULT 1")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS analysis_run_events")
+	require.Contains(t, up, "PRIMARY KEY (run_id, seq)")
+
+	down := readDBFile(t, "migrations/0003_analysis_runs.down.sql")
+	require.Contains(t, down, "DROP TABLE IF EXISTS analysis_run_events")
+	require.Contains(t, down, "DROP TABLE IF EXISTS analysis_runs")
+
+	queries := readDBFile(t, "queries/analysis_runs.sql")
+	require.Contains(t, queries, "-- name: CreateAnalysisRun :one")
+	require.Contains(t, queries, "-- name: GetAnalysisRun :one")
+	require.Contains(t, queries, "-- name: GetActiveAnalysisRun :one")
+	require.Contains(t, queries, "-- name: UpdateAnalysisRunStatus :one")
+	require.Contains(t, queries, "-- name: AppendAnalysisRunEvent :one")
+	require.Contains(t, queries, "-- name: ListAnalysisRunEvents :many")
+	require.Contains(t, queries, "-- name: ListAnalysisRunsForChart :many")
+}
+
 func TestSqlcConfigTargetsPGXV5(t *testing.T) {
 	cfg := readRootFile(t, "sqlc.yaml")
 	require.Contains(t, cfg, "version: \"2\"")

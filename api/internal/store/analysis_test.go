@@ -128,6 +128,55 @@ func TestNormalizeAnalysisInputRemovesNULBytes(t *testing.T) {
 	require.JSONEq(t, `{"items":["xy"],"source":"ab"}`, string(normalized.Trace))
 }
 
+func TestMemoryAnalysisRunRepositoryAppendsReplayableEvents(t *testing.T) {
+	ctx := context.Background()
+	repo := NewMemoryAnalysisRunRepository()
+	run, err := repo.CreateAnalysisRun(ctx, AnalysisRunInput{
+		ID:         "run-a",
+		ChartID:    "chart-a",
+		EntityAddr: "chart",
+		Scope:      "reading",
+		Question:   "Luận giải",
+		Topic:      "general",
+		RequestKey: "request-a",
+	})
+	require.NoError(t, err)
+	require.Equal(t, AnalysisRunQueued, run.Status)
+
+	first, err := repo.AppendAnalysisRunEvent(ctx, AnalysisRunEventInput{RunID: run.ID, EventType: "state", Payload: json.RawMessage(`{"state":"anchor"}`)})
+	require.NoError(t, err)
+	second, err := repo.AppendAnalysisRunEvent(ctx, AnalysisRunEventInput{RunID: run.ID, EventType: "delta", Payload: json.RawMessage(`{"text":"abc\u0000def"}`), Text: "abc\x00def"})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), first.Seq)
+	require.Equal(t, int64(2), second.Seq)
+	require.NotContains(t, string(second.Payload), "\x00")
+	require.Equal(t, "abcdef", second.Text)
+
+	events, err := repo.ListAnalysisRunEvents(ctx, AnalysisRunEventsQuery{RunID: run.ID, AfterSeq: 1, Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	require.Equal(t, int64(2), events[0].Seq)
+
+	active, ok, err := repo.GetActiveAnalysisRun(ctx, "chart-a", "request-a")
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, run.ID, active.ID)
+
+	done, err := repo.UpdateAnalysisRunStatus(ctx, AnalysisRunStatusInput{ID: run.ID, Status: AnalysisRunDone, FinalSignature: "sig-a"})
+	require.NoError(t, err)
+	require.Equal(t, AnalysisRunDone, done.Status)
+	require.Equal(t, "sig-a", done.FinalSignature)
+	require.NotNil(t, done.CompletedAt)
+
+	_, ok, err = repo.GetActiveAnalysisRun(ctx, "chart-a", "request-a")
+	require.NoError(t, err)
+	require.False(t, ok)
+}
+
 func TestPostgresAnalysisRepositorySatisfiesContract(t *testing.T) {
 	var _ AnalysisRepository = (*PostgresAnalysisRepository)(nil)
+}
+
+func TestPostgresAnalysisRunRepositorySatisfiesContract(t *testing.T) {
+	var _ AnalysisRunRepository = (*PostgresAnalysisRunRepository)(nil)
 }
