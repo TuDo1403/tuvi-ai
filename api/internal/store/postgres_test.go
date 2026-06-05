@@ -28,6 +28,29 @@ func TestChartMigrationAndQueriesDefineInputOnlyStore(t *testing.T) {
 	require.Contains(t, queries, "-- name: DeleteChart :execrows")
 }
 
+func TestAnalysisMigrationAndQueriesDefineEntitySectionStore(t *testing.T) {
+	up := readDBFile(t, "migrations/0002_analysis.up.sql")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS analysis_content")
+	require.Contains(t, up, "signature TEXT PRIMARY KEY")
+	require.Contains(t, up, "entity_addr TEXT NOT NULL")
+	require.Contains(t, up, "markdown TEXT NOT NULL")
+	require.Contains(t, up, "refs JSONB NOT NULL")
+	require.Contains(t, up, "trace JSONB NOT NULL")
+	require.Contains(t, up, "status TEXT NOT NULL")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS chart_analysis")
+	require.Contains(t, up, "PRIMARY KEY (chart_id, entity_addr, scope, year, month, day, hour)")
+
+	down := readDBFile(t, "migrations/0002_analysis.down.sql")
+	require.Contains(t, down, "DROP TABLE IF EXISTS chart_analysis")
+	require.Contains(t, down, "DROP TABLE IF EXISTS analysis_content")
+
+	queries := readDBFile(t, "queries/analysis.sql")
+	require.Contains(t, queries, "-- name: UpsertAnalysisContent :one")
+	require.Contains(t, queries, "-- name: UpsertChartAnalysis :exec")
+	require.Contains(t, queries, "-- name: GetAnalysisBySignature :one")
+	require.Contains(t, queries, "-- name: GetAnalysisForChart :many")
+}
+
 func TestSqlcConfigTargetsPGXV5(t *testing.T) {
 	cfg := readRootFile(t, "sqlc.yaml")
 	require.Contains(t, cfg, "version: \"2\"")

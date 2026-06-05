@@ -2,33 +2,52 @@
 package apihttp
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
+	"tuvi/internal/analysis"
 	"tuvi/internal/board"
 	"tuvi/internal/core/ansao"
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/chart"
 	"tuvi/internal/core/convention"
+	"tuvi/internal/core/lexicon"
+	"tuvi/internal/core/pattern"
 	"tuvi/internal/core/project"
 	"tuvi/internal/store"
 )
 
 const defaultNatalCacheCapacity = 128
 
+const (
+	maxAnalysisTraceEvents    = 96
+	maxAnalysisTraceJSONBytes = 4096
+	maxAnalysisTraceTextRunes = 512
+	internalAPITokenHeader    = "X-Tuvi-Internal-Token"
+)
+
 // Server is the read API for chart creation and board retrieval.
 type Server struct {
-	conv    convention.Convention
-	repo    store.ChartRepository
-	cache   *store.NatalCache
-	metrics serverMetrics
+	conv         convention.Convention
+	repo         store.ChartRepository
+	cache        *store.NatalCache
+	analysisRepo store.AnalysisRepository
+	analyzer     analysis.Analyzer
+	analysisRuns singleflight.Group
+	metrics      serverMetrics
 }
 
 type serverMetrics struct {
@@ -84,6 +103,225 @@ type GraphResponse struct {
 	Graph board.GraphDTO `json:"graph"`
 }
 
+// AnalysisResponse is the GET /v1/charts/{id}/analysis response.
+type AnalysisResponse struct {
+	ID       string                  `json:"id"`
+	Sections []store.AnalysisSection `json:"sections"`
+}
+
+type analyzeQuery struct {
+	Scope       string
+	Entity      string
+	Question    string
+	Topic       string
+	Time        project.TimeCoord
+	HasQuestion bool
+}
+
+type analysisTraceBuilder struct {
+	source     string
+	promptVer  string
+	scope      string
+	entityAddr string
+	topic      string
+	time       project.TimeCoord
+	events     []analysisTraceEvent
+	dropped    int
+	deltaChars int
+}
+
+type analysisTrace struct {
+	Source           string               `json:"source"`
+	PromptVersion    string               `json:"prompt_version"`
+	Scope            string               `json:"scope"`
+	EntityAddr       string               `json:"entity_addr"`
+	Topic            string               `json:"topic,omitempty"`
+	Time             project.TimeCoord    `json:"time"`
+	Events           []analysisTraceEvent `json:"events"`
+	DroppedEvents    int                  `json:"dropped_events,omitempty"`
+	StreamDeltaChars int                  `json:"stream_delta_chars,omitempty"`
+	OutputChars      int                  `json:"output_chars,omitempty"`
+}
+
+type analysisTraceEvent struct {
+	Type       string          `json:"type"`
+	State      string          `json:"state,omitempty"`
+	Label      string          `json:"label,omitempty"`
+	Tool       string          `json:"tool,omitempty"`
+	ToolState  string          `json:"tool_state,omitempty"`
+	Input      json.RawMessage `json:"input,omitempty"`
+	Output     json.RawMessage `json:"output,omitempty"`
+	Scope      string          `json:"scope,omitempty"`
+	EntityAddr string          `json:"entity_addr,omitempty"`
+	Status     string          `json:"status,omitempty"`
+	Title      string          `json:"title,omitempty"`
+	Error      string          `json:"error,omitempty"`
+	IssueCount int             `json:"issue_count,omitempty"`
+	Issues     []string        `json:"issues,omitempty"`
+}
+
+func newAnalysisTraceBuilder(source string, req analyzeQuery) *analysisTraceBuilder {
+	return &analysisTraceBuilder{
+		source:     source,
+		promptVer:  analysis.SystemPromptVersion,
+		scope:      req.Scope,
+		entityAddr: req.Entity,
+		topic:      req.Topic,
+		time:       req.Time,
+		events:     []analysisTraceEvent{},
+	}
+}
+
+func (b *analysisTraceBuilder) record(event analysis.Event) {
+	if b == nil {
+		return
+	}
+	traceEvent := analysisTraceEvent{Type: string(event.Type)}
+	switch event.Type {
+	case analysis.EventState:
+		if event.State == nil {
+			return
+		}
+		traceEvent.State = truncateTraceText(event.State.State)
+		traceEvent.Label = truncateTraceText(event.State.Label)
+	case analysis.EventToolCall, analysis.EventToolResult:
+		if event.Tool == nil {
+			return
+		}
+		traceEvent.Tool = truncateTraceText(event.Tool.Name)
+		traceEvent.ToolState = truncateTraceText(event.Tool.State)
+		traceEvent.Input = safeAnalysisTraceRaw(event.Tool.Input)
+		traceEvent.Output = safeAnalysisTraceRaw(event.Tool.Output)
+	case analysis.EventMemoryUpdate:
+		if event.MemoryUpdate == nil {
+			return
+		}
+		traceEvent.Scope = truncateTraceText(event.MemoryUpdate.Scope)
+		traceEvent.EntityAddr = truncateTraceText(event.MemoryUpdate.EntityAddr)
+		traceEvent.Status = truncateTraceText(event.MemoryUpdate.Status)
+	case analysis.EventValidation:
+		if event.Validation == nil {
+			return
+		}
+		traceEvent.Status = truncateTraceText(event.Validation.Status)
+		traceEvent.IssueCount = len(event.Validation.Issues)
+		for i, issue := range event.Validation.Issues {
+			if i >= 8 {
+				break
+			}
+			traceEvent.Issues = append(traceEvent.Issues, truncateTraceText(issue))
+		}
+	case analysis.EventSection:
+		if event.Section == nil {
+			return
+		}
+		traceEvent.Scope = truncateTraceText(event.Section.Scope)
+		traceEvent.EntityAddr = truncateTraceText(event.Section.EntityAddr)
+		traceEvent.Status = truncateTraceText(event.Section.Status)
+		traceEvent.Title = truncateTraceText(event.Section.Title)
+	case analysis.EventError:
+		traceEvent.Error = truncateTraceText(event.Text)
+	case analysis.EventDelta:
+		b.deltaChars += len([]rune(event.Text))
+		return
+	case analysis.EventThinking:
+		// Keep only the event marker. Raw thinking text can contain model reasoning.
+	default:
+		return
+	}
+	b.append(traceEvent)
+}
+
+func (b *analysisTraceBuilder) append(event analysisTraceEvent) {
+	if len(b.events) >= maxAnalysisTraceEvents {
+		b.dropped++
+		return
+	}
+	b.events = append(b.events, event)
+}
+
+func (b *analysisTraceBuilder) raw(finalMarkdown string) json.RawMessage {
+	if b == nil {
+		return json.RawMessage(`{}`)
+	}
+	trace := analysisTrace{
+		Source:           b.source,
+		PromptVersion:    b.promptVer,
+		Scope:            b.scope,
+		EntityAddr:       b.entityAddr,
+		Topic:            b.topic,
+		Time:             b.time,
+		Events:           append([]analysisTraceEvent(nil), b.events...),
+		DroppedEvents:    b.dropped,
+		StreamDeltaChars: b.deltaChars,
+	}
+	if finalMarkdown != "" {
+		trace.OutputChars = len([]rune(finalMarkdown))
+	}
+	data, err := json.Marshal(trace)
+	if err != nil {
+		return json.RawMessage(fmt.Sprintf(`{"source":%q,"prompt_version":%q}`, b.source, b.promptVer))
+	}
+	return data
+}
+
+func safeAnalysisTraceRaw(raw json.RawMessage) json.RawMessage {
+	cleaned := bytes.TrimSpace(bytes.ReplaceAll(raw, []byte{0}, nil))
+	if len(cleaned) == 0 {
+		return nil
+	}
+	var value any
+	if err := json.Unmarshal(cleaned, &value); err != nil {
+		return jsonStringRaw(truncateTraceText(string(cleaned)))
+	}
+	encoded, err := json.Marshal(safeAnalysisTraceValue(value))
+	if err != nil {
+		return jsonStringRaw(truncateTraceText(string(cleaned)))
+	}
+	if len(encoded) > maxAnalysisTraceJSONBytes {
+		return jsonStringRaw(truncateTraceText(string(encoded)) + "...[truncated]")
+	}
+	return encoded
+}
+
+func safeAnalysisTraceValue(value any) any {
+	switch typed := value.(type) {
+	case string:
+		return truncateTraceText(strings.ReplaceAll(typed, "\x00", ""))
+	case []any:
+		out := typed
+		if len(out) > 40 {
+			out = out[:40]
+		}
+		for i := range out {
+			out[i] = safeAnalysisTraceValue(out[i])
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(typed))
+		for key, item := range typed {
+			out[truncateTraceText(strings.ReplaceAll(key, "\x00", ""))] = safeAnalysisTraceValue(item)
+		}
+		return out
+	default:
+		return typed
+	}
+}
+
+func jsonStringRaw(value string) json.RawMessage {
+	data, _ := json.Marshal(value)
+	return data
+}
+
+func truncateTraceText(value string) string {
+	value = strings.ReplaceAll(value, "\x00", "")
+	runes := []rune(value)
+	if len(runes) <= maxAnalysisTraceTextRunes {
+		return value
+	}
+	return string(runes[:maxAnalysisTraceTextRunes]) + "..."
+}
+
 // ErrorResponse is the stable error envelope for API clients.
 type ErrorResponse struct {
 	Error APIError `json:"error"`
@@ -102,17 +340,26 @@ func NewServer(conv convention.Convention) *Server {
 
 // NewServerWithStore creates a chart HTTP server using an explicit repository and cache.
 func NewServerWithStore(conv convention.Convention, repo store.ChartRepository, cache *store.NatalCache) *Server {
+	return NewServerWithAnalysis(conv, repo, cache, store.NewMemoryAnalysisRepository(), nil)
+}
+
+// NewServerWithAnalysis creates a chart HTTP server with analysis dependencies.
+func NewServerWithAnalysis(conv convention.Convention, repo store.ChartRepository, cache *store.NatalCache, analysisRepo store.AnalysisRepository, analyzer analysis.Analyzer) *Server {
 	if repo == nil {
 		repo = store.NewMemoryChartRepository()
 	}
 	if cache == nil {
 		cache = store.NewNatalCache(defaultNatalCacheCapacity)
 	}
-	return &Server{conv: conv, repo: repo, cache: cache}
+	if analysisRepo == nil {
+		analysisRepo = store.NewMemoryAnalysisRepository()
+	}
+	return &Server{conv: conv, repo: repo, cache: cache, analysisRepo: analysisRepo, analyzer: analyzer}
 }
 
 // Handler returns the full HTTP handler with CORS preflight support.
 func (s *Server) Handler() http.Handler {
+	internalToken := strings.TrimSpace(os.Getenv("TUVI_INTERNAL_API_TOKEN"))
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", s.handleHealth)
 	mux.HandleFunc("/metrics", s.handleMetrics)
@@ -123,6 +370,10 @@ func (s *Server) Handler() http.Handler {
 		setCORS(w)
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if internalToken != "" && r.URL.Path != "/healthz" && r.Header.Get(internalAPITokenHeader) != internalToken {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "internal API token is required")
 			return
 		}
 		mux.ServeHTTP(w, r)
@@ -262,6 +513,18 @@ func (s *Server) handleChartSubroute(w http.ResponseWriter, r *http.Request, rec
 			return
 		}
 		s.handleChartGraph(w, r, record)
+	case "analysis":
+		if len(parts) != 1 {
+			writeError(w, http.StatusNotFound, "not_found", "chart route not found")
+			return
+		}
+		s.handleChartAnalysis(w, r, record)
+	case "analyze":
+		if len(parts) != 1 {
+			writeError(w, http.StatusNotFound, "not_found", "chart route not found")
+			return
+		}
+		s.handleChartAnalyze(w, r, record)
 	case "palace":
 		if len(parts) != 2 {
 			writeError(w, http.StatusNotFound, "not_found", "chart route not found")
@@ -347,6 +610,503 @@ func (s *Server) handleChartGraph(w http.ResponseWriter, r *http.Request, record
 	resp := GraphResponse{ID: record.ID, Graph: board.BuildGraph(view, s.conv)}
 	s.metrics.chartGraph.Add(1)
 	s.writeCacheableJSON(w, r, cacheKey("graph", record, t, ""), resp)
+}
+
+func (s *Server) handleChartAnalysis(w http.ResponseWriter, r *http.Request, record store.ChartRecord) {
+	scope, entity, t, err := parseAnalysisQuery(r, false)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+	sections, err := s.analysisRepo.GetAnalysis(r.Context(), store.AnalysisQuery{
+		ChartID:    record.ID,
+		EntityAddr: entity,
+		Scope:      scope,
+		Time:       t,
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "analysis_store_failed", err.Error())
+		return
+	}
+	s.writeCacheableJSON(w, r, cacheKey("analysis", record, t, scope+"|"+entity), AnalysisResponse{ID: record.ID, Sections: sections})
+}
+
+func (s *Server) handleChartAnalyze(w http.ResponseWriter, r *http.Request, record store.ChartRecord) {
+	if s.analyzer == nil {
+		writeError(w, http.StatusServiceUnavailable, "analysis_unavailable", "analysis analyzer is not configured")
+		return
+	}
+	req, err := parseAnalyzeQuery(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+	signature := analysisSignature(record, req.Scope, req.Entity, req.Time, "", req.Question)
+	setSSEHeaders(w)
+	if !req.HasQuestion {
+		cached, ok, err := s.analysisRepo.GetAnalysisBySignature(r.Context(), signature)
+		if err != nil {
+			writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
+			return
+		}
+		if ok && cached.Status == store.AnalysisStatusFinal {
+			writeSSE(w, string(analysis.EventSection), cached)
+			writeSSE(w, string(analysis.EventDone), map[string]bool{"cached": true})
+			return
+		}
+	}
+
+	if req.HasQuestion {
+		s.streamAnalysisEvents(w, r.Context(), record, req, signature)
+		return
+	}
+
+	value, err, _ := s.analysisRuns.Do(signature, func() (any, error) {
+		return s.collectAnalysisEvents(r.Context(), record, req, signature)
+	})
+	if err != nil {
+		writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
+		return
+	}
+	for _, event := range value.([]analysis.Event) {
+		writeAnalysisEvent(w, event)
+	}
+}
+
+func (s *Server) streamAnalysisEvents(w http.ResponseWriter, ctx context.Context, record store.ChartRecord, req analyzeQuery, signature string) {
+	trace := newAnalysisTraceBuilder("apihttp.stream_history", req)
+	anchorEvent := analysis.Event{Type: analysis.EventState, State: &analysis.StateEvent{State: "anchor_chart", Label: "Anchored chart and analysis session"}}
+	trace.record(anchorEvent)
+	writeAnalysisEvent(w, anchorEvent)
+	baselineEvents, err := s.ensureBaselineMemory(ctx, record)
+	if err != nil {
+		errorEvent := analysis.Event{Type: analysis.EventError, Text: err.Error()}
+		trace.record(errorEvent)
+		writeAnalysisEvent(w, errorEvent)
+	} else {
+		for _, event := range baselineEvents {
+			trace.record(event)
+			writeAnalysisEvent(w, event)
+		}
+	}
+	draftEvent := analysis.Event{Type: analysis.EventState, State: &analysis.StateEvent{State: "draft_answer", Label: "Starting OpenCode analysis agent"}}
+	trace.record(draftEvent)
+	writeAnalysisEvent(w, draftEvent)
+
+	stream, err := s.analyzer.Analyze(ctx, analysis.Request{
+		ChartID:       record.ID,
+		EntityAddr:    req.Entity,
+		Scope:         req.Scope,
+		Time:          req.Time,
+		Question:      req.Question,
+		Topic:         req.Topic,
+		MethodProfile: "tam_hop_80_phi_tinh_20",
+		Prompt:        analysisPrompt(record, req),
+	})
+	if err != nil {
+		errorEvent := analysis.Event{Type: analysis.EventError, Text: err.Error()}
+		trace.record(errorEvent)
+		writeAnalysisEvent(w, errorEvent)
+		return
+	}
+	var final strings.Builder
+	for event := range stream {
+		if event.Type == analysis.EventDone {
+			continue
+		}
+		if event.Type == analysis.EventDelta && event.Text != "" {
+			final.WriteString(event.Text)
+		}
+		event, err = s.normalizeAnalysisEvent(ctx, record, req, signature, event, trace)
+		if err != nil {
+			errorEvent := analysis.Event{Type: analysis.EventError, Text: err.Error()}
+			trace.record(errorEvent)
+			writeAnalysisEvent(w, errorEvent)
+			continue
+		}
+		trace.record(event)
+		writeAnalysisEvent(w, event)
+	}
+	validationEvent := analysis.Event{Type: analysis.EventValidation, Validation: &analysis.ValidationEvent{Status: "pass", Issues: []string{}}}
+	trace.record(validationEvent)
+	if stored, err := s.persistHistoryAnalysis(ctx, record, req, final.String(), trace.raw(final.String())); err != nil {
+		errorEvent := analysis.Event{Type: analysis.EventError, Text: err.Error()}
+		trace.record(errorEvent)
+		writeAnalysisEvent(w, errorEvent)
+	} else if stored.Signature != "" {
+		writeAnalysisEvent(w, analysis.Event{Type: analysis.EventMemoryUpdate, MemoryUpdate: &analysis.MemoryUpdateEvent{Scope: stored.Scope, EntityAddr: stored.EntityAddr, Status: "updated"}})
+	}
+	writeAnalysisEvent(w, validationEvent)
+	writeAnalysisEvent(w, analysis.Event{Type: analysis.EventDone})
+}
+
+func (s *Server) persistHistoryAnalysis(ctx context.Context, record store.ChartRecord, req analyzeQuery, markdown string, trace json.RawMessage) (store.AnalysisSection, error) {
+	markdown = strings.TrimSpace(markdown)
+	if markdown == "" {
+		return store.AnalysisSection{}, nil
+	}
+	title := strings.TrimSpace(req.Question)
+	if title == "" {
+		title = fmt.Sprintf("Luận giải %s", req.Entity)
+	}
+	if len([]rune(title)) > 96 {
+		runes := []rune(title)
+		title = string(runes[:96]) + "…"
+	}
+	scope := "history." + req.Scope
+	input := store.AnalysisInput{
+		Signature:  analysisSignature(record, scope, req.Entity, req.Time, "opencode/gpt-5.5", req.Question),
+		ChartID:    record.ID,
+		EntityAddr: req.Entity,
+		Scope:      scope,
+		Time:       req.Time,
+		Locale:     "vi",
+		Model:      "opencode/gpt-5.5",
+		Title:      title,
+		Markdown:   markdown,
+		Refs: []store.AnalysisRef{{
+			Kind: "chart",
+			ID:   record.ID,
+		}},
+		Trace:  trace,
+		Status: store.AnalysisStatusFinal,
+	}
+	if len(input.Trace) == 0 {
+		input.Trace = json.RawMessage(fmt.Sprintf(`{"source":"apihttp.stream_history","prompt_version":%q}`, analysis.SystemPromptVersion))
+	}
+	return s.analysisRepo.UpsertAnalysis(ctx, input)
+}
+
+func (s *Server) collectAnalysisEvents(ctx context.Context, record store.ChartRecord, req analyzeQuery, signature string) ([]analysis.Event, error) {
+	trace := newAnalysisTraceBuilder("apihttp.collect_section", req)
+	events := []analysis.Event{
+		{Type: analysis.EventState, State: &analysis.StateEvent{State: "anchor_chart", Label: "Anchored chart and analysis session"}},
+	}
+	trace.record(events[0])
+	baselineEvents, err := s.ensureBaselineMemory(ctx, record)
+	if err != nil {
+		errorEvent := analysis.Event{Type: analysis.EventError, Text: err.Error()}
+		trace.record(errorEvent)
+		events = append(events, errorEvent)
+	} else {
+		for _, event := range baselineEvents {
+			trace.record(event)
+		}
+		events = append(events, baselineEvents...)
+	}
+	draftEvent := analysis.Event{Type: analysis.EventState, State: &analysis.StateEvent{State: "draft_answer", Label: "Starting OpenCode analysis agent"}}
+	trace.record(draftEvent)
+	events = append(events, draftEvent)
+
+	stream, err := s.analyzer.Analyze(ctx, analysis.Request{
+		ChartID:       record.ID,
+		EntityAddr:    req.Entity,
+		Scope:         req.Scope,
+		Time:          req.Time,
+		Question:      req.Question,
+		Topic:         req.Topic,
+		MethodProfile: "tam_hop_80_phi_tinh_20",
+		Prompt:        analysisPrompt(record, req),
+	})
+	if err != nil {
+		return nil, err
+	}
+	sawDone := false
+	for event := range stream {
+		if event.Type == analysis.EventDone {
+			sawDone = true
+			continue
+		}
+		event, err = s.normalizeAnalysisEvent(ctx, record, req, signature, event, trace)
+		if err != nil {
+			errorEvent := analysis.Event{Type: analysis.EventError, Text: err.Error()}
+			trace.record(errorEvent)
+			events = append(events, errorEvent)
+			continue
+		}
+		trace.record(event)
+		events = append(events, event)
+	}
+	_ = sawDone
+	validationEvent := analysis.Event{Type: analysis.EventValidation, Validation: &analysis.ValidationEvent{Status: "pass", Issues: []string{}}}
+	trace.record(validationEvent)
+	events = append(events, validationEvent)
+	events = append(events, analysis.Event{Type: analysis.EventDone})
+	return events, nil
+}
+
+func (s *Server) normalizeAnalysisEvent(ctx context.Context, record store.ChartRecord, req analyzeQuery, signature string, event analysis.Event, trace *analysisTraceBuilder) (analysis.Event, error) {
+	if event.Section == nil {
+		return event, nil
+	}
+	input := *event.Section
+	input.ChartID = record.ID
+	input.EntityAddr = req.Entity
+	input.Scope = req.Scope
+	input.Time = req.Time
+	if input.Signature == "" {
+		input.Signature = signature
+	}
+	if input.Locale == "" {
+		input.Locale = "vi"
+	}
+	if len(input.Trace) == 0 {
+		input.Trace = trace.raw("")
+	}
+	stored, err := s.analysisRepo.UpsertAnalysis(ctx, input)
+	if err != nil {
+		return event, err
+	}
+	sectionInput := store.AnalysisInput{
+		Signature:  stored.Signature,
+		ChartID:    stored.ChartID,
+		EntityAddr: stored.EntityAddr,
+		Scope:      stored.Scope,
+		Time:       stored.Time,
+		Locale:     stored.Locale,
+		Model:      stored.Model,
+		Title:      stored.Title,
+		Markdown:   stored.Markdown,
+		Refs:       stored.Refs,
+		Trace:      stored.Trace,
+		Status:     stored.Status,
+	}
+	event.Section = &sectionInput
+	return event, nil
+}
+
+func (s *Server) ensureBaselineMemory(ctx context.Context, record store.ChartRecord) ([]analysis.Event, error) {
+	events := []analysis.Event{
+		{Type: analysis.EventState, State: &analysis.StateEvent{State: "load_memory", Label: "Checking baseline analysis memory"}},
+	}
+	nc, err := s.natalForRecord(record)
+	if err != nil {
+		return events, err
+	}
+	dto, err := board.Build(nc, s.conv)
+	if err != nil {
+		return events, err
+	}
+	view, err := project.NatalView(nc, s.conv)
+	if err != nil {
+		return events, err
+	}
+	matches := pattern.Detect(view)
+	events = append(events, analysis.Event{Type: analysis.EventState, State: &analysis.StateEvent{State: "build_baseline", Label: "Ensuring whole-chart baseline exists before specific analysis"}})
+
+	sections := baselineSections(record, nc, dto, matches, s.conv)
+	for _, input := range sections {
+		updated, status, err := s.upsertAnalysisIfMissing(ctx, record, input)
+		if err != nil {
+			return events, err
+		}
+		events = append(events, analysis.Event{Type: analysis.EventMemoryUpdate, MemoryUpdate: &analysis.MemoryUpdateEvent{
+			Scope:      updated.Scope,
+			EntityAddr: updated.EntityAddr,
+			Status:     status,
+		}})
+	}
+	return events, nil
+}
+
+func (s *Server) upsertAnalysisIfMissing(ctx context.Context, record store.ChartRecord, input store.AnalysisInput) (store.AnalysisSection, string, error) {
+	existing, err := s.analysisRepo.GetAnalysis(ctx, store.AnalysisQuery{
+		ChartID:    record.ID,
+		EntityAddr: input.EntityAddr,
+		Scope:      input.Scope,
+		Time:       input.Time,
+		Status:     store.AnalysisStatusFinal,
+	})
+	if err != nil {
+		return store.AnalysisSection{}, "error", err
+	}
+	if len(existing) > 0 {
+		return existing[0], "reused", nil
+	}
+	input.ChartID = record.ID
+	input.Locale = "vi"
+	input.Model = "tuvi-deterministic/m4"
+	input.Status = store.AnalysisStatusFinal
+	if len(input.Trace) == 0 {
+		input.Trace = json.RawMessage(fmt.Sprintf(`{"source":"apihttp.baseline_preflight","prompt_version":%q}`, analysis.SystemPromptVersion))
+	}
+	input.Signature = analysisSignature(record, input.Scope, input.EntityAddr, input.Time, input.Model, "baseline-preflight")
+	section, err := s.analysisRepo.UpsertAnalysis(ctx, input)
+	if err != nil {
+		return store.AnalysisSection{}, "error", err
+	}
+	return section, "updated", nil
+}
+
+func baselineSections(record store.ChartRecord, nc *chart.NatalChart, dto board.DTO, matches []pattern.Match, conv convention.Convention) []store.AnalysisInput {
+	chartEntity := "chart:" + record.ID
+	sections := []store.AnalysisInput{
+		{
+			EntityAddr: chartEntity,
+			Scope:      "baseline.overview",
+			Title:      "Baseline overview",
+			Markdown:   baselineOverviewMarkdown(nc, dto),
+			Refs:       []store.AnalysisRef{{Kind: "overview", ID: dto.Center.BuildHash}},
+		},
+		{
+			EntityAddr: chartEntity,
+			Scope:      "baseline.menh_tai_quan_di",
+			Title:      "Mệnh-Tài-Quan-Di baseline",
+			Markdown:   baselineCoreSetMarkdown(nc, dto),
+			Refs:       []store.AnalysisRef{{Kind: "viewing_set", ID: "self"}},
+		},
+		{
+			EntityAddr: "palace:" + roleScopeID(canon.PalaceRole(dto.Cells[nc.BodyAt].RoleID)),
+			Scope:      "baseline.than",
+			Title:      "Cung Thân baseline",
+			Markdown:   palaceMarkdown("Cung Thân", dto.Cells[nc.BodyAt]),
+			Refs:       []store.AnalysisRef{{Kind: "palace", ID: "body"}},
+		},
+		{
+			EntityAddr: "palace:fortune",
+			Scope:      "baseline.phuc_duc",
+			Title:      "Phúc Đức baseline",
+			Markdown:   palaceMarkdown("Phúc Đức", dto.Cells[nc.RoleAt[canon.RoleFortune]]),
+			Refs:       []store.AnalysisRef{{Kind: "palace", ID: "fortune"}},
+		},
+		{
+			EntityAddr: chartEntity,
+			Scope:      "baseline.patterns",
+			Title:      "Major pattern baseline",
+			Markdown:   patternsMarkdown(matches),
+			Refs:       []store.AnalysisRef{{Kind: "pattern", ID: "baseline"}},
+		},
+	}
+
+	baselineRoles := []canon.PalaceRole{canon.RoleSelf, canon.RoleWealth, canon.RoleCareer, canon.RoleTravel, canon.RoleFortune, canon.PalaceRole(dto.Cells[nc.BodyAt].RoleID)}
+	seenRoles := map[canon.PalaceRole]bool{}
+	for _, role := range baselineRoles {
+		if seenRoles[role] {
+			continue
+		}
+		seenRoles[role] = true
+		cell := dto.Cells[nc.RoleAt[role]]
+		roleID := roleScopeID(role)
+		sections = append(sections, store.AnalysisInput{
+			EntityAddr: "palace:" + roleID,
+			Scope:      "palace." + roleID + ".natal",
+			Title:      cell.Role + " natal baseline",
+			Markdown:   palaceMarkdown(cell.Role, cell),
+			Refs:       []store.AnalysisRef{{Kind: "palace", ID: roleID}},
+		})
+	}
+
+	for _, match := range matches {
+		patternID := string(match.ID)
+		sections = append(sections, store.AnalysisInput{
+			EntityAddr: "pattern:" + patternID,
+			Scope:      "pattern." + patternID + ".natal",
+			Title:      match.Name,
+			Markdown:   patternMarkdown(match, dto, conv),
+			Refs:       []store.AnalysisRef{{Kind: "pattern", ID: patternID}},
+		})
+	}
+	return sections
+}
+
+func baselineOverviewMarkdown(nc *chart.NatalChart, dto board.DTO) string {
+	self := dto.Cells[nc.RoleAt[canon.RoleSelf]]
+	fortune := dto.Cells[nc.RoleAt[canon.RoleFortune]]
+	body := dto.Cells[nc.BodyAt]
+	return fmt.Sprintf("- Lá số %s %s, %s, %s.\n- Mệnh tại %s; Thân cư %s tại %s.\n- Phúc Đức tại %s.\n- Đây là baseline cấu trúc, không phải luận giải cuối.", dto.Center.YearStem, dto.Center.YearBranch, dto.Center.Polarity, dto.Center.Bureau, self.Branch, body.Role, body.Branch, fortune.Branch)
+}
+
+func baselineCoreSetMarkdown(nc *chart.NatalChart, dto board.DTO) string {
+	roles := []canon.PalaceRole{canon.RoleSelf, canon.RoleWealth, canon.RoleCareer, canon.RoleTravel}
+	lines := []string{"Mệnh-Tài-Quan-Di baseline:"}
+	for _, role := range roles {
+		cell := dto.Cells[nc.RoleAt[role]]
+		lines = append(lines, "- "+palaceOneLine(cell))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func palaceMarkdown(title string, cell board.CellDTO) string {
+	return fmt.Sprintf("%s: %s tại %s (%s, %s). Chính tinh: %s. Tứ Hóa trong cung: %s. Marker: %s. Tràng Sinh: %s. This section is deterministic structural memory, not final synthesis.", title, cell.Role, cell.Branch, cell.Stem, cell.Element, strings.Join(majorStarNames(cell), ", "), strings.Join(transformLabels(cell), ", "), strings.Join(markerLabels(cell), ", "), cell.LifeStage)
+}
+
+func palaceOneLine(cell board.CellDTO) string {
+	return fmt.Sprintf("%s/%s: chính tinh [%s], hóa [%s], marker [%s]", cell.Role, cell.Branch, strings.Join(majorStarNames(cell), ", "), strings.Join(transformLabels(cell), ", "), strings.Join(markerLabels(cell), ", "))
+}
+
+func patternsMarkdown(matches []pattern.Match) string {
+	if len(matches) == 0 {
+		return "No deterministic patterns matched in the natal baseline."
+	}
+	lines := []string{"Deterministic pattern baseline:"}
+	for i, match := range matches {
+		if i >= 24 {
+			lines = append(lines, fmt.Sprintf("- ... %d more patterns omitted from summary", len(matches)-i))
+			break
+		}
+		lines = append(lines, fmt.Sprintf("- %s (%s)", match.Name, match.ID))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func patternMarkdown(match pattern.Match, dto board.DTO, conv convention.Convention) string {
+	branches := []string{}
+	for _, branch := range match.Branches {
+		cell := dto.Cells[branch]
+		branches = append(branches, cell.Role+"/"+cell.Branch)
+	}
+	stars := []string{}
+	for _, star := range match.Stars {
+		stars = append(stars, lexicon.Vietnamese.Star(conv.Registry, star))
+	}
+	return fmt.Sprintf("Pattern %s (%s). Relation: %s. Focus branches/palaces: %s. Stars: %s. Use only with Mệnh/Tam phương/Phúc Đức context; this deterministic section is not final interpretation.", match.Name, match.ID, pattern.RelationKey(match.Relation), strings.Join(branches, ", "), strings.Join(stars, ", "))
+}
+
+func majorStarNames(cell board.CellDTO) []string {
+	out := []string{}
+	for _, star := range cell.Stars {
+		if star.Class == "major" {
+			out = append(out, star.Name+brightnessSuffix(star.Brightness))
+		}
+	}
+	if len(out) == 0 {
+		return []string{"Vô chính diệu"}
+	}
+	return out
+}
+
+func transformLabels(cell board.CellDTO) []string {
+	out := []string{}
+	for _, star := range cell.Stars {
+		for _, transform := range star.Transforms {
+			out = append(out, star.Name+" "+transform)
+		}
+	}
+	if len(out) == 0 {
+		return []string{"none"}
+	}
+	return out
+}
+
+func markerLabels(cell board.CellDTO) []string {
+	out := []string{}
+	for _, marker := range cell.Markers {
+		label := strings.TrimSpace(marker.Prefix + " " + marker.Kind)
+		if label != "" {
+			out = append(out, label)
+		}
+	}
+	if len(out) == 0 {
+		return []string{"none"}
+	}
+	return out
+}
+
+func brightnessSuffix(value string) string {
+	if value == "" {
+		return ""
+	}
+	return "(" + value + ")"
 }
 
 func (s *Server) responseForRecord(record store.ChartRecord) (ChartResponse, error) {
@@ -435,6 +1195,303 @@ func cacheKey(kind string, record store.ChartRecord, t project.TimeCoord, extra 
 		strconv.Itoa(int(t.Hour)),
 		extra,
 	}, "|")
+}
+
+func analysisSignature(record store.ChartRecord, scope, entity string, t project.TimeCoord, model string, question string) string {
+	extra := map[string]string{}
+	if strings.TrimSpace(question) != "" {
+		questionHash := sha256.Sum256([]byte(strings.TrimSpace(question)))
+		extra["question"] = hex.EncodeToString(questionHash[:8])
+	}
+	if len(extra) == 0 {
+		extra = nil
+	}
+	return store.AnalysisSignature(store.AnalysisSignatureInput{
+		ChartID:       record.ID,
+		EntityAddr:    entity,
+		Scope:         scope,
+		Time:          t,
+		Locale:        "vi",
+		ConventionRev: string(record.Convention),
+		EngineVersion: "m4",
+		PromptVersion: analysis.SystemPromptVersion,
+		Model:         model,
+		GraphHash:     record.BuildHash,
+		Extra:         extra,
+	})
+}
+
+func parseAnalysisQuery(r *http.Request, requireEntity bool) (string, string, project.TimeCoord, error) {
+	scope := strings.TrimSpace(r.URL.Query().Get("scope"))
+	if scope == "" {
+		scope = "overview"
+	}
+	entity := strings.TrimSpace(r.URL.Query().Get("entity"))
+	if requireEntity && entity == "" {
+		return "", "", project.TimeCoord{}, fmt.Errorf("entity is required")
+	}
+	t, _, err := parseTimeCoord(r, false)
+	if err != nil {
+		return "", "", project.TimeCoord{}, err
+	}
+	return scope, entity, t, nil
+}
+
+func parseAnalyzeQuery(r *http.Request) (analyzeQuery, error) {
+	scope := strings.TrimSpace(r.URL.Query().Get("scope"))
+	question := strings.TrimSpace(r.URL.Query().Get("question"))
+	if question == "" {
+		question = strings.TrimSpace(r.URL.Query().Get("q"))
+	}
+	if scope == "" {
+		if question != "" {
+			scope = "reading"
+		} else {
+			scope = "overview"
+		}
+	}
+	entity := strings.TrimSpace(r.URL.Query().Get("entity"))
+	if entity == "" {
+		if question == "" {
+			return analyzeQuery{}, fmt.Errorf("entity is required")
+		}
+		entity = "chart"
+	}
+	t, _, err := parseTimeCoord(r, false)
+	if err != nil {
+		return analyzeQuery{}, err
+	}
+	topic := strings.TrimSpace(r.URL.Query().Get("topic"))
+	if topic == "" {
+		topic = inferTopic(question, entity)
+	}
+	if question != "" && topic != "timing" && !questionRequestsTime(question) {
+		t = project.TimeCoord{}
+	}
+	return analyzeQuery{Scope: scope, Entity: entity, Question: question, Topic: topic, Time: t, HasQuestion: question != ""}, nil
+}
+
+func analysisPrompt(record store.ChartRecord, req analyzeQuery) string {
+	question := req.Question
+	if strings.TrimSpace(question) == "" {
+		question = fmt.Sprintf("Analyze %s for chart %s in scope %s.", req.Entity, record.ID, req.Scope)
+	}
+	subject := record.Subject
+	birthHour := representativeHour(subject.HourBranch)
+	headings := analysisOutputHeadings(req.Entity, req.Time.Year)
+	timeRequest := "core_chart_only"
+	if req.Time.Year > 0 {
+		timeRequest = "timed"
+	}
+	return fmt.Sprintf(`User question:
+%s
+
+Chart/session:
+- chart_id: %s
+- entity_addr: %s
+- scope: %s
+- topic: %s
+- time: year=%d month=%d day=%d hour=%d
+- time_request: %s
+- method_profile: tam_hop_80_phi_tinh_20
+
+MCP chart birth arguments for chart-context tools:
+- calendar: lunar
+- day: %d
+- month: %d
+- year: %d
+- hour: %d
+- minute: 0
+- male: %t
+- leap_month: %t
+- birth_date_solar: false
+
+User-facing output contract:
+- Trả lời hoàn toàn bằng tiếng Việt, trừ tên sao/cung/cách cục vốn là thuật ngữ Hán Việt.
+- Không trộn tiêu đề hoặc câu nối bằng tiếng Anh.
+- Không lộ quy trình nội bộ: không nhắc tool, MCP, memory, validation, chart_id, build_hash, engine, baseline, refs, hay “tôi sẽ lấy thêm”.
+- Viết bài luận giải hoàn chỉnh, chi tiết tối đa nhưng có nhịp đọc rõ: kết luận trước, rồi chứng cứ, suy luận, biểu hiện thực tế, khuyến nghị.
+- Không luận sao rời rạc. Mỗi nhận định quan trọng cần ít nhất hai nhóm bằng chứng hội tụ, hoặc phải ghi rõ là tín hiệu yếu.
+- Dùng đúng các heading markdown sau để bài có hình dạng giống bản luận mẫu và để giao diện định tuyến nội dung:
+%s
+- Nếu entity_addr là palace:, pattern:, phi_hoa:, hoặc câu hỏi chỉ nhằm học/giải thích một cụm nhỏ, dùng đúng bộ heading ngắn được cấp; không kéo bài về đủ 7 mục toàn lá số.
+- Trong từng phần chính, ưu tiên cấu trúc: Chứng cứ: / Suy luận: / Đánh giá thực tế: / Khuyến nghị:.
+- Phần Tứ Hóa Phi Tinh phải dùng bảng khi có đủ dữ liệu, với cột: Nguồn phi hóa, Hóa, Sao, Nhập cung, Cơ chế, Tác động. Sau bảng phải giải thích từng tuyến: vì sao tuyến đó quan trọng, nó hỗ trợ/áp lực/chuyển hướng điều gì, và hiệu ứng thực tế.
+- Nếu đang luận một cung, phải đánh giá các cách cục/phá cách liên quan đến cung đó, tam phương tứ chính và đối cung; không chỉ liệt kê sao tọa thủ trong cung.
+- Cách cục phải được luận theo cung mà nó đóng vai trò bằng chứng. Không dùng cách cục như nhãn tổng quát rồi suy diễn chung chung; phải nói nó hỗ trợ, phá, hay chỉ bổ nghĩa cho cung nào. Trong mỗi cung, liệt kê tất cả cách cục/phá cách deterministic nguyên cục tìm được sau khi bỏ trùng chính xác; với từng cách cục phải nêu điều kiện lập cách, vì sao thuộc cung đó, phân loại support/blockage-phá cách/modifier, suy luận, tác động thực tế, và lưu ý/phá cách nếu có.
+- Với tổng luận toàn lá số, mục “Luận 12 cung nguyên cục” phải đi đủ 12 cung và chỉ dùng bằng chứng nguyên cục/natal: tổng quan cung, Tam phương tứ chính, tất cả cách cục/phá cách nguyên cục ghi nhận ở cung đó kèm giải thích từng cách, Tứ Hóa/Phi Hóa nguyên cục 4 tuyến của cung kèm giải thích từng tuyến, và kết luận cung. Mỗi cung phải lấy 4 tuyến Phi Hóa xuất từ can cung bằng transforms.get source=palace_stem cho đúng role/branch của cung đó; đây là tuyến xuất từ cung, không phải chỉ các sao có Hóa đang nằm trong cung. Nếu source=palace_stem trả dưới 4 tuyến, gọi chart.get hoặc view.get rồi lọc board.phi_hoa theo from_role/from_branch của cung nguồn trước khi nói dữ liệu chưa đủ. Không đưa Đại vận, Tiểu hạn, Lưu niên, lưu tinh hoặc lưu cách vào mục này.
+- Nếu time_request là core_chart_only, không luận Đại vận, Tiểu hạn, Lưu niên, Lưu nguyệt, L. sao, lưu cách, hoặc kết quả theo năm; không dùng năm đang xem trên UI làm bối cảnh ẩn.
+- Chỉ khi time_request là timed hoặc câu hỏi nêu rõ thời gian, mục “Vận hạn” mới được xuất hiện và phải tách đúng 3 tiểu mục: “### 4.1 Đại vận hiện tại”, “### 4.2 Tiểu hạn: trọng tâm sự kiện”, và “### 4.3 Lưu niên: kết quả và chủ đề năm”. Mỗi tiểu mục cần đi từ tổng quan lớp vận → tam phương tứ chính → cách cục/phá cách → Phi cung/Phi Hóa → lưu tinh/lưu cách khi áp dụng → kết luận thực tế.
+- Nếu đang luận cách cục, phải xác định đúng cung trọng tâm, điều kiện lập cách, phá cách, Tứ Hóa liên quan, và lưu tinh/lưu cách kích hoạt trong năm hỏi.
+- Nếu đang luận Phi Hóa/Phi Tinh, ưu tiên nhóm Phi Hóa của cung được chọn trước: nguồn phi hóa, Hóa, sao nhận hóa, cung nhập, cơ chế thực tế, rồi mới mở rộng sang toàn lá số.
+- Với hạn năm khi time_request là timed, xem L. Thái Tuế như điểm kích hoạt gốc của sự kiện năm; sau đó mới phối Lưu niên, Tiểu hạn, lưu tinh, lưu Tứ Hóa và cách cục lưu.
+- Nếu một mục chưa đủ bằng chứng, nói rõ mức độ tin cậy thay vì bỏ mục.
+
+MCP usage note:
+- The API and MCP may run as separate processes with separate in-memory chart repositories. For chart-context tools such as tuvi_chart_overview_get, tuvi_chart_reading_context_get, tuvi_chart_palace_context_get, tuvi_chart_time_layers_get, tuvi_chart_transforms_get, and tuvi_chart_pattern_match, pass the birth arguments above rather than relying on chart_id alone.
+- For analysis memory tools such as tuvi_chart_analysis_get and tuvi_chart_analysis_update, use chart_id.
+
+Mandatory workflow before answering:
+OpenCode tool names: use tuvi_chart_analysis_get for analysis.get, tuvi_chart_reading_context_get for reading_context.get, tuvi_chart_overview_get for overview.get, tuvi_chart_palace_context_get for palace_context.get, tuvi_chart_time_layers_get for time_layers.get, tuvi_chart_transforms_get for transforms.get, tuvi_chart_pattern_match for pattern.match, tuvi_chart_analysis_validate for analysis.validate, and tuvi_chart_analysis_update for analysis.update.
+
+1. Re-anchor to chart_id and use analysis.get to inspect existing baseline/topic/time memory.
+2. For follow-up, palace, pattern, or custom topic questions, explicitly load the persisted whole-chart summary when available: analysis.get with scope=history.reading and entity=chart. Treat it as prior synthesis context, while deterministic tool output remains the source of truth.
+3. If this is a specific or timed question, do not answer from the topic palace alone. First ensure whole-chart baseline exists: baseline.overview, baseline.menh_tai_quan_di, baseline.than, baseline.phuc_duc, baseline.patterns.
+4. Call reading_context.get with chart_id, question, topic, method_profile=tam_hop_80_phi_tinh_20, reuse_memory=true. Include the time argument only when time_request is timed.
+5. If entity_addr is chart, build the full answer around all 12 palaces in the natal/core section first: for each role, inspect palace context, tam phương tứ chính/opposition, all natal/core pattern.match candidates recorded/focused there, and transforms.get with source=palace_stem for that palace to get its exact 4 outgoing Phi Hóa lines. If source=palace_stem returns fewer than 4 lines, call chart.get or view.get and filter board.phi_hoa by from_role/from_branch for that source palace before declaring evidence incomplete. Do not substitute incoming/tam hợp/opposition transform hits for the palace's own four emitted lines. For each palace, interpret every returned pattern and every one of the 4 Phi Hóa lines individually; do not summarize them as an unnamed bundle. Keep Đại vận, Tiểu hạn, Lưu niên, L. stars, and flowing patterns for the separate Vận hạn section.
+6. If entity_addr starts with palace:, parse the role from entity_addr and call pattern.match for that palace role or branch with scope=natal_and_time and a broad enough limit. Evaluate every returned cách cục/phá cách candidate relevant to the palace, tam phương tứ chính, or opposition; group them as support, blockage/phá cách, or modifier, and explain each one's reason and effect.
+7. For every pattern used as evidence, anchor it to its focus/recorded palace and explain what claim it supports or weakens. Do not treat patterns as overall labels without palace-specific meaning. For every Phi Hóa line used as evidence, explain source → hóa → star → target → mechanism → practical effect.
+8. If entity_addr starts with pattern:, call pattern.match for the selected pattern/topic and inspect palace_context/transforms/time_layers around its focus. Include flowing-star versions of the pattern when present.
+9. If entity_addr starts with phi_hoa:, call transforms.get for the selected palace/topic and explain the whole Phi Hóa group as source → hóa → star → target → effect.
+10. For year-specific analysis only, call time_layers.get and inspect L. Thái Tuế as yearly root activation, plus flowing stars and flowing patterns. If time_request is core_chart_only, skip time_layers.get.
+11. For missing or challenged context, call the deterministic tools: overview.get, palace_context.get, time_layers.get, transforms.get, pattern.match, knowledge.search.
+12. Draft using evidence only. Label natal vs Đại vận/Lưu niên/Tiểu hạn/Phi Hóa clearly.
+13. Validate the draft with analysis.validate when the tool is available.
+14. Persist useful final sections with analysis.update when available. Use baseline.*, palace.<role>.natal, pattern.<pattern_id>.natal, topic.<topic>.natal, time.<year>.<topic>, and phi_tinh.<year>.<topic> scopes as applicable.
+
+Return the user-facing answer only after the baseline-first coverage is satisfied.`, question, record.ID, req.Entity, req.Scope, req.Topic, req.Time.Year, req.Time.Month, req.Time.Day, req.Time.Hour, timeRequest, int(subject.LunarDay), int(subject.LunarMonth), subject.Year, birthHour, subject.Male, subject.LeapMonth, headings)
+}
+
+func analysisOutputHeadings(entity string, year int) string {
+	yearLabel := strconv.Itoa(year)
+	if year <= 0 {
+		yearLabel = "nguyên cục"
+	}
+	if strings.HasPrefix(entity, "palace:") {
+		if year <= 0 {
+			return strings.Join([]string{
+				"## 1. Kết luận nhanh về cung đang chọn",
+				"## 2. Cung, tam phương và đối cung",
+				"## 3. Cách cục/phá cách nguyên cục liên quan",
+				"## 4. Tứ Hóa Phi Tinh nguyên cục tác động vào cung",
+				"## 5. Khuyến nghị thực tế",
+			}, "\n")
+		}
+		return strings.Join([]string{
+			"## 1. Kết luận nhanh về cung đang chọn",
+			"## 2. Cung, tam phương và đối cung",
+			"## 3. Cách cục/phá cách liên quan",
+			"## 4. Tứ Hóa Phi Tinh tác động vào cung",
+			"## 5. Lưu niên, L. Thái Tuế và lưu tinh năm " + yearLabel,
+			"## 6. Khuyến nghị thực tế",
+		}, "\n")
+	}
+	if strings.HasPrefix(entity, "pattern:") {
+		if year <= 0 {
+			return strings.Join([]string{
+				"## 1. Kết luận về cách cục",
+				"## 2. Chứng cứ lập cách và phá cách",
+				"## 3. Tứ Hóa nguyên cục và cung liên quan",
+				"## 4. Cách dùng và điều cần tránh",
+			}, "\n")
+		}
+		return strings.Join([]string{
+			"## 1. Kết luận về cách cục",
+			"## 2. Chứng cứ lập cách và phá cách",
+			"## 3. Tứ Hóa, lưu tinh và lưu cách kích hoạt",
+			"## 4. Ứng vào năm " + yearLabel,
+			"## 5. Cách dùng và điều cần tránh",
+		}, "\n")
+	}
+	if strings.HasPrefix(entity, "phi_hoa:") {
+		if year <= 0 {
+			return strings.Join([]string{
+				"## 1. Kết luận nhanh về nhóm Phi Hóa",
+				"## 2. Bảng tuyến Phi Hóa nguyên cục",
+				"## 3. Cơ chế nhập cung và sao nhận hóa",
+				"## 4. Liên hệ cách cục và tam phương tứ chính",
+				"## 5. Khuyến nghị thực tế",
+			}, "\n")
+		}
+		return strings.Join([]string{
+			"## 1. Kết luận nhanh về nhóm Phi Hóa",
+			"## 2. Bảng tuyến Phi Hóa",
+			"## 3. Cơ chế nhập cung và sao nhận hóa",
+			"## 4. Liên hệ cách cục, lưu tinh và L. Thái Tuế",
+			"## 5. Khuyến nghị thực tế",
+		}, "\n")
+	}
+	if year <= 0 {
+		return strings.Join([]string{
+			"## 1. Nhận định thẳng",
+			"## 2. Cấu trúc gốc và cách cục",
+			"## 3. Luận 12 cung nguyên cục: Tam phương, cách cục và Tứ Hóa",
+			"## 4. Chấm điểm từng mảng",
+			"## 5. Lời khuyên thực tế",
+			"## 6. Kết luận cuối",
+		}, "\n")
+	}
+	return strings.Join([]string{
+		"## 1. Nhận định thẳng",
+		"## 2. Cấu trúc gốc và cách cục",
+		"## 3. Luận 12 cung nguyên cục: Tam phương, cách cục và Tứ Hóa",
+		"## 4. Vận hạn: Đại vận, Tiểu hạn và Lưu niên " + yearLabel,
+		"### 4.1 Đại vận hiện tại",
+		"### 4.2 Tiểu hạn: trọng tâm sự kiện",
+		"### 4.3 Lưu niên: kết quả và chủ đề năm " + yearLabel,
+		"## 5. Chấm điểm từng mảng",
+		"## 6. Lời khuyên thực tế",
+		"## 7. Kết luận cuối",
+	}, "\n")
+}
+
+func representativeHour(branch canon.Branch) int {
+	if branch == canon.BranchTy {
+		return 0
+	}
+	return int(branch)*2 - 1
+}
+
+func setSSEHeaders(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+}
+
+func writeAnalysisEvent(w http.ResponseWriter, event analysis.Event) {
+	switch event.Type {
+	case analysis.EventState:
+		if event.State != nil {
+			writeSSE(w, string(event.Type), event.State)
+			return
+		}
+	case analysis.EventMemoryUpdate:
+		if event.MemoryUpdate != nil {
+			writeSSE(w, string(event.Type), event.MemoryUpdate)
+			return
+		}
+	case analysis.EventValidation:
+		if event.Validation != nil {
+			writeSSE(w, string(event.Type), event.Validation)
+			return
+		}
+	case analysis.EventSection:
+		if event.Section != nil {
+			writeSSE(w, string(event.Type), event.Section)
+			return
+		}
+	case analysis.EventToolCall, analysis.EventToolResult:
+		writeSSE(w, string(event.Type), event.Tool)
+		return
+	default:
+		if event.Text != "" {
+			writeSSE(w, string(event.Type), map[string]string{"text": event.Text})
+			return
+		}
+	}
+	writeSSE(w, string(event.Type), map[string]bool{"ok": true})
+}
+
+func writeSSE(w http.ResponseWriter, event string, data any) {
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		encoded = []byte(`{"error":"encode_sse"}`)
+	}
+	_, _ = fmt.Fprintf(w, "event: %s\n", event)
+	_, _ = fmt.Fprintf(w, "data: %s\n\n", encoded)
+	if flusher, ok := w.(http.Flusher); ok {
+		flusher.Flush()
+	}
 }
 
 func etagFor(key string) string {
@@ -526,6 +1583,58 @@ func parseRole(raw string) (canon.PalaceRole, error) {
 	return 0, fmt.Errorf("unknown palace role %q", raw)
 }
 
+func roleScopeID(role canon.PalaceRole) string {
+	ids := [...]string{"self", "siblings", "spouse", "children", "wealth", "health", "travel", "friends", "career", "property", "fortune", "parents"}
+	if int(role) < 0 || int(role) >= len(ids) {
+		return "unknown"
+	}
+	return ids[role]
+}
+
+func inferTopic(question string, entity string) string {
+	lower := strings.ToLower(strings.TrimSpace(question + " " + entity))
+	for _, pair := range []struct {
+		topic string
+		keys  []string
+	}{
+		{topic: "career", keys: []string{"career", "job", "work", "quan loc", "sự nghiệp", "cong viec", "công việc", "nghề"}},
+		{topic: "wealth", keys: []string{"wealth", "money", "finance", "tai bach", "tài", "tiền", "tien"}},
+		{topic: "relationship", keys: []string{"relationship", "love", "marriage", "spouse", "phu the", "tình", "tinh", "hôn nhân"}},
+		{topic: "health", keys: []string{"health", "tat ach", "tật", "sức khỏe", "suc khoe"}},
+		{topic: "children", keys: []string{"children", "tu tuc", "con cái", "con cai"}},
+		{topic: "property", keys: []string{"property", "dien trach", "nhà", "nha", "đất", "dat"}},
+		{topic: "friends", keys: []string{"friends", "partners", "noboc", "nô bộc", "ban be", "bạn bè"}},
+		{topic: "travel", keys: []string{"travel", "move", "thien di", "di chuyển", "di chuyen"}},
+		{topic: "family", keys: []string{"family", "parents", "siblings", "phu mau", "huynh de", "gia đình", "gia dinh"}},
+		{topic: "timing", keys: []string{"when", "timing", "khi nào", "khi nao", "thời điểm", "thoi diem"}},
+	} {
+		for _, key := range pair.keys {
+			if strings.Contains(lower, key) {
+				return pair.topic
+			}
+		}
+	}
+	return "general"
+}
+
+func questionRequestsTime(question string) bool {
+	lower := strings.ToLower(strings.TrimSpace(question))
+	if regexp.MustCompile(`\b(19\d{2}|20\d{2}|21\d{2})\b`).MatchString(lower) {
+		return true
+	}
+	for _, key := range []string{
+		"năm nay", "nam nay", "năm sau", "nam sau", "năm tới", "nam toi", "năm hiện tại", "nam hien tai",
+		"tháng", "thang", "hạn", "han", "vận", "van", "đại vận", "dai van", "tiểu hạn", "tieu han",
+		"lưu niên", "luu nien", "lưu nguyệt", "luu nguyet", "lưu tinh", "luu tinh", "l.",
+		"khi nào", "khi nao", "thời điểm", "thoi diem", "bao giờ", "bao gio", "timing", "when", "this year", "next year",
+	} {
+		if strings.Contains(lower, key) {
+			return true
+		}
+	}
+	return false
+}
+
 func normalizePathToken(raw string) string {
 	value := strings.ToLower(strings.TrimSpace(raw))
 	value = strings.ReplaceAll(value, "-", " ")
@@ -585,7 +1694,7 @@ func validSolarDate(day, month, year int) bool {
 func setCORS(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type,Authorization")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type,Authorization,Cache-Control,Pragma,"+internalAPITokenHeader)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

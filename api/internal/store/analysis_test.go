@@ -1,0 +1,133 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"tuvi/internal/core/project"
+)
+
+func TestMemoryAnalysisRepositoryUpsertGetAndSignature(t *testing.T) {
+	ctx := context.Background()
+	repo := NewMemoryAnalysisRepository()
+	input := AnalysisInput{
+		ChartID:    "chart-a",
+		EntityAddr: "palace:self",
+		Scope:      "palace",
+		Time:       project.TimeCoord{Year: 2026, Month: 4},
+		Locale:     "vi",
+		Model:      "openai/gpt-5",
+		Title:      "Cung Mệnh",
+		Markdown:   "Mệnh có Sát Phá Tham.",
+		Refs:       []AnalysisRef{{Kind: "palace", ID: "self"}, {Kind: "pattern", ID: "sat_pha_tham"}},
+		Trace:      json.RawMessage(`{"session_id":"sess_1"}`),
+		Status:     AnalysisStatusFinal,
+	}
+
+	signature := AnalysisSignature(AnalysisSignatureInput{
+		ChartID:       input.ChartID,
+		EntityAddr:    input.EntityAddr,
+		Scope:         input.Scope,
+		Time:          input.Time,
+		Locale:        input.Locale,
+		ConventionRev: "cohoc_vn_reference",
+		EngineVersion: "m4-test",
+		PromptVersion: "m4-test",
+		Model:         input.Model,
+		GraphHash:     "graph-a",
+	})
+	require.NotEmpty(t, signature)
+	input.Signature = signature
+
+	created, err := repo.UpsertAnalysis(ctx, input)
+	require.NoError(t, err)
+	require.Equal(t, signature, created.Signature)
+	require.Equal(t, input.Markdown, created.Markdown)
+	require.Equal(t, input.Refs, created.Refs)
+	require.JSONEq(t, string(input.Trace), string(created.Trace))
+	require.Equal(t, AnalysisStatusFinal, created.Status)
+	require.False(t, created.CreatedAt.IsZero())
+	require.False(t, created.UpdatedAt.IsZero())
+
+	input.Markdown = "Updated analysis."
+	input.Status = AnalysisStatusDraft
+	updated, err := repo.UpsertAnalysis(ctx, input)
+	require.NoError(t, err)
+	require.Equal(t, created.Signature, updated.Signature)
+	require.Equal(t, created.CreatedAt, updated.CreatedAt)
+	require.Equal(t, "Updated analysis.", updated.Markdown)
+	require.Equal(t, AnalysisStatusDraft, updated.Status)
+
+	bySignature, ok, err := repo.GetAnalysisBySignature(ctx, signature)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, updated.Markdown, bySignature.Markdown)
+
+	sections, err := repo.GetAnalysis(ctx, AnalysisQuery{
+		ChartID:    "chart-a",
+		EntityAddr: "palace:self",
+		Scope:      "palace",
+		Time:       project.TimeCoord{Year: 2026, Month: 4},
+	})
+	require.NoError(t, err)
+	require.Len(t, sections, 1)
+	require.Equal(t, updated.Signature, sections[0].Signature)
+}
+
+func TestAnalysisSignatureIsStableAndScopeSensitive(t *testing.T) {
+	base := AnalysisSignatureInput{
+		ChartID:       "chart-a",
+		EntityAddr:    "palace:self",
+		Scope:         "palace",
+		Time:          project.TimeCoord{Year: 2026},
+		Locale:        "vi",
+		ConventionRev: "cohoc_vn_reference",
+		EngineVersion: "engine-a",
+		PromptVersion: "prompt-a",
+		Model:         "model-a",
+		GraphHash:     "graph-a",
+	}
+
+	require.Equal(t, AnalysisSignature(base), AnalysisSignature(base))
+	changed := base
+	changed.EntityAddr = "palace:wealth"
+	require.NotEqual(t, AnalysisSignature(base), AnalysisSignature(changed))
+}
+
+func TestNormalizeAnalysisInputRemovesNULBytes(t *testing.T) {
+	input := AnalysisInput{
+		Signature:  " sig\x00 ",
+		ChartID:    " chart\x00-a ",
+		EntityAddr: " palace\x00:self ",
+		Scope:      " palace\x00 ",
+		Locale:     " vi\x00 ",
+		Model:      " model\x00-a ",
+		Title:      "Cung\x00 Mệnh",
+		Markdown:   "Mệnh có\x00 Sát Phá Tham.",
+		Refs:       []AnalysisRef{{Kind: "pa\x00lace", ID: "sel\x00f"}},
+		Trace:      json.RawMessage(`{"source":"a\u0000b","items":["x\u0000y"]}`),
+		Status:     " final\x00 ",
+	}
+
+	normalized, err := normalizeAnalysisInput(input)
+	require.NoError(t, err)
+	require.Equal(t, "sig", normalized.Signature)
+	require.Equal(t, "chart-a", normalized.ChartID)
+	require.Equal(t, "palace:self", normalized.EntityAddr)
+	require.Equal(t, "palace", normalized.Scope)
+	require.Equal(t, "vi", normalized.Locale)
+	require.Equal(t, "model-a", normalized.Model)
+	require.Equal(t, "Cung Mệnh", normalized.Title)
+	require.Equal(t, "Mệnh có Sát Phá Tham.", normalized.Markdown)
+	require.Equal(t, []AnalysisRef{{Kind: "palace", ID: "self"}}, normalized.Refs)
+	require.Equal(t, AnalysisStatusFinal, normalized.Status)
+	require.NotContains(t, string(normalized.Trace), "\x00")
+	require.JSONEq(t, `{"items":["xy"],"source":"ab"}`, string(normalized.Trace))
+}
+
+func TestPostgresAnalysisRepositorySatisfiesContract(t *testing.T) {
+	var _ AnalysisRepository = (*PostgresAnalysisRepository)(nil)
+}

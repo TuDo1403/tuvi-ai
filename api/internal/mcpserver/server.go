@@ -8,21 +8,44 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
+	"tuvi/internal/analysis"
 	"tuvi/internal/board"
 	"tuvi/internal/core/ansao"
+	"tuvi/internal/core/calendar"
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/chart"
 	"tuvi/internal/core/convention"
 	"tuvi/internal/core/lexicon"
+	"tuvi/internal/core/pattern"
+	"tuvi/internal/core/project"
+	"tuvi/internal/store"
 )
 
 // Server owns the convention used by all MCP tools.
 type Server struct {
-	conv convention.Convention
+	conv                  convention.Convention
+	chartRepo             store.ChartRepository
+	analysisRepo          store.AnalysisRepository
+	analysisWritesEnabled bool
+	knowledgeRoot         string
+	cache                 *store.NatalCache
+}
+
+// Options configures optional MCP integrations.
+type Options struct {
+	ChartRepository       store.ChartRepository
+	AnalysisRepository    store.AnalysisRepository
+	AnalysisWritesEnabled bool
+	KnowledgeRoot         string
+	Cache                 *store.NatalCache
 }
 
 // Tool is the tools/list description shape used by MCP clients.
@@ -52,29 +75,337 @@ type ChartPayload struct {
 
 // PalacePayload is returned by palace.get.
 type PalacePayload struct {
-	ID     string        `json:"id"`
-	Role   string        `json:"role"`
-	Branch string        `json:"branch"`
-	Cell   board.CellDTO `json:"cell"`
+	ID       string        `json:"id"`
+	RoleID   string        `json:"role_id"`
+	Role     string        `json:"role"`
+	BranchID string        `json:"branch_id"`
+	Branch   string        `json:"branch"`
+	Cell     board.CellDTO `json:"cell"`
 }
 
 // ViewingSetPayload is returned by viewing_set.get.
+type ViewingMemberDTO struct {
+	Relation string        `json:"relation"`
+	RoleID   string        `json:"role_id"`
+	Role     string        `json:"role"`
+	BranchID string        `json:"branch_id"`
+	Branch   string        `json:"branch"`
+	Cell     board.CellDTO `json:"cell"`
+}
+
 type ViewingSetPayload struct {
-	ID       string          `json:"id"`
-	Role     string          `json:"role"`
-	Branch   string          `json:"branch"`
-	Branches []string        `json:"branches"`
-	Cells    []board.CellDTO `json:"cells"`
+	ID       string             `json:"id"`
+	RoleID   string             `json:"role_id"`
+	Role     string             `json:"role"`
+	BranchID string             `json:"branch_id"`
+	Branch   string             `json:"branch"`
+	Members  []ViewingMemberDTO `json:"members"`
+	Branches []string           `json:"branches,omitempty"`
+	Cells    []board.CellDTO    `json:"cells,omitempty"`
+}
+
+type BranchRefDTO struct {
+	BranchID string `json:"branch_id"`
+	Branch   string `json:"branch"`
 }
 
 // RelationsPayload is returned by relations.get.
 type RelationsPayload struct {
-	ID         string   `json:"id"`
-	Branch     string   `json:"branch"`
-	Opposition string   `json:"opposition"`
-	Triad      []string `json:"triad"`
-	Harmony    string   `json:"harmony"`
-	Flanking   []string `json:"flanking"`
+	ID         string         `json:"id"`
+	BranchID   string         `json:"branch_id"`
+	Branch     string         `json:"branch"`
+	Opposition BranchRefDTO   `json:"opposition"`
+	Triad      []BranchRefDTO `json:"triad"`
+	Harmony    BranchRefDTO   `json:"harmony"`
+	Flanking   []BranchRefDTO `json:"flanking"`
+}
+
+// ViewPayload is returned by view.get.
+type ViewPayload struct {
+	ID    string    `json:"id"`
+	Board board.DTO `json:"board"`
+}
+
+// GraphPayload is returned by graph.get.
+type GraphPayload struct {
+	ID    string         `json:"id"`
+	Graph board.GraphDTO `json:"graph"`
+}
+
+// NodePayload is returned by node.get.
+type NodePayload struct {
+	ID    string               `json:"id"`
+	Node  board.GraphNodeDTO   `json:"node"`
+	Edges []board.GraphEdgeDTO `json:"edges"`
+}
+
+// EntitySearchPayload is returned by entity.search.
+type EntitySearchPayload struct {
+	Query   string               `json:"query"`
+	Results []EntitySearchResult `json:"results"`
+}
+
+// EntitySearchResult describes one graph entity match.
+type EntitySearchResult struct {
+	NodeID string `json:"node_id"`
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Reason string `json:"reason"`
+}
+
+// PlacementExplainPayload is returned by placement.explain.
+type PlacementExplainPayload struct {
+	ID   string             `json:"id"`
+	Node board.GraphNodeDTO `json:"node"`
+	Text string             `json:"text"`
+}
+
+// KnowledgeSearchPayload is returned by knowledge.search.
+type KnowledgeSearchPayload struct {
+	Query   string            `json:"query"`
+	Results []KnowledgeResult `json:"results"`
+}
+
+// KnowledgeResult is one deterministic local knowledge hit.
+type KnowledgeResult struct {
+	Source  string `json:"source"`
+	Snippet string `json:"snippet"`
+}
+
+type PalaceRefDTO struct {
+	RoleID   string `json:"role_id"`
+	Role     string `json:"role"`
+	BranchID string `json:"branch_id"`
+	Branch   string `json:"branch"`
+}
+
+type EvidenceDTO struct {
+	EvidenceID string `json:"evidence_id"`
+	Layer      string `json:"layer"`
+	RoleID     string `json:"role_id,omitempty"`
+	BranchID   string `json:"branch_id,omitempty"`
+	Kind       string `json:"kind"`
+}
+
+type OverviewCenterDTO struct {
+	BuildHash      string `json:"build_hash"`
+	SubjectSummary string `json:"subject_summary"`
+	AmDuong        string `json:"am_duong"`
+	Cuc            string `json:"cuc"`
+	MenhChu        string `json:"menh_chu"`
+	ThanChu        string `json:"than_chu"`
+	YearCanChi     string `json:"year_can_chi"`
+}
+
+type OverviewCoreSetsDTO struct {
+	MenhTaiQuanDi map[string]PalaceRefDTO `json:"menh_tai_quan_di"`
+	Than          PalaceRefDTO            `json:"than"`
+	Fortune       PalaceRefDTO            `json:"fortune"`
+}
+
+type PalaceCountDTO struct {
+	PalaceRefDTO
+	Count int `json:"count"`
+}
+
+type OverviewGlobalFlagsDTO struct {
+	TuanTriet             []PalaceRefDTO   `json:"tuan_triet"`
+	MajorStarDistribution []PalaceCountDTO `json:"major_star_distribution"`
+	BeneficConcentration  []PalaceCountDTO `json:"benefic_concentration"`
+	MaleficConcentration  []PalaceCountDTO `json:"malefic_concentration"`
+	TransformDistribution []PalaceCountDTO `json:"transform_distribution"`
+	EmptyMajorStarPalaces []PalaceRefDTO   `json:"empty_major_star_palaces"`
+	NotableMarkers        []string         `json:"notable_markers"`
+}
+
+type OverviewPayload struct {
+	ID            string                  `json:"id"`
+	Convention    string                  `json:"convention"`
+	EngineVersion string                  `json:"engine_version"`
+	Center        OverviewCenterDTO       `json:"center"`
+	BodySeat      PalaceRefDTO            `json:"body_seat"`
+	RoleIndex     map[string]PalaceRefDTO `json:"role_index"`
+	CoreSets      OverviewCoreSetsDTO     `json:"core_sets"`
+	GlobalFlags   OverviewGlobalFlagsDTO  `json:"global_flags"`
+	Evidence      []EvidenceDTO           `json:"evidence"`
+}
+
+type PalaceFocusDTO struct {
+	Cell       board.CellDTO     `json:"cell"`
+	Placements []board.StarDTO   `json:"placements"`
+	Markers    []board.MarkerDTO `json:"markers"`
+}
+
+type ViewingSetContextDTO struct {
+	Members []ViewingMemberDTO `json:"members"`
+}
+
+type PalaceContextPayload struct {
+	ID         string                        `json:"id"`
+	Selector   PalaceRefDTO                  `json:"selector"`
+	Focus      PalaceFocusDTO                `json:"focus"`
+	ViewingSet ViewingSetContextDTO          `json:"viewing_set"`
+	Flanking   []ViewingMemberDTO            `json:"flanking"`
+	Harmony    ViewingMemberDTO              `json:"harmony"`
+	Transforms map[string][]TransformLineDTO `json:"transforms"`
+	Patterns   []any                         `json:"patterns"`
+	Evidence   []EvidenceDTO                 `json:"evidence"`
+}
+
+type LunarYearDTO struct {
+	Stem     string `json:"stem"`
+	Branch   string `json:"branch"`
+	StemID   string `json:"stem_id"`
+	BranchID string `json:"branch_id"`
+}
+
+type TimeInfoDTO struct {
+	Year      int          `json:"year"`
+	Age       int          `json:"age"`
+	LunarYear LunarYearDTO `json:"lunar_year"`
+}
+
+type AgeRangeDTO struct {
+	From int `json:"from"`
+	To   int `json:"to"`
+}
+
+type CyclePalaceDTO struct {
+	Kind     string        `json:"kind"`
+	AgeRange AgeRangeDTO   `json:"age_range,omitempty"`
+	RoleID   string        `json:"role_id"`
+	Role     string        `json:"role"`
+	BranchID string        `json:"branch_id"`
+	Branch   string        `json:"branch"`
+	StemID   string        `json:"stem_id,omitempty"`
+	Stem     string        `json:"stem,omitempty"`
+	Cell     board.CellDTO `json:"cell"`
+}
+
+type AnnualLayerDTO struct {
+	Kind                string           `json:"kind"`
+	YearMenh            CyclePalaceDTO   `json:"year_menh"`
+	ThaiTue             CyclePalaceDTO   `json:"thai_tue"`
+	FlowingStarsSummary []map[string]any `json:"flowing_stars_summary"`
+}
+
+type TimeLayersPayload struct {
+	ID         string         `json:"id"`
+	Time       TimeInfoDTO    `json:"time"`
+	MajorCycle CyclePalaceDTO `json:"major_cycle"`
+	Annual     AnnualLayerDTO `json:"annual"`
+	Minor      CyclePalaceDTO `json:"minor"`
+	Evidence   []EvidenceDTO  `json:"evidence"`
+}
+
+type TransformLineDTO struct {
+	EvidenceID      string       `json:"evidence_id"`
+	SourceLayer     string       `json:"source_layer"`
+	SourceStemID    string       `json:"source_stem_id"`
+	SourceStem      string       `json:"source_stem"`
+	TransformID     string       `json:"transform_id"`
+	Transform       string       `json:"transform"`
+	StarID          string       `json:"star_id"`
+	Star            string       `json:"star"`
+	From            PalaceRefDTO `json:"from"`
+	To              PalaceRefDTO `json:"to"`
+	RelationToTopic string       `json:"relation_to_topic"`
+	EffectClass     string       `json:"effect_class"`
+	StrengthHint    string       `json:"strength_hint"`
+	Nodes           []string     `json:"nodes"`
+}
+
+type TransformSummaryDTO struct {
+	IncomingToTopic     []TransformLineDTO `json:"incoming_to_topic"`
+	OutgoingFromTopic   []TransformLineDTO `json:"outgoing_from_topic"`
+	HitsTopicViewingSet []TransformLineDTO `json:"hits_topic_viewing_set"`
+	MajorBlockers       []TransformLineDTO `json:"major_blockers"`
+	MajorSupporters     []TransformLineDTO `json:"major_supporters"`
+}
+
+type TransformsPayload struct {
+	ID      string              `json:"id"`
+	Time    map[string]any      `json:"time,omitempty"`
+	Topic   PalaceRefDTO        `json:"topic"`
+	Lines   []TransformLineDTO  `json:"lines"`
+	Summary TransformSummaryDTO `json:"summary"`
+}
+
+type ReadingRequestDTO struct {
+	Question      string `json:"question"`
+	Topic         string `json:"topic"`
+	RequestType   string `json:"request_type"`
+	MethodProfile string `json:"method_profile"`
+}
+
+type ReadingMemoryDTO struct {
+	BaselineFound  bool     `json:"baseline_found"`
+	TopicFound     bool     `json:"topic_found"`
+	TimeFound      bool     `json:"time_found"`
+	MissingContext []string `json:"missing_context"`
+	ReusedScopes   []string `json:"reused_scopes"`
+}
+
+type ReadingContextPayload struct {
+	ID                   string            `json:"id"`
+	Request              ReadingRequestDTO `json:"request"`
+	Memory               ReadingMemoryDTO  `json:"memory"`
+	Overview             map[string]any    `json:"overview"`
+	RootContext          map[string]any    `json:"root_context"`
+	TopicContext         map[string]any    `json:"topic_context"`
+	TimeContext          map[string]any    `json:"time_context"`
+	PhiTinh              map[string]any    `json:"phi_tinh"`
+	Patterns             []any             `json:"patterns"`
+	KnowledgeSuggestions []string          `json:"knowledge_suggestions"`
+	Evidence             []EvidenceDTO     `json:"evidence"`
+}
+
+type ValidationIssueDTO struct {
+	Claim   string `json:"claim,omitempty"`
+	Text    string `json:"text,omitempty"`
+	Reason  string `json:"reason,omitempty"`
+	Problem string `json:"problem,omitempty"`
+}
+
+type AnalysisValidatePayload struct {
+	Status               string               `json:"status"`
+	MissingChecks        []string             `json:"missing_checks"`
+	UnsupportedClaims    []ValidationIssueDTO `json:"unsupported_claims"`
+	LayerMixing          []ValidationIssueDTO `json:"layer_mixing"`
+	Overclaims           []ValidationIssueDTO `json:"overclaims"`
+	SuggestedCorrections []string             `json:"suggested_corrections"`
+}
+
+type PatternEvidenceDTO struct {
+	EvidenceID string `json:"evidence_id"`
+	RoleID     string `json:"role_id,omitempty"`
+	BranchID   string `json:"branch_id,omitempty"`
+	StarID     string `json:"star_id,omitempty"`
+	Layer      string `json:"layer,omitempty"`
+	Relation   string `json:"relation,omitempty"`
+	Kind       string `json:"kind,omitempty"`
+}
+
+type PatternMatchDTO struct {
+	PatternID          string               `json:"pattern_id"`
+	Name               string               `json:"name"`
+	Method             string               `json:"method"`
+	Layer              string               `json:"layer"`
+	Topic              string               `json:"topic"`
+	Strength           string               `json:"strength"`
+	SupportingEvidence []PatternEvidenceDTO `json:"supporting_evidence"`
+	BreakingEvidence   []PatternEvidenceDTO `json:"breaking_evidence"`
+	Cautions           []string             `json:"cautions"`
+}
+
+type PatternMatchPayload struct {
+	ID      string            `json:"id"`
+	Matches []PatternMatchDTO `json:"matches"`
+}
+
+// AnalysisPayload is returned by analysis.get and analysis.update.
+type AnalysisPayload struct {
+	Sections []store.AnalysisSection `json:"sections"`
 }
 
 // Request is a JSON-RPC request.
@@ -104,48 +435,197 @@ type toolCallParams struct {
 	Arguments map[string]any `json:"arguments"`
 }
 
+type messageFrame int
+
+const (
+	messageFrameLine messageFrame = iota
+	messageFrameContentLength
+)
+
 type chartArgs struct {
-	Calendar         string `json:"calendar"`
-	Day              int    `json:"day"`
-	Month            int    `json:"month"`
-	Year             int    `json:"year"`
-	Hour             int    `json:"hour"`
-	Minute           int    `json:"minute"`
-	Male             bool   `json:"male"`
-	LeapMonth        bool   `json:"leap_month"`
-	BirthDateIsSolar *bool  `json:"birth_date_solar,omitempty"`
-	Role             string `json:"role"`
-	Branch           string `json:"branch"`
-	StarID           uint16 `json:"star_id"`
+	Calendar         string    `json:"calendar"`
+	Day              int       `json:"day"`
+	Month            int       `json:"month"`
+	Year             int       `json:"year"`
+	Hour             int       `json:"hour"`
+	Minute           int       `json:"minute"`
+	Male             bool      `json:"male"`
+	LeapMonth        bool      `json:"leap_month"`
+	BirthDateIsSolar *bool     `json:"birth_date_solar,omitempty"`
+	ChartID          string    `json:"chart_id"`
+	Role             string    `json:"role"`
+	Branch           string    `json:"branch"`
+	StarID           uint16    `json:"star_id"`
+	NodeID           string    `json:"node_id"`
+	Query            string    `json:"query"`
+	Limit            int       `json:"limit"`
+	Source           string    `json:"source"`
+	Scope            string    `json:"scope"`
+	Question         string    `json:"question"`
+	Topic            string    `json:"topic"`
+	MethodProfile    string    `json:"method_profile"`
+	ReuseMemory      bool      `json:"reuse_memory"`
+	Draft            string    `json:"draft"`
+	RequiredChecks   []string  `json:"required_checks"`
+	EvidenceRefs     []string  `json:"evidence_refs"`
+	Time             *timeArgs `json:"time"`
+}
+
+type timeArgs struct {
+	Year  int `json:"year"`
+	Month int `json:"month"`
+	Day   int `json:"day"`
+	Hour  int `json:"hour"`
+}
+
+type analysisArgs struct {
+	ChartID    string              `json:"chart_id"`
+	EntityAddr string              `json:"entity_addr"`
+	Scope      string              `json:"scope"`
+	Time       *timeArgs           `json:"time"`
+	Title      string              `json:"title"`
+	Markdown   string              `json:"markdown"`
+	Status     string              `json:"status"`
+	Locale     string              `json:"locale"`
+	Model      string              `json:"model"`
+	Refs       []store.AnalysisRef `json:"refs"`
+	Trace      json.RawMessage     `json:"trace"`
 }
 
 // New creates an MCP server.
-func New(conv convention.Convention) *Server { return &Server{conv: conv} }
+func New(conv convention.Convention) *Server { return NewWithOptions(conv, Options{}) }
+
+// NewWithOptions creates an MCP server with explicit dependencies.
+func NewWithOptions(conv convention.Convention, opts Options) *Server {
+	analysisRepo := opts.AnalysisRepository
+	if analysisRepo == nil {
+		analysisRepo = store.NewMemoryAnalysisRepository()
+	}
+	cache := opts.Cache
+	if cache == nil {
+		cache = store.NewNatalCache(64)
+	}
+	knowledgeRoot := opts.KnowledgeRoot
+	if knowledgeRoot == "" {
+		knowledgeRoot = os.Getenv("TUVI_KNOWLEDGE_ROOT")
+	}
+	if knowledgeRoot == "" {
+		knowledgeRoot = filepath.Join("..", "data", "preprocessed")
+	}
+	writesEnabled := opts.AnalysisWritesEnabled || os.Getenv("TUVI_MCP_ANALYSIS_WRITES") == "1"
+	return &Server{
+		conv:                  conv,
+		chartRepo:             opts.ChartRepository,
+		analysisRepo:          analysisRepo,
+		analysisWritesEnabled: writesEnabled,
+		knowledgeRoot:         knowledgeRoot,
+		cache:                 cache,
+	}
+}
 
 // Tools returns the chart tools exposed to MCP clients.
 func (s *Server) Tools() []Tool {
+	roleEnum := []string{"self", "siblings", "spouse", "children", "wealth", "health", "travel", "friends", "career", "property", "fortune", "parents"}
+	branchEnum := []string{"ty", "suu", "dan", "mao", "thin", "ti", "ngo", "mui", "than", "dau", "tuat", "hoi"}
 	birthSchema := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"calendar": map[string]any{"type": "string", "enum": []string{"solar", "lunar"}},
-			"day":      map[string]any{"type": "integer"},
-			"month":    map[string]any{"type": "integer"},
-			"year":     map[string]any{"type": "integer"},
-			"hour":     map[string]any{"type": "integer"},
-			"minute":   map[string]any{"type": "integer"},
-			"male":     map[string]any{"type": "boolean"},
+			"calendar":         map[string]any{"type": "string", "enum": []string{"solar", "lunar"}},
+			"day":              map[string]any{"type": "integer"},
+			"month":            map[string]any{"type": "integer"},
+			"year":             map[string]any{"type": "integer"},
+			"hour":             map[string]any{"type": "integer"},
+			"minute":           map[string]any{"type": "integer"},
+			"male":             map[string]any{"type": "boolean"},
+			"leap_month":       map[string]any{"type": "boolean"},
+			"birth_date_solar": map[string]any{"type": "boolean"},
+			"chart_id":         map[string]any{"type": "string"},
 		},
-		"required": []string{"calendar", "day", "month", "year", "hour", "male"},
 	}
 	roleSchema := cloneSchema(birthSchema)
-	roleSchema["properties"].(map[string]any)["role"] = map[string]any{"type": "string"}
-
-	return []Tool{
-		{Name: "chart.get", Description: "Build a natal Tử Vi board from birth data.", InputSchema: birthSchema},
-		{Name: "palace.get", Description: "Build a chart and return one palace by role.", InputSchema: roleSchema},
-		{Name: "viewing_set.get", Description: "Return tam phương tứ chính cells for a role.", InputSchema: roleSchema},
-		{Name: "relations.get", Description: "Return opposition, triad, harmony, and flanking branches.", InputSchema: roleSchema},
+	roleProps := roleSchema["properties"].(map[string]any)
+	roleProps["role"] = map[string]any{"type": "string", "enum": roleEnum}
+	roleProps["branch"] = map[string]any{"type": "string", "enum": branchEnum}
+	timeSchema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"year":  map[string]any{"type": "integer"},
+			"month": map[string]any{"type": "integer"},
+			"day":   map[string]any{"type": "integer"},
+			"hour":  map[string]any{"type": "integer"},
+		},
 	}
+	roleProps["time"] = timeSchema
+	graphSchema := cloneSchema(birthSchema)
+	graphSchema["properties"].(map[string]any)["time"] = timeSchema
+	transformSchema := cloneSchema(roleSchema)
+	transformSchema["properties"].(map[string]any)["source"] = map[string]any{"type": "string", "enum": []string{"all", "natal", "major_cycle", "annual", "palace_stem"}}
+	patternSchema := cloneSchema(roleSchema)
+	patternSchema["properties"].(map[string]any)["scope"] = map[string]any{"type": "string", "enum": []string{"natal", "time", "natal_and_time"}}
+	patternSchema["properties"].(map[string]any)["topic"] = map[string]any{"type": "string"}
+	patternSchema["properties"].(map[string]any)["limit"] = map[string]any{"type": "integer"}
+	readingSchema := cloneSchema(transformSchema)
+	readingSchema["properties"].(map[string]any)["question"] = map[string]any{"type": "string"}
+	readingSchema["properties"].(map[string]any)["topic"] = map[string]any{"type": "string", "enum": []string{"general", "personality", "career", "wealth", "relationship", "family", "health", "children", "property", "friends", "travel", "education", "timing", "custom"}}
+	readingSchema["properties"].(map[string]any)["method_profile"] = map[string]any{"type": "string", "enum": []string{"tam_hop_80_phi_tinh_20"}}
+	readingSchema["properties"].(map[string]any)["reuse_memory"] = map[string]any{"type": "boolean"}
+	validateSchema := cloneSchema(graphSchema)
+	validateSchema["properties"].(map[string]any)["draft"] = map[string]any{"type": "string"}
+	validateSchema["properties"].(map[string]any)["method_profile"] = map[string]any{"type": "string", "enum": []string{"tam_hop_80_phi_tinh_20"}}
+	validateSchema["properties"].(map[string]any)["required_checks"] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+	validateSchema["properties"].(map[string]any)["evidence_refs"] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+	nodeSchema := cloneSchema(graphSchema)
+	nodeSchema["properties"].(map[string]any)["node_id"] = map[string]any{"type": "string"}
+	searchSchema := cloneSchema(graphSchema)
+	searchSchema["properties"].(map[string]any)["query"] = map[string]any{"type": "string"}
+	knowledgeSchema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"query": map[string]any{"type": "string"},
+			"limit": map[string]any{"type": "integer"},
+		},
+	}
+	analysisSchema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"chart_id":    map[string]any{"type": "string"},
+			"entity_addr": map[string]any{"type": "string"},
+			"scope":       map[string]any{"type": "string"},
+			"time":        timeSchema,
+			"title":       map[string]any{"type": "string"},
+			"markdown":    map[string]any{"type": "string"},
+			"status":      map[string]any{"type": "string", "enum": []string{"draft", "final"}},
+			"locale":      map[string]any{"type": "string"},
+			"model":       map[string]any{"type": "string"},
+			"refs":        map[string]any{"type": "array"},
+			"trace":       map[string]any{"type": "object"},
+		},
+	}
+
+	tools := []Tool{
+		{Name: "chart.get", Description: "Build a natal Tử Vi board from birth data.", InputSchema: birthSchema},
+		{Name: "palace.get", Description: "Build a chart and return one palace by role or branch.", InputSchema: roleSchema},
+		{Name: "viewing_set.get", Description: "Return tam phương tứ chính cells for a role or branch.", InputSchema: roleSchema},
+		{Name: "relations.get", Description: "Return opposition, triad, harmony, and flanking branches.", InputSchema: roleSchema},
+		{Name: "view.get", Description: "Return a projected board for a chart and time coordinate.", InputSchema: graphSchema},
+		{Name: "graph.get", Description: "Return the localized chart graph for a natal or projected chart.", InputSchema: graphSchema},
+		{Name: "node.get", Description: "Return one graph node and adjacent edges.", InputSchema: nodeSchema},
+		{Name: "entity.search", Description: "Search graph entities by Vietnamese or ASCII labels.", InputSchema: searchSchema},
+		{Name: "placement.explain", Description: "Return a concise explanation for a placement graph node.", InputSchema: nodeSchema},
+		{Name: "knowledge.search", Description: "Search local deterministic Tu Vi knowledge snippets.", InputSchema: knowledgeSchema},
+		{Name: "overview.get", Description: "Return deterministic whole-chart structural anchors.", InputSchema: birthSchema},
+		{Name: "palace_context.get", Description: "Return one palace with viewing-set, flank, harmony, marker, transform, and pattern context.", InputSchema: roleSchema},
+		{Name: "time_layers.get", Description: "Return the active Dai Van, Luu Nien, and Tieu Han stack for a year.", InputSchema: graphSchema},
+		{Name: "transforms.get", Description: "Return layered Tu Hoa transform lines and relation to a selected topic.", InputSchema: transformSchema},
+		{Name: "reading_context.get", Description: "Return the deterministic context bundle needed for a disciplined reading.", InputSchema: readingSchema},
+		{Name: "analysis.validate", Description: "Validate a draft reading against method and evidence requirements.", InputSchema: validateSchema},
+		{Name: "pattern.match", Description: "Return deterministic cach cuc / pha cach pattern candidates.", InputSchema: patternSchema},
+		{Name: "analysis.get", Description: "Return persisted entity-scoped analysis sections.", InputSchema: analysisSchema},
+	}
+	if s.analysisWritesEnabled {
+		tools = append(tools, Tool{Name: "analysis.update", Description: "Persist one entity-scoped analysis section.", InputSchema: analysisSchema})
+	}
+	return tools
 }
 
 // CallTool executes one named tool.
@@ -168,32 +648,74 @@ func (s *Server) CallTool(ctx context.Context, name string, args map[string]any)
 		if err != nil {
 			return errorResult(err), nil
 		}
-		role, err := parseRole(parsed.Role)
+		if t, err := timeCoordFromArgs(parsed, false); err != nil {
+			return errorResult(err), nil
+		} else if t.Year > 0 {
+			dto, err = board.BuildView(nc, t, s.conv)
+			if err != nil {
+				return errorResult(err), nil
+			}
+		}
+		branch, err := branchFromArgs(nc, parsed)
 		if err != nil {
 			return errorResult(err), nil
 		}
-		branch := nc.RoleAt[role]
 		cell := dto.Cells[branch]
-		return jsonResult(PalacePayload{ID: dto.Center.BuildHash, Role: cell.Role, Branch: cell.Branch, Cell: cell})
+		return jsonResult(PalacePayload{
+			ID:       dto.Center.BuildHash,
+			RoleID:   roleID(canon.PalaceRole(cell.RoleID)),
+			Role:     cell.Role,
+			BranchID: branchID(branch),
+			Branch:   cell.Branch,
+			Cell:     cell,
+		})
 	case "viewing_set.get":
 		nc, dto, parsed, err := s.buildBoardWithArgs(args)
 		if err != nil {
 			return errorResult(err), nil
 		}
-		role, err := parseRole(parsed.Role)
+		if t, err := timeCoordFromArgs(parsed, false); err != nil {
+			return errorResult(err), nil
+		} else if t.Year > 0 {
+			dto, err = board.BuildView(nc, t, s.conv)
+			if err != nil {
+				return errorResult(err), nil
+			}
+		}
+		branch, err := branchFromArgs(nc, parsed)
 		if err != nil {
 			return errorResult(err), nil
 		}
-		branch := nc.RoleAt[role]
 		set := chart.ViewingSet(branch)
 		cells := make([]board.CellDTO, 0, len(set))
 		branches := make([]string, 0, len(set))
+		members := make([]ViewingMemberDTO, 0, len(set))
+		relations := []string{"focus", "triad_forward", "triad_backward", "opposition"}
 		lex := lexicon.Vietnamese
-		for _, b := range set {
+		for i, b := range set {
+			cell := dto.Cells[b]
 			branches = append(branches, lex.Branch(b))
-			cells = append(cells, dto.Cells[b])
+			cells = append(cells, cell)
+			members = append(members, ViewingMemberDTO{
+				Relation: relations[i],
+				RoleID:   roleID(canon.PalaceRole(cell.RoleID)),
+				Role:     cell.Role,
+				BranchID: branchID(b),
+				Branch:   cell.Branch,
+				Cell:     cell,
+			})
 		}
-		return jsonResult(ViewingSetPayload{ID: dto.Center.BuildHash, Role: lex.Role(role), Branch: lex.Branch(branch), Branches: branches, Cells: cells})
+		focus := dto.Cells[branch]
+		return jsonResult(ViewingSetPayload{
+			ID:       dto.Center.BuildHash,
+			RoleID:   roleID(canon.PalaceRole(focus.RoleID)),
+			Role:     focus.Role,
+			BranchID: branchID(branch),
+			Branch:   focus.Branch,
+			Members:  members,
+			Branches: branches,
+			Cells:    cells,
+		})
 	case "relations.get":
 		nc, dto, parsed, err := s.buildBoardWithArgs(args)
 		if err != nil {
@@ -206,14 +728,56 @@ func (s *Server) CallTool(ctx context.Context, name string, args map[string]any)
 		triad := chart.Triad(branch)
 		left, right := chart.Flanking(branch)
 		lex := lexicon.Vietnamese
+		branchRef := func(b canon.Branch) BranchRefDTO {
+			return BranchRefDTO{BranchID: branchID(b), Branch: lex.Branch(b)}
+		}
 		return jsonResult(RelationsPayload{
 			ID:         dto.Center.BuildHash,
+			BranchID:   branchID(branch),
 			Branch:     lex.Branch(branch),
-			Opposition: lex.Branch(chart.Opposition(branch)),
-			Triad:      []string{lex.Branch(triad[0]), lex.Branch(triad[1]), lex.Branch(triad[2])},
-			Harmony:    lex.Branch(chart.Harmony(branch)),
-			Flanking:   []string{lex.Branch(left), lex.Branch(right)},
+			Opposition: branchRef(chart.Opposition(branch)),
+			Triad:      []BranchRefDTO{branchRef(triad[0]), branchRef(triad[1]), branchRef(triad[2])},
+			Harmony:    branchRef(chart.Harmony(branch)),
+			Flanking:   []BranchRefDTO{branchRef(left), branchRef(right)},
 		})
+	case "view.get":
+		id, _, dto, err := s.buildProjectedBoard(args)
+		if err != nil {
+			return errorResult(err), nil
+		}
+		return jsonResult(ViewPayload{ID: id, Board: dto})
+	case "graph.get":
+		id, graph, err := s.buildGraph(args)
+		if err != nil {
+			return errorResult(err), nil
+		}
+		return jsonResult(GraphPayload{ID: id, Graph: graph})
+	case "node.get":
+		return s.callNodeGet(args)
+	case "entity.search":
+		return s.callEntitySearch(args)
+	case "placement.explain":
+		return s.callPlacementExplain(args)
+	case "knowledge.search":
+		return s.callKnowledgeSearch(args)
+	case "overview.get":
+		return s.callOverviewGet(args)
+	case "palace_context.get":
+		return s.callPalaceContextGet(args)
+	case "time_layers.get":
+		return s.callTimeLayersGet(args)
+	case "transforms.get":
+		return s.callTransformsGet(args)
+	case "reading_context.get":
+		return s.callReadingContextGet(ctx, args)
+	case "analysis.validate":
+		return s.callAnalysisValidate(args)
+	case "pattern.match":
+		return s.callPatternMatch(args)
+	case "analysis.get":
+		return s.callAnalysisGet(ctx, args)
+	case "analysis.update":
+		return s.callAnalysisUpdate(ctx, args)
 	default:
 		return CallResult{}, fmt.Errorf("unknown tool %q", name)
 	}
@@ -224,9 +788,16 @@ func (s *Server) Handle(ctx context.Context, req Request) Response {
 	res := Response{JSONRPC: "2.0", ID: req.ID}
 	switch req.Method {
 	case "initialize":
+		protocolVersion := "2024-11-05"
+		var params struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		if len(req.Params) > 0 && json.Unmarshal(req.Params, &params) == nil && strings.TrimSpace(params.ProtocolVersion) != "" {
+			protocolVersion = strings.TrimSpace(params.ProtocolVersion)
+		}
 		res.Result = map[string]any{
-			"protocolVersion": "2024-11-05",
-			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"protocolVersion": protocolVersion,
+			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "tuvi-ai", "version": "m1"},
 		}
 	case "tools/list":
@@ -253,7 +824,7 @@ func (s *Server) Handle(ctx context.Context, req Request) Response {
 func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 	br := bufio.NewReader(r)
 	for {
-		msg, err := readMessage(br)
+		msg, frame, err := readMessage(br)
 		if err != nil {
 			if err == io.EOF {
 				return nil
@@ -264,18 +835,15 @@ func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 		if err := json.Unmarshal(msg, &req); err != nil {
 			return err
 		}
-		res := s.Handle(ctx, req)
-		if len(req.ID) == 0 && res.Error == nil {
+		if len(req.ID) == 0 {
 			continue
 		}
+		res := s.Handle(ctx, req)
 		encoded, err := json.Marshal(res)
 		if err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "Content-Length: %d\r\n\r\n", len(encoded)); err != nil {
-			return err
-		}
-		if _, err := w.Write(encoded); err != nil {
+		if err := writeMessage(w, encoded, frame); err != nil {
 			return err
 		}
 	}
@@ -291,6 +859,18 @@ func (s *Server) buildBoardWithArgs(args map[string]any) (*chart.NatalChart, boa
 	if err != nil {
 		return nil, board.DTO{}, chartArgs{}, err
 	}
+	if strings.TrimSpace(parsed.ChartID) != "" {
+		nc, err := s.natalForChartID(context.Background(), parsed.ChartID)
+		if err != nil && !hasBirthArgs(parsed) {
+			return nil, board.DTO{}, chartArgs{}, err
+		} else if err == nil {
+			dto, err := board.Build(nc, s.conv)
+			if err != nil {
+				return nil, board.DTO{}, chartArgs{}, err
+			}
+			return nc, dto, parsed, nil
+		}
+	}
 	subject, err := subjectFromArgs(parsed)
 	if err != nil {
 		return nil, board.DTO{}, chartArgs{}, err
@@ -303,7 +883,1166 @@ func (s *Server) buildBoardWithArgs(args map[string]any) (*chart.NatalChart, boa
 	if err != nil {
 		return nil, board.DTO{}, chartArgs{}, err
 	}
+	if s.cache != nil {
+		_ = s.cache.Put(dto.Center.BuildHash, nc)
+	}
 	return nc, dto, parsed, nil
+}
+
+func hasBirthArgs(args chartArgs) bool {
+	return strings.TrimSpace(args.Calendar) != "" && args.Day > 0 && args.Month > 0 && args.Year > 0 && args.Hour >= 0
+}
+
+func (s *Server) natalForChartID(ctx context.Context, chartID string) (*chart.NatalChart, error) {
+	id := strings.TrimSpace(chartID)
+	if id == "" {
+		return nil, fmt.Errorf("chart_id is required")
+	}
+	if s.cache != nil {
+		if nc, ok := s.cache.Get(id); ok {
+			return nc, nil
+		}
+	}
+	if s.chartRepo == nil {
+		return nil, fmt.Errorf("chart repository is not configured and chart %q is not in cache", id)
+	}
+	record, ok, err := s.chartRepo.GetChart(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("chart %q not found", id)
+	}
+	if record.Convention != s.conv.ID {
+		return nil, fmt.Errorf("stored convention %q does not match server convention %q", record.Convention, s.conv.ID)
+	}
+	if s.cache != nil {
+		if nc, ok := s.cache.Get(record.BuildHash); ok {
+			return nc, nil
+		}
+	}
+	nc, err := ansao.Build(record.Subject, s.conv)
+	if err != nil {
+		return nil, err
+	}
+	if s.cache != nil {
+		_ = s.cache.Put(record.BuildHash, nc)
+	}
+	return nc, nil
+}
+
+func (s *Server) buildProjectedBoard(args map[string]any) (string, *chart.NatalChart, board.DTO, error) {
+	nc, _, parsed, err := s.buildBoardWithArgs(args)
+	if err != nil {
+		return "", nil, board.DTO{}, err
+	}
+	t, err := timeCoordFromArgs(parsed, true)
+	if err != nil {
+		return "", nil, board.DTO{}, err
+	}
+	dto, err := board.BuildView(nc, t, s.conv)
+	if err != nil {
+		return "", nil, board.DTO{}, err
+	}
+	id := parsed.ChartID
+	if strings.TrimSpace(id) == "" {
+		id = dto.Center.BuildHash
+	}
+	return id, nc, dto, nil
+}
+
+func (s *Server) buildGraph(args map[string]any) (string, board.GraphDTO, error) {
+	nc, _, parsed, err := s.buildBoardWithArgs(args)
+	if err != nil {
+		return "", board.GraphDTO{}, err
+	}
+	t, err := timeCoordFromArgs(parsed, false)
+	if err != nil {
+		return "", board.GraphDTO{}, err
+	}
+	var view project.ChartView
+	if t.Year > 0 {
+		view, err = project.Project(nc, t, s.conv)
+	} else {
+		view, err = project.NatalView(nc, s.conv)
+	}
+	if err != nil {
+		return "", board.GraphDTO{}, err
+	}
+	id := parsed.ChartID
+	if strings.TrimSpace(id) == "" {
+		base, err := board.Build(nc, s.conv)
+		if err != nil {
+			return "", board.GraphDTO{}, err
+		}
+		id = base.Center.BuildHash
+	}
+	return id, board.BuildGraph(view, s.conv), nil
+}
+
+func (s *Server) callOverviewGet(args map[string]any) (CallResult, error) {
+	nc, dto, _, err := s.buildBoardWithArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	roleIndex := make(map[string]PalaceRefDTO, canon.RoleCount)
+	evidence := make([]EvidenceDTO, 0, canon.RoleCount)
+	for i := 0; i < canon.RoleCount; i++ {
+		role := canon.PalaceRole(i)
+		ref := palaceRefForRole(nc, dto, role)
+		roleIndex[ref.RoleID] = ref
+		evidence = append(evidence, EvidenceDTO{
+			EvidenceID: "overview." + ref.RoleID,
+			Layer:      "natal",
+			RoleID:     ref.RoleID,
+			BranchID:   ref.BranchID,
+			Kind:       "palace",
+		})
+	}
+
+	var bodySeat PalaceRefDTO
+	for i, cell := range dto.Cells {
+		if cell.IsBodySeat {
+			bodySeat = palaceRefFromCell(cell, canon.Branch(i))
+			break
+		}
+	}
+
+	globalFlags := OverviewGlobalFlagsDTO{
+		TuanTriet:             make([]PalaceRefDTO, 0),
+		MajorStarDistribution: make([]PalaceCountDTO, 0),
+		BeneficConcentration:  make([]PalaceCountDTO, 0),
+		MaleficConcentration:  make([]PalaceCountDTO, 0),
+		TransformDistribution: make([]PalaceCountDTO, 0),
+		EmptyMajorStarPalaces: make([]PalaceRefDTO, 0),
+		NotableMarkers:        make([]string, 0),
+	}
+	for i, cell := range dto.Cells {
+		branch := canon.Branch(i)
+		ref := palaceRefFromCell(cell, branch)
+		majorCount := 0
+		beneficCount := 0
+		maleficCount := 0
+		transformCount := 0
+		for _, star := range cell.Stars {
+			switch star.Class {
+			case "major":
+				majorCount++
+			case "benefic":
+				beneficCount++
+			case "malefic":
+				maleficCount++
+			}
+			if len(star.Transforms) > 0 {
+				transformCount += len(star.Transforms)
+			}
+		}
+		globalFlags.MajorStarDistribution = append(globalFlags.MajorStarDistribution, PalaceCountDTO{PalaceRefDTO: ref, Count: majorCount})
+		if majorCount == 0 {
+			globalFlags.EmptyMajorStarPalaces = append(globalFlags.EmptyMajorStarPalaces, ref)
+		}
+		if beneficCount > 0 {
+			globalFlags.BeneficConcentration = append(globalFlags.BeneficConcentration, PalaceCountDTO{PalaceRefDTO: ref, Count: beneficCount})
+		}
+		if maleficCount > 0 {
+			globalFlags.MaleficConcentration = append(globalFlags.MaleficConcentration, PalaceCountDTO{PalaceRefDTO: ref, Count: maleficCount})
+		}
+		if transformCount > 0 {
+			globalFlags.TransformDistribution = append(globalFlags.TransformDistribution, PalaceCountDTO{PalaceRefDTO: ref, Count: transformCount})
+		}
+		for _, marker := range cell.Markers {
+			if marker.Kind == "tuan" || marker.Kind == "triet" || marker.Kind == "Tuần" || marker.Kind == "Triệt" {
+				globalFlags.TuanTriet = append(globalFlags.TuanTriet, ref)
+			}
+			globalFlags.NotableMarkers = append(globalFlags.NotableMarkers, ref.RoleID+":"+marker.Kind)
+		}
+	}
+
+	center := dto.Center
+	payload := OverviewPayload{
+		ID:            center.BuildHash,
+		Convention:    center.Convention,
+		EngineVersion: "m4",
+		Center: OverviewCenterDTO{
+			BuildHash:      center.BuildHash,
+			SubjectSummary: fmt.Sprintf("%s lunar %02d/%02d/%04d hour %s", center.Gender, center.LunarDay, center.LunarMonth, nc.Subject.Year, center.HourBranch),
+			AmDuong:        center.Polarity,
+			Cuc:            center.Bureau,
+			YearCanChi:     strings.TrimSpace(center.YearStem + " " + center.YearBranch),
+		},
+		BodySeat:  bodySeat,
+		RoleIndex: roleIndex,
+		CoreSets: OverviewCoreSetsDTO{
+			MenhTaiQuanDi: map[string]PalaceRefDTO{
+				"self":   roleIndex["self"],
+				"wealth": roleIndex["wealth"],
+				"career": roleIndex["career"],
+				"travel": roleIndex["travel"],
+			},
+			Than:    bodySeat,
+			Fortune: roleIndex["fortune"],
+		},
+		GlobalFlags: globalFlags,
+		Evidence:    evidence,
+	}
+	return jsonResult(payload)
+}
+
+func (s *Server) callPalaceContextGet(args map[string]any) (CallResult, error) {
+	nc, dto, parsed, err := s.buildBoardWithArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	if t, err := timeCoordFromArgs(parsed, false); err != nil {
+		return errorResult(err), nil
+	} else if t.Year > 0 {
+		dto, err = board.BuildView(nc, t, s.conv)
+		if err != nil {
+			return errorResult(err), nil
+		}
+	}
+	branch, err := branchFromArgs(nc, parsed)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	focusCell := dto.Cells[branch]
+	selector := palaceRefFromCell(focusCell, branch)
+	set := chart.ViewingSet(branch)
+	members := viewingSetMembers(dto, set)
+	left, right := chart.Flanking(branch)
+	harmony := chart.Harmony(branch)
+	evidence := []EvidenceDTO{
+		{EvidenceID: "palace_context.focus", Layer: "natal", RoleID: selector.RoleID, BranchID: selector.BranchID, Kind: "palace"},
+	}
+	for _, member := range members {
+		evidence = append(evidence, EvidenceDTO{
+			EvidenceID: "palace_context.viewing_set." + member.Relation,
+			Layer:      "natal",
+			RoleID:     member.RoleID,
+			BranchID:   member.BranchID,
+			Kind:       "palace",
+		})
+	}
+	payload := PalaceContextPayload{
+		ID:       dto.Center.BuildHash,
+		Selector: selector,
+		Focus: PalaceFocusDTO{
+			Cell:       focusCell,
+			Placements: focusCell.Stars,
+			Markers:    focusCell.Markers,
+		},
+		ViewingSet: ViewingSetContextDTO{Members: members},
+		Flanking: []ViewingMemberDTO{
+			viewingMemberFromCell("left_flank", dto.Cells[left], left),
+			viewingMemberFromCell("right_flank", dto.Cells[right], right),
+		},
+		Harmony: viewingMemberFromCell("harmony", dto.Cells[harmony], harmony),
+		Transforms: map[string][]TransformLineDTO{
+			"incoming": s.palaceStemTransformLinesIncoming(nc, dto, branch),
+			"outgoing": s.palaceStemTransformLinesForSource(nc, dto, branch, branch),
+		},
+		Patterns: []any{},
+		Evidence: evidence,
+	}
+	return jsonResult(payload)
+}
+
+func (s *Server) callTimeLayersGet(args map[string]any) (CallResult, error) {
+	nc, _, parsed, err := s.buildBoardWithArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	t, err := timeCoordFromArgs(parsed, true)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	view, err := project.Project(nc, t, s.conv)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	dto, err := board.BuildView(nc, t, s.conv)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	yearStem, yearBranch := calendar.YearStemBranch(t.Year)
+	age := t.Year - nc.Subject.Year + 1
+	annual := cyclePalaceDTO("luu_nien", dto, view.Cycles.Annual)
+	thaiTue := cyclePalaceDTO("thai_tue", dto, project.CycleOverlay{Layer: canon.LayerAnnual, Palace: yearBranch, Stem: nc.Seats[yearBranch].Stem, Branch: yearBranch})
+	flowing := make([]map[string]any, 0)
+	for _, cell := range dto.Cells {
+		for _, star := range cell.Stars {
+			if star.Prefix == "" {
+				continue
+			}
+			flowing = append(flowing, map[string]any{
+				"star_id":   star.ID,
+				"star":      star.Name,
+				"prefix":    star.Prefix,
+				"role_id":   roleID(canon.PalaceRole(cell.RoleID)),
+				"branch_id": branchID(canon.Branch(cell.BranchID)),
+			})
+		}
+	}
+	payload := TimeLayersPayload{
+		ID: dto.Center.BuildHash,
+		Time: TimeInfoDTO{
+			Year: t.Year,
+			Age:  age,
+			LunarYear: LunarYearDTO{
+				Stem:     lexicon.Vietnamese.Stem(yearStem),
+				Branch:   lexicon.Vietnamese.Branch(yearBranch),
+				StemID:   stemID(yearStem),
+				BranchID: branchID(yearBranch),
+			},
+		},
+		MajorCycle: cyclePalaceDTO("dai_van", dto, view.Cycles.Major),
+		Annual: AnnualLayerDTO{
+			Kind:                "luu_nien",
+			YearMenh:            annual,
+			ThaiTue:             thaiTue,
+			FlowingStarsSummary: flowing,
+		},
+		Minor: cyclePalaceDTO("tieu_han", dto, view.Cycles.Minor),
+		Evidence: []EvidenceDTO{
+			{EvidenceID: "time.major_cycle", Layer: "major_cycle", RoleID: roleID(canon.PalaceRole(dto.Cells[view.Cycles.Major.Palace].RoleID)), BranchID: branchID(view.Cycles.Major.Palace), Kind: "cycle"},
+			{EvidenceID: "time.annual", Layer: "annual", RoleID: annual.RoleID, BranchID: annual.BranchID, Kind: "cycle"},
+			{EvidenceID: "time.minor", Layer: "minor", RoleID: roleID(canon.PalaceRole(dto.Cells[view.Cycles.Minor.Palace].RoleID)), BranchID: branchID(view.Cycles.Minor.Palace), Kind: "cycle"},
+		},
+	}
+	return jsonResult(payload)
+}
+
+func (s *Server) callTransformsGet(args map[string]any) (CallResult, error) {
+	nc, dto, parsed, err := s.buildBoardWithArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	t, err := timeCoordFromArgs(parsed, false)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	var view project.ChartView
+	if t.Year > 0 {
+		view, err = project.Project(nc, t, s.conv)
+		if err != nil {
+			return errorResult(err), nil
+		}
+		dto, err = board.BuildView(nc, t, s.conv)
+		if err != nil {
+			return errorResult(err), nil
+		}
+	}
+	topicBranch, hasTopic, err := selectedBranch(nc, parsed)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	if !hasTopic {
+		topicBranch = nc.RoleAt[canon.RoleSelf]
+	}
+	topic := palaceRefFromCell(dto.Cells[topicBranch], topicBranch)
+	source := strings.TrimSpace(parsed.Source)
+	if source == "" {
+		source = "all"
+	}
+	allow := func(layer string) bool {
+		switch source {
+		case "all":
+			return true
+		case "natal", "major_cycle", "annual", "palace_stem":
+			return source == layer
+		default:
+			return false
+		}
+	}
+	if source != "all" && source != "natal" && source != "major_cycle" && source != "annual" && source != "palace_stem" {
+		return errorResult(fmt.Errorf("unknown transform source %q", parsed.Source)), nil
+	}
+
+	lines := make([]TransformLineDTO, 0, 12)
+	if allow("natal") {
+		lines = append(lines, s.transformLinesForGroup(dto, canon.LayerNatal, nc.Subject.YearStem, nc.Subject.YearBranch, ansao.NatalTuHoa(nc.Subject.YearStem), topicBranch)...)
+	}
+	if allow("palace_stem") {
+		lines = append(lines, s.palaceStemTransformLinesForSource(nc, dto, topicBranch, topicBranch)...)
+	}
+	if t.Year > 0 && allow("major_cycle") {
+		lines = append(lines, s.transformLinesForGroup(dto, canon.LayerMajorCycle, view.Cycles.Major.Stem, view.Cycles.Major.Palace, ansao.MajorCycleTuHoa(view.Cycles.Major.Stem), topicBranch)...)
+	}
+	if t.Year > 0 && allow("annual") {
+		yearStem, yearBranch := calendar.YearStemBranch(t.Year)
+		lines = append(lines, s.transformLinesForGroup(dto, canon.LayerAnnual, yearStem, yearBranch, ansao.AnnualTuHoa(t.Year), topicBranch)...)
+	}
+
+	summary := TransformSummaryDTO{
+		IncomingToTopic:     []TransformLineDTO{},
+		OutgoingFromTopic:   []TransformLineDTO{},
+		HitsTopicViewingSet: []TransformLineDTO{},
+		MajorBlockers:       []TransformLineDTO{},
+		MajorSupporters:     []TransformLineDTO{},
+	}
+	for _, line := range lines {
+		if line.RelationToTopic == "focus" {
+			summary.IncomingToTopic = append(summary.IncomingToTopic, line)
+		}
+		if line.From.BranchID == topic.BranchID {
+			summary.OutgoingFromTopic = append(summary.OutgoingFromTopic, line)
+		}
+		if line.RelationToTopic == "focus" || line.RelationToTopic == "triad" || line.RelationToTopic == "opposition" {
+			summary.HitsTopicViewingSet = append(summary.HitsTopicViewingSet, line)
+		}
+		if line.TransformID == "ky" {
+			summary.MajorBlockers = append(summary.MajorBlockers, line)
+		} else {
+			summary.MajorSupporters = append(summary.MajorSupporters, line)
+		}
+	}
+	payload := TransformsPayload{
+		ID:      dto.Center.BuildHash,
+		Topic:   topic,
+		Lines:   lines,
+		Summary: summary,
+	}
+	if t.Year > 0 {
+		payload.Time = map[string]any{"year": t.Year}
+	}
+	return jsonResult(payload)
+}
+
+func (s *Server) callReadingContextGet(ctx context.Context, args map[string]any) (CallResult, error) {
+	parsed, err := decodeChartArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	t, err := timeCoordFromArgs(parsed, false)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	methodProfile := strings.TrimSpace(parsed.MethodProfile)
+	if methodProfile == "" {
+		methodProfile = "tam_hop_80_phi_tinh_20"
+	}
+	topic := strings.TrimSpace(parsed.Topic)
+	if topic == "" {
+		topic = "general"
+	}
+
+	overviewResult, err := s.callOverviewGet(args)
+	if err != nil {
+		return CallResult{}, err
+	}
+	var overview OverviewPayload
+	if err := decodeResultPayload(overviewResult, &overview); err != nil {
+		return errorResult(err), nil
+	}
+	overviewMap := map[string]any{}
+	if err := decodeResultPayload(overviewResult, &overviewMap); err != nil {
+		return errorResult(err), nil
+	}
+	chartID := strings.TrimSpace(parsed.ChartID)
+	if chartID == "" {
+		chartID = overview.ID
+	}
+
+	reusedScopes := []string{}
+	if parsed.ReuseMemory && s.analysisRepo != nil && chartID != "" {
+		sections, err := s.analysisRepo.GetAnalysis(ctx, store.AnalysisQuery{ChartID: chartID})
+		if err != nil {
+			return errorResult(err), nil
+		}
+		for _, section := range sections {
+			reusedScopes = append(reusedScopes, section.Scope)
+		}
+	}
+	hasScope := func(scope string) bool {
+		for _, got := range reusedScopes {
+			if got == scope {
+				return true
+			}
+		}
+		return false
+	}
+	memory := ReadingMemoryDTO{
+		BaselineFound:  hasScope("baseline.overview"),
+		TopicFound:     topic != "general" && hasScope("topic."+topic+".natal"),
+		TimeFound:      t.Year > 0 && (hasScope(fmt.Sprintf("time.%d.stack", t.Year)) || hasScope(fmt.Sprintf("time.%d", t.Year))),
+		MissingContext: []string{},
+		ReusedScopes:   reusedScopes,
+	}
+	if !memory.BaselineFound {
+		memory.MissingContext = append(memory.MissingContext, "baseline.overview")
+	}
+	if topic != "general" && !memory.TopicFound {
+		memory.MissingContext = append(memory.MissingContext, "topic."+topic+".natal")
+	}
+	if t.Year > 0 && !memory.TimeFound {
+		memory.MissingContext = append(memory.MissingContext, fmt.Sprintf("time.%d.stack", t.Year))
+		memory.MissingContext = append(memory.MissingContext, fmt.Sprintf("phi_tinh.%d.%s", t.Year, topic))
+	}
+
+	rootContext := map[string]any{
+		"menh_tai_quan_di": overview.CoreSets.MenhTaiQuanDi,
+		"than":             overview.CoreSets.Than,
+		"phuc_duc":         overview.CoreSets.Fortune,
+	}
+	topicContext := map[string]any{}
+	contextArgs := cloneArgs(args)
+	if role, ok := roleForTopic(topic); ok {
+		contextArgs["role"] = roleID(role)
+	}
+	if topic != "general" {
+		palaceResult, err := s.callPalaceContextGet(contextArgs)
+		if err != nil {
+			return CallResult{}, err
+		}
+		if err := decodeResultPayload(palaceResult, &topicContext); err != nil {
+			return errorResult(err), nil
+		}
+	}
+	timeContext := map[string]any{}
+	if t.Year > 0 {
+		timeResult, err := s.callTimeLayersGet(contextArgs)
+		if err != nil {
+			return CallResult{}, err
+		}
+		if err := decodeResultPayload(timeResult, &timeContext); err != nil {
+			return errorResult(err), nil
+		}
+	}
+	phiTinh := map[string]any{"natal": []any{}, "major_cycle": []any{}, "annual": []any{}}
+	transformResult, err := s.callTransformsGet(contextArgs)
+	if err != nil {
+		return CallResult{}, err
+	}
+	var transforms TransformsPayload
+	if err := decodeResultPayload(transformResult, &transforms); err != nil {
+		return errorResult(err), nil
+	}
+	for _, line := range transforms.Lines {
+		switch line.SourceLayer {
+		case "natal":
+			phiTinh["natal"] = append(phiTinh["natal"].([]any), line)
+		case "major_cycle":
+			phiTinh["major_cycle"] = append(phiTinh["major_cycle"].([]any), line)
+		case "annual":
+			phiTinh["annual"] = append(phiTinh["annual"].([]any), line)
+		}
+	}
+	knowledgeSuggestions := []string{"Tam Hợp Mệnh Tài Quan"}
+	if topic != "general" {
+		knowledgeSuggestions = append(knowledgeSuggestions, topic+" palace context")
+	}
+	if t.Year > 0 {
+		knowledgeSuggestions = append(knowledgeSuggestions, fmt.Sprintf("annual %d Tứ Hóa", t.Year))
+	}
+	payload := ReadingContextPayload{
+		ID: chartID,
+		Request: ReadingRequestDTO{
+			Question:      parsed.Question,
+			Topic:         topic,
+			RequestType:   classifyReadingRequest(topic, t, parsed.Question),
+			MethodProfile: methodProfile,
+		},
+		Memory:               memory,
+		Overview:             overviewMap,
+		RootContext:          rootContext,
+		TopicContext:         topicContext,
+		TimeContext:          timeContext,
+		PhiTinh:              phiTinh,
+		Patterns:             []any{},
+		KnowledgeSuggestions: knowledgeSuggestions,
+		Evidence:             append([]EvidenceDTO{{EvidenceID: "reading_context", Layer: "natal", Kind: "bundle"}}, overview.Evidence...),
+	}
+	return jsonResult(payload)
+}
+
+func (s *Server) callAnalysisValidate(args map[string]any) (CallResult, error) {
+	parsed, err := decodeChartArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	evidence := map[string]bool{}
+	for _, ref := range parsed.EvidenceRefs {
+		evidence[strings.TrimSpace(ref)] = true
+	}
+	missing := []string{}
+	for _, check := range parsed.RequiredChecks {
+		check = strings.TrimSpace(check)
+		if check == "" {
+			continue
+		}
+		if !evidence[check] {
+			missing = append(missing, check)
+		}
+	}
+	draft := strings.TrimSpace(parsed.Draft)
+	lower := strings.ToLower(draft)
+	layerMixing := []ValidationIssueDTO{}
+	if strings.Contains(lower, "natal") && (strings.Contains(lower, "lưu niên") || strings.Contains(lower, "luu nien") || strings.Contains(lower, "annual")) {
+		layerMixing = append(layerMixing, ValidationIssueDTO{Text: draft, Problem: "Time-layer term described as natal."})
+	}
+	overclaims := []ValidationIssueDTO{}
+	for _, token := range []string{"guarantee", "guarantees", "definitely", "certainly", "disaster", "fatal", "will happen"} {
+		if strings.Contains(lower, token) {
+			overclaims = append(overclaims, ValidationIssueDTO{Text: draft, Problem: "Absolute or fatalistic wording."})
+			break
+		}
+	}
+	unsupported := []ValidationIssueDTO{}
+	if len(parsed.EvidenceRefs) == 0 && draft != "" {
+		unsupported = append(unsupported, ValidationIssueDTO{Claim: draft, Reason: "No evidence references were provided."})
+	}
+	suggestions := []string{}
+	if len(missing) > 0 {
+		suggestions = append(suggestions, "Add evidence for required checks before finalizing.")
+	}
+	if len(layerMixing) > 0 {
+		suggestions = append(suggestions, "Separate natal structure from time activation labels.")
+	}
+	if len(overclaims) > 0 {
+		suggestions = append(suggestions, "Use probabilistic language and avoid deterministic claims.")
+	}
+	status := "pass"
+	if len(missing) > 0 || len(layerMixing) > 0 || len(overclaims) > 0 || len(unsupported) > 0 {
+		status = "fail"
+	}
+	return jsonResult(AnalysisValidatePayload{
+		Status:               status,
+		MissingChecks:        missing,
+		UnsupportedClaims:    unsupported,
+		LayerMixing:          layerMixing,
+		Overclaims:           overclaims,
+		SuggestedCorrections: suggestions,
+	})
+}
+
+func (s *Server) callPatternMatch(args map[string]any) (CallResult, error) {
+	nc, dto, parsed, err := s.buildBoardWithArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	t, err := timeCoordFromArgs(parsed, false)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	scope := strings.TrimSpace(parsed.Scope)
+	if scope == "" {
+		scope = "natal"
+	}
+	if scope != "natal" && scope != "time" && scope != "natal_and_time" {
+		return errorResult(fmt.Errorf("unknown pattern scope %q", parsed.Scope)), nil
+	}
+	var view project.ChartView
+	layer := "natal"
+	if t.Year > 0 && scope != "natal" {
+		view, err = project.Project(nc, t, s.conv)
+		if err != nil {
+			return errorResult(err), nil
+		}
+		dto, err = board.BuildView(nc, t, s.conv)
+		if err != nil {
+			return errorResult(err), nil
+		}
+		layer = scope
+	} else {
+		view, err = project.NatalView(nc, s.conv)
+		if err != nil {
+			return errorResult(err), nil
+		}
+	}
+	limit := parsed.Limit
+	if limit <= 0 {
+		limit = 20
+	}
+	topic := strings.TrimSpace(parsed.Topic)
+	if topic == "" {
+		topic = "general"
+	}
+	matches := pattern.Detect(view)
+	out := make([]PatternMatchDTO, 0, len(matches))
+	for _, match := range matches {
+		if len(out) >= limit {
+			break
+		}
+		support := make([]PatternEvidenceDTO, 0, len(match.Branches)+len(match.Placements))
+		relation := pattern.RelationKey(match.Relation)
+		for _, branch := range match.Branches {
+			cell := dto.Cells[branch]
+			support = append(support, PatternEvidenceDTO{
+				EvidenceID: "pattern." + string(match.ID) + ".branch." + branchID(branch),
+				RoleID:     roleID(canon.PalaceRole(cell.RoleID)),
+				BranchID:   branchID(branch),
+				Relation:   relation,
+				Kind:       "palace",
+			})
+		}
+		for _, placementIndex := range match.Placements {
+			if placementIndex < 0 || placementIndex >= len(view.Effective) {
+				continue
+			}
+			placement := view.Effective[placementIndex]
+			cell := dto.Cells[placement.At]
+			support = append(support, PatternEvidenceDTO{
+				EvidenceID: "pattern." + string(match.ID) + ".placement." + strconv.Itoa(placementIndex),
+				RoleID:     roleID(canon.PalaceRole(cell.RoleID)),
+				BranchID:   branchID(placement.At),
+				StarID:     fmt.Sprintf("star:%d", placement.ID),
+				Layer:      sourceLayerID(placement.Source.Layer),
+				Relation:   relation,
+				Kind:       "star",
+			})
+		}
+		if len(support) == 0 {
+			continue
+		}
+		strength := "medium"
+		if len(support) >= 4 {
+			strength = "strong"
+		}
+		out = append(out, PatternMatchDTO{
+			PatternID:          string(match.ID),
+			Name:               match.Name,
+			Method:             "tam_hop",
+			Layer:              layer,
+			Topic:              topic,
+			Strength:           strength,
+			SupportingEvidence: support,
+			BreakingEvidence:   []PatternEvidenceDTO{},
+			Cautions:           []string{"Requires checking Mệnh and tam phương before applying."},
+		})
+	}
+	id := strings.TrimSpace(parsed.ChartID)
+	if id == "" {
+		id = dto.Center.BuildHash
+	}
+	return jsonResult(PatternMatchPayload{ID: id, Matches: out})
+}
+
+func (s *Server) palaceStemTransformLinesForSource(nc *chart.NatalChart, dto board.DTO, sourceBranch canon.Branch, topicBranch canon.Branch) []TransformLineDTO {
+	lines := make([]TransformLineDTO, 0, canon.TransformCount)
+	for _, flight := range dto.PhiHoa {
+		if canon.Branch(flight.FromBranchID) != sourceBranch {
+			continue
+		}
+		line, ok := s.palaceStemTransformLine(nc, dto, flight, topicBranch)
+		if ok {
+			lines = append(lines, line)
+		}
+	}
+	sort.SliceStable(lines, func(i, j int) bool {
+		return transformOrder(lines[i].TransformID) < transformOrder(lines[j].TransformID)
+	})
+	return lines
+}
+
+func (s *Server) palaceStemTransformLinesIncoming(nc *chart.NatalChart, dto board.DTO, targetBranch canon.Branch) []TransformLineDTO {
+	lines := make([]TransformLineDTO, 0, canon.BranchCount)
+	for _, flight := range dto.PhiHoa {
+		if canon.Branch(flight.ToBranchID) != targetBranch {
+			continue
+		}
+		line, ok := s.palaceStemTransformLine(nc, dto, flight, targetBranch)
+		if ok {
+			lines = append(lines, line)
+		}
+	}
+	sort.SliceStable(lines, func(i, j int) bool {
+		if lines[i].From.BranchID == lines[j].From.BranchID {
+			return transformOrder(lines[i].TransformID) < transformOrder(lines[j].TransformID)
+		}
+		return lines[i].From.BranchID < lines[j].From.BranchID
+	})
+	return lines
+}
+
+func (s *Server) palaceStemTransformLine(nc *chart.NatalChart, dto board.DTO, flight board.PhiHoaDTO, topicBranch canon.Branch) (TransformLineDTO, bool) {
+	fromBranch := canon.Branch(flight.FromBranchID)
+	toBranch := canon.Branch(flight.ToBranchID)
+	if int(fromBranch) < 0 || int(fromBranch) >= len(dto.Cells) || int(toBranch) < 0 || int(toBranch) >= len(dto.Cells) {
+		return TransformLineDTO{}, false
+	}
+	transform := canon.Transform(flight.TransformID)
+	relation := relationToTopic(toBranch, topicBranch)
+	strength := "weak"
+	if relation == "focus" || relation == "triad" || relation == "opposition" {
+		strength = "strong"
+	} else if relation == "flanking" || relation == "harmony" {
+		strength = "medium"
+	}
+	starRef := strconv.Itoa(int(flight.StarID))
+	nodes := []string{}
+	if star, _, ok := starDTOForID(dto, canon.StarID(flight.StarID)); ok {
+		if star.ID != "" {
+			starRef = star.ID
+			nodes = append(nodes, star.ID)
+		}
+	}
+	sourceStem := nc.Seats[fromBranch].Stem
+	transformKey := transformID(transform)
+	return TransformLineDTO{
+		EvidenceID:      "transform.palace_stem." + branchID(fromBranch) + "." + stemID(sourceStem) + "." + starRef + "." + transformKey,
+		SourceLayer:     "palace_stem",
+		SourceStemID:    stemID(sourceStem),
+		SourceStem:      lexicon.Vietnamese.Stem(sourceStem),
+		TransformID:     transformKey,
+		Transform:       flight.Transform,
+		StarID:          starRef,
+		Star:            flight.Star,
+		From:            palaceRefFromCell(dto.Cells[fromBranch], fromBranch),
+		To:              palaceRefFromCell(dto.Cells[toBranch], toBranch),
+		RelationToTopic: relation,
+		EffectClass:     transformEffectClass(transform),
+		StrengthHint:    strength,
+		Nodes:           nodes,
+	}, true
+}
+
+func (s *Server) transformLinesForGroup(dto board.DTO, layer canon.SourceLayer, sourceStem canon.Stem, sourceBranch canon.Branch, transforms []chart.StarTransform, topicBranch canon.Branch) []TransformLineDTO {
+	layerID := sourceLayerID(layer)
+	from := palaceRefFromCell(dto.Cells[sourceBranch], sourceBranch)
+	lines := make([]TransformLineDTO, 0, len(transforms))
+	for _, starTransform := range transforms {
+		star, targetBranch, ok := starDTOForID(dto, starTransform.Star)
+		if !ok {
+			continue
+		}
+		for transform := canon.TransformLoc; transform < canon.TransformCount; transform++ {
+			if !starTransform.Bits.Has(layer, transform) {
+				continue
+			}
+			relation := relationToTopic(targetBranch, topicBranch)
+			strength := "weak"
+			if relation == "focus" || relation == "triad" || relation == "opposition" {
+				strength = "strong"
+			} else if relation == "flanking" || relation == "harmony" {
+				strength = "medium"
+			}
+			starID := star.ID
+			if starID == "" {
+				starID = strconv.Itoa(int(starTransform.Star))
+			}
+			starName := star.Name
+			if starName == "" {
+				starName = lexicon.Vietnamese.Star(s.conv.Registry, starTransform.Star)
+			}
+			line := TransformLineDTO{
+				EvidenceID:      "transform." + layerID + "." + stemID(sourceStem) + "." + starID + "." + transformID(transform),
+				SourceLayer:     layerID,
+				SourceStemID:    stemID(sourceStem),
+				SourceStem:      lexicon.Vietnamese.Stem(sourceStem),
+				TransformID:     transformID(transform),
+				Transform:       lexicon.Vietnamese.Transform(transform),
+				StarID:          starID,
+				Star:            starName,
+				From:            from,
+				To:              palaceRefFromCell(dto.Cells[targetBranch], targetBranch),
+				RelationToTopic: relation,
+				EffectClass:     transformEffectClass(transform),
+				StrengthHint:    strength,
+				Nodes:           []string{star.ID},
+			}
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+func timeCoordFromArgs(args chartArgs, required bool) (project.TimeCoord, error) {
+	if args.Time == nil {
+		if required {
+			return project.TimeCoord{}, fmt.Errorf("time.year is required")
+		}
+		return project.TimeCoord{}, nil
+	}
+	t := project.TimeCoord{Year: args.Time.Year}
+	if required && t.Year <= 0 {
+		return project.TimeCoord{}, fmt.Errorf("time.year is required")
+	}
+	if t.Year < 0 {
+		return project.TimeCoord{}, fmt.Errorf("time.year must be positive")
+	}
+	if args.Time.Month < 0 || args.Time.Month > 12 {
+		return project.TimeCoord{}, fmt.Errorf("time.month must be between 1 and 12")
+	}
+	if args.Time.Day < 0 || args.Time.Day > 31 {
+		return project.TimeCoord{}, fmt.Errorf("time.day must be between 1 and 31")
+	}
+	if args.Time.Hour < 0 || args.Time.Hour > 23 {
+		return project.TimeCoord{}, fmt.Errorf("time.hour must be between 0 and 23")
+	}
+	t.Month = uint8(args.Time.Month)
+	t.Day = uint8(args.Time.Day)
+	t.Hour = uint8(args.Time.Hour)
+	return t, nil
+}
+
+func (s *Server) callNodeGet(args map[string]any) (CallResult, error) {
+	parsed, err := decodeChartArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	nodeID := strings.TrimSpace(parsed.NodeID)
+	if nodeID == "" {
+		return errorResult(fmt.Errorf("node_id is required")), nil
+	}
+	id, graph, err := s.buildGraph(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	for _, node := range graph.Nodes {
+		if node.ID != nodeID {
+			continue
+		}
+		edges := make([]board.GraphEdgeDTO, 0)
+		for _, edge := range graph.Edges {
+			if edge.From == nodeID || edge.To == nodeID {
+				edges = append(edges, edge)
+			}
+		}
+		return jsonResult(NodePayload{ID: id, Node: node, Edges: edges})
+	}
+	return errorResult(fmt.Errorf("node %q not found", nodeID)), nil
+}
+
+func (s *Server) callEntitySearch(args map[string]any) (CallResult, error) {
+	parsed, err := decodeChartArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	query := normalizeSearch(parsed.Query)
+	if query == "" {
+		return errorResult(fmt.Errorf("query is required")), nil
+	}
+	_, graph, err := s.buildGraph(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	limit := parsed.Limit
+	if limit <= 0 {
+		limit = 10
+	}
+	results := []EntitySearchResult{}
+	for _, node := range graph.Nodes {
+		haystack := normalizeSearch(strings.Join([]string{
+			node.ID,
+			node.Kind,
+			node.Label,
+			node.Branch,
+			node.Role,
+			node.Star,
+			node.Pattern,
+			node.PatternNarrative,
+		}, " "))
+		if !strings.Contains(haystack, query) {
+			continue
+		}
+		results = append(results, EntitySearchResult{NodeID: node.ID, Kind: node.Kind, Label: node.Label, Reason: "label"})
+		if len(results) >= limit {
+			break
+		}
+	}
+	return jsonResult(EntitySearchPayload{Query: parsed.Query, Results: results})
+}
+
+func (s *Server) callPlacementExplain(args map[string]any) (CallResult, error) {
+	parsed, err := decodeChartArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	nodeID := strings.TrimSpace(parsed.NodeID)
+	if nodeID == "" {
+		return errorResult(fmt.Errorf("node_id is required")), nil
+	}
+	_, graph, err := s.buildGraph(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	for _, node := range graph.Nodes {
+		if node.ID != nodeID {
+			continue
+		}
+		if node.Kind != "placement" {
+			return errorResult(fmt.Errorf("node %q is not a placement", nodeID)), nil
+		}
+		parts := []string{node.Star}
+		if node.Branch != "" {
+			parts = append(parts, "an tại cung "+node.Branch)
+		}
+		if node.Layer != "" {
+			parts = append(parts, "thuộc lớp "+node.Layer)
+		}
+		if node.Transform != "" {
+			parts = append(parts, "mang "+node.Transform)
+		}
+		return jsonResult(PlacementExplainPayload{ID: nodeID, Node: node, Text: strings.Join(parts, ", ") + "."})
+	}
+	return errorResult(fmt.Errorf("node %q not found", nodeID)), nil
+}
+
+func (s *Server) callKnowledgeSearch(args map[string]any) (CallResult, error) {
+	parsed, err := decodeChartArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	query := normalizeSearch(parsed.Query)
+	if query == "" {
+		return errorResult(fmt.Errorf("query is required")), nil
+	}
+	limit := parsed.Limit
+	if limit <= 0 {
+		limit = 5
+	}
+	results := []KnowledgeResult{}
+	err = filepath.WalkDir(s.knowledgeRoot, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ".txt") {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil
+		}
+		rel, err := filepath.Rel(s.knowledgeRoot, path)
+		if err != nil {
+			rel = d.Name()
+		}
+		haystack := normalizeSearch(rel + " " + string(data))
+		if !strings.Contains(haystack, query) {
+			return nil
+		}
+		results = append(results, KnowledgeResult{Source: filepath.ToSlash(rel), Snippet: snippet(string(data))})
+		return nil
+	})
+	if err != nil {
+		return errorResult(err), nil
+	}
+	sort.Slice(results, func(i, j int) bool { return results[i].Source < results[j].Source })
+	if len(results) > limit {
+		results = results[:limit]
+	}
+	return jsonResult(KnowledgeSearchPayload{Query: parsed.Query, Results: results})
+}
+
+func (s *Server) callAnalysisGet(ctx context.Context, args map[string]any) (CallResult, error) {
+	parsed, err := decodeAnalysisArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	sections, err := s.analysisRepo.GetAnalysis(ctx, store.AnalysisQuery{
+		ChartID:    parsed.ChartID,
+		EntityAddr: parsed.EntityAddr,
+		Scope:      parsed.Scope,
+		Time:       timeCoordFromAnalysisArgs(parsed),
+	})
+	if err != nil {
+		return errorResult(err), nil
+	}
+	return jsonResult(AnalysisPayload{Sections: sections})
+}
+
+func (s *Server) callAnalysisUpdate(ctx context.Context, args map[string]any) (CallResult, error) {
+	if !s.analysisWritesEnabled {
+		return errorResult(fmt.Errorf("analysis.update is disabled")), nil
+	}
+	parsed, err := decodeAnalysisArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	input := store.AnalysisInput{
+		ChartID:    parsed.ChartID,
+		EntityAddr: parsed.EntityAddr,
+		Scope:      parsed.Scope,
+		Time:       timeCoordFromAnalysisArgs(parsed),
+		Locale:     parsed.Locale,
+		Model:      parsed.Model,
+		Title:      parsed.Title,
+		Markdown:   parsed.Markdown,
+		Refs:       parsed.Refs,
+		Trace:      parsed.Trace,
+		Status:     parsed.Status,
+	}
+	input.Signature = analysisSignature(input, s.conv.ID)
+	section, err := s.analysisRepo.UpsertAnalysis(ctx, input)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	return jsonResult(AnalysisPayload{Sections: []store.AnalysisSection{section}})
+}
+
+func decodeAnalysisArgs(args map[string]any) (analysisArgs, error) {
+	data, err := json.Marshal(args)
+	if err != nil {
+		return analysisArgs{}, err
+	}
+	var parsed analysisArgs
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return analysisArgs{}, err
+	}
+	return parsed, nil
+}
+
+func timeCoordFromAnalysisArgs(args analysisArgs) project.TimeCoord {
+	if args.Time == nil {
+		return project.TimeCoord{}
+	}
+	return project.TimeCoord{
+		Year:  args.Time.Year,
+		Month: uint8(args.Time.Month),
+		Day:   uint8(args.Time.Day),
+		Hour:  uint8(args.Time.Hour),
+	}
+}
+
+func analysisSignature(input store.AnalysisInput, convention canon.ConventionID) string {
+	return store.AnalysisSignature(store.AnalysisSignatureInput{
+		ChartID:       input.ChartID,
+		EntityAddr:    input.EntityAddr,
+		Scope:         input.Scope,
+		Time:          input.Time,
+		Locale:        input.Locale,
+		ConventionRev: string(convention),
+		EngineVersion: "m4",
+		PromptVersion: analysis.SystemPromptVersion,
+		Model:         input.Model,
+	})
+}
+
+func normalizeSearch(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	var b strings.Builder
+	for _, r := range value {
+		switch r {
+		case 'à', 'á', 'ạ', 'ả', 'ã', 'â', 'ầ', 'ấ', 'ậ', 'ẩ', 'ẫ', 'ă', 'ằ', 'ắ', 'ặ', 'ẳ', 'ẵ':
+			r = 'a'
+		case 'è', 'é', 'ẹ', 'ẻ', 'ẽ', 'ê', 'ề', 'ế', 'ệ', 'ể', 'ễ':
+			r = 'e'
+		case 'ì', 'í', 'ị', 'ỉ', 'ĩ':
+			r = 'i'
+		case 'ò', 'ó', 'ọ', 'ỏ', 'õ', 'ô', 'ồ', 'ố', 'ộ', 'ổ', 'ỗ', 'ơ', 'ờ', 'ớ', 'ợ', 'ở', 'ỡ':
+			r = 'o'
+		case 'ù', 'ú', 'ụ', 'ủ', 'ũ', 'ư', 'ừ', 'ứ', 'ự', 'ử', 'ữ':
+			r = 'u'
+		case 'ỳ', 'ý', 'ỵ', 'ỷ', 'ỹ':
+			r = 'y'
+		case 'đ':
+			r = 'd'
+		}
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+			continue
+		}
+		b.WriteByte(' ')
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+func snippet(text string) string {
+	text = strings.Join(strings.Fields(text), " ")
+	if len(text) <= 220 {
+		return text
+	}
+	return text[:220]
 }
 
 func decodeChartArgs(args map[string]any) (chartArgs, error) {
@@ -362,6 +2101,181 @@ func validSolarDate(day, month, year int) bool {
 	return t.Year() == year && int(t.Month()) == month && t.Day() == day
 }
 
+func roleID(role canon.PalaceRole) string {
+	ids := [...]string{"self", "siblings", "spouse", "children", "wealth", "health", "travel", "friends", "career", "property", "fortune", "parents"}
+	if int(role) < 0 || int(role) >= len(ids) {
+		return ""
+	}
+	return ids[role]
+}
+
+func branchID(branch canon.Branch) string {
+	ids := [...]string{"ty", "suu", "dan", "mao", "thin", "ti", "ngo", "mui", "than", "dau", "tuat", "hoi"}
+	if int(branch) < 0 || int(branch) >= len(ids) {
+		return ""
+	}
+	return ids[branch]
+}
+
+func stemID(stem canon.Stem) string {
+	ids := [...]string{"giap", "at", "binh", "dinh", "mau", "ky", "canh", "tan", "nham", "quy"}
+	if int(stem) < 0 || int(stem) >= len(ids) {
+		return ""
+	}
+	return ids[stem]
+}
+
+func palaceRefFromCell(cell board.CellDTO, branch canon.Branch) PalaceRefDTO {
+	return PalaceRefDTO{
+		RoleID:   roleID(canon.PalaceRole(cell.RoleID)),
+		Role:     cell.Role,
+		BranchID: branchID(branch),
+		Branch:   cell.Branch,
+	}
+}
+
+func palaceRefForRole(nc *chart.NatalChart, dto board.DTO, role canon.PalaceRole) PalaceRefDTO {
+	branch := nc.RoleAt[role]
+	return palaceRefFromCell(dto.Cells[branch], branch)
+}
+
+func viewingMemberFromCell(relation string, cell board.CellDTO, branch canon.Branch) ViewingMemberDTO {
+	return ViewingMemberDTO{
+		Relation: relation,
+		RoleID:   roleID(canon.PalaceRole(cell.RoleID)),
+		Role:     cell.Role,
+		BranchID: branchID(branch),
+		Branch:   cell.Branch,
+		Cell:     cell,
+	}
+}
+
+func viewingSetMembers(dto board.DTO, set [4]canon.Branch) []ViewingMemberDTO {
+	relations := []string{"focus", "triad_forward", "triad_backward", "opposition"}
+	members := make([]ViewingMemberDTO, 0, len(set))
+	for i, branch := range set {
+		members = append(members, viewingMemberFromCell(relations[i], dto.Cells[branch], branch))
+	}
+	return members
+}
+
+func cyclePalaceDTO(kind string, dto board.DTO, cycle project.CycleOverlay) CyclePalaceDTO {
+	cell := dto.Cells[cycle.Palace]
+	start := int(cell.MajorAge)
+	out := CyclePalaceDTO{
+		Kind:     kind,
+		RoleID:   roleID(canon.PalaceRole(cell.RoleID)),
+		Role:     cell.Role,
+		BranchID: branchID(cycle.Palace),
+		Branch:   cell.Branch,
+		StemID:   stemID(cycle.Stem),
+		Stem:     lexicon.Vietnamese.Stem(cycle.Stem),
+		Cell:     cell,
+	}
+	if kind == "dai_van" && start > 0 {
+		out.AgeRange = AgeRangeDTO{From: start, To: start + 9}
+	}
+	return out
+}
+
+func sourceLayerID(layer canon.SourceLayer) string {
+	switch layer {
+	case canon.LayerNatal:
+		return "natal"
+	case canon.LayerMajorCycle:
+		return "major_cycle"
+	case canon.LayerAnnual:
+		return "annual"
+	case canon.LayerMonthly:
+		return "monthly"
+	case canon.LayerDaily:
+		return "daily"
+	case canon.LayerHourly:
+		return "hourly"
+	case canon.LayerMinorCycle:
+		return "minor_cycle"
+	default:
+		return "unknown"
+	}
+}
+
+func transformID(transform canon.Transform) string {
+	switch transform {
+	case canon.TransformLoc:
+		return "loc"
+	case canon.TransformQuyen:
+		return "quyen"
+	case canon.TransformKhoa:
+		return "khoa"
+	case canon.TransformKy:
+		return "ky"
+	default:
+		return "unknown"
+	}
+}
+
+func transformOrder(id string) int {
+	switch id {
+	case "loc":
+		return 0
+	case "quyen":
+		return 1
+	case "khoa":
+		return 2
+	case "ky":
+		return 3
+	default:
+		return 99
+	}
+}
+
+func transformEffectClass(transform canon.Transform) string {
+	switch transform {
+	case canon.TransformLoc:
+		return "opportunity"
+	case canon.TransformQuyen:
+		return "authority"
+	case canon.TransformKhoa:
+		return "reputation"
+	case canon.TransformKy:
+		return "blockage"
+	default:
+		return "mixed"
+	}
+}
+
+func relationToTopic(target canon.Branch, topic canon.Branch) string {
+	if target == topic {
+		return "focus"
+	}
+	triad := chart.Triad(topic)
+	if target == triad[1] || target == triad[2] {
+		return "triad"
+	}
+	if target == chart.Opposition(topic) {
+		return "opposition"
+	}
+	left, right := chart.Flanking(topic)
+	if target == left || target == right {
+		return "flanking"
+	}
+	if target == chart.Harmony(topic) {
+		return "harmony"
+	}
+	return "unrelated"
+}
+
+func starDTOForID(dto board.DTO, starID canon.StarID) (board.StarDTO, canon.Branch, bool) {
+	for i, cell := range dto.Cells {
+		for _, star := range cell.Stars {
+			if canon.StarID(star.StarID) == starID {
+				return star, canon.Branch(i), true
+			}
+		}
+	}
+	return board.StarDTO{}, 0, false
+}
+
 func parseRole(value string) (canon.PalaceRole, error) {
 	key := strings.ToLower(strings.TrimSpace(value))
 	if key == "" {
@@ -397,15 +2311,85 @@ func parseRole(value string) (canon.PalaceRole, error) {
 	}
 }
 
-func branchFromArgs(nc *chart.NatalChart, args chartArgs) (canon.Branch, error) {
-	if args.Branch != "" {
-		return parseBranch(args.Branch)
+func parseRoleStrict(value string) (canon.PalaceRole, error) {
+	if strings.TrimSpace(value) == "" {
+		return 0, fmt.Errorf("role is required")
 	}
-	role, err := parseRole(args.Role)
+	return parseRole(value)
+}
+
+func selectedBranch(nc *chart.NatalChart, args chartArgs) (canon.Branch, bool, error) {
+	if strings.TrimSpace(args.Branch) != "" {
+		branch, err := parseBranch(args.Branch)
+		return branch, true, err
+	}
+	if strings.TrimSpace(args.Role) != "" {
+		role, err := parseRoleStrict(args.Role)
+		if err != nil {
+			return 0, true, err
+		}
+		return nc.RoleAt[role], true, nil
+	}
+	return 0, false, nil
+}
+
+func roleForTopic(topic string) (canon.PalaceRole, bool) {
+	switch strings.ToLower(strings.TrimSpace(topic)) {
+	case "personality", "general", "self":
+		return canon.RoleSelf, true
+	case "career":
+		return canon.RoleCareer, true
+	case "wealth":
+		return canon.RoleWealth, true
+	case "relationship":
+		return canon.RoleSpouse, true
+	case "family":
+		return canon.RoleParents, true
+	case "health":
+		return canon.RoleHealth, true
+	case "children":
+		return canon.RoleChildren, true
+	case "property":
+		return canon.RoleProperty, true
+	case "friends":
+		return canon.RoleFriends, true
+	case "travel":
+		return canon.RoleTravel, true
+	case "education":
+		return canon.RoleCareer, true
+	case "timing":
+		return canon.RoleSelf, true
+	default:
+		return 0, false
+	}
+}
+
+func classifyReadingRequest(topic string, t project.TimeCoord, question string) string {
+	topic = strings.ToLower(strings.TrimSpace(topic))
+	if strings.Contains(strings.ToLower(question), "correct") || strings.Contains(strings.ToLower(question), "wrong") {
+		return "challenge"
+	}
+	if topic != "" && topic != "general" && t.Year > 0 {
+		return "timed_topic"
+	}
+	if t.Year > 0 {
+		return "timed"
+	}
+	if topic != "" && topic != "general" {
+		return "topic"
+	}
+	return "general"
+}
+
+func branchFromArgs(nc *chart.NatalChart, args chartArgs) (canon.Branch, error) {
+	branch, ok, err := selectedBranch(nc, args)
 	if err != nil {
 		return 0, err
 	}
-	return nc.RoleAt[role], nil
+	if !ok {
+		return 0, fmt.Errorf("role or branch is required")
+	}
+	return branch, nil
 }
 
 func parseBranch(value string) (canon.Branch, error) {
@@ -448,6 +2432,19 @@ func jsonResult(v any) (CallResult, error) {
 	return CallResult{Content: []Content{{Type: "text", Text: string(data)}}}, nil
 }
 
+func decodeResultPayload(result CallResult, out any) error {
+	if result.IsError {
+		if len(result.Content) > 0 {
+			return fmt.Errorf("%s", result.Content[0].Text)
+		}
+		return fmt.Errorf("tool returned an error")
+	}
+	if len(result.Content) == 0 {
+		return fmt.Errorf("tool returned no content")
+	}
+	return json.Unmarshal([]byte(result.Content[0].Text), out)
+}
+
 func errorResult(err error) CallResult {
 	return CallResult{IsError: true, Content: []Content{{Type: "text", Text: err.Error()}}}
 }
@@ -465,23 +2462,31 @@ func cloneSchema(src map[string]any) map[string]any {
 	return clone
 }
 
-func readMessage(r *bufio.Reader) ([]byte, error) {
+func cloneArgs(src map[string]any) map[string]any {
+	clone := make(map[string]any, len(src))
+	for k, v := range src {
+		clone[k] = v
+	}
+	return clone
+}
+
+func readMessage(r *bufio.Reader) ([]byte, messageFrame, error) {
 	line, err := r.ReadBytes('\n')
 	if err != nil {
-		return nil, err
+		return nil, messageFrameLine, err
 	}
 	if !bytes.HasPrefix(line, []byte("Content-Length:")) {
-		return bytes.TrimSpace(line), nil
+		return bytes.TrimSpace(line), messageFrameLine, nil
 	}
 	lengthText := strings.TrimSpace(strings.TrimPrefix(string(line), "Content-Length:"))
 	length, err := strconv.Atoi(lengthText)
 	if err != nil {
-		return nil, err
+		return nil, messageFrameContentLength, err
 	}
 	for {
 		line, err = r.ReadBytes('\n')
 		if err != nil {
-			return nil, err
+			return nil, messageFrameContentLength, err
 		}
 		if string(line) == "\r\n" || string(line) == "\n" {
 			break
@@ -489,5 +2494,20 @@ func readMessage(r *bufio.Reader) ([]byte, error) {
 	}
 	msg := make([]byte, length)
 	_, err = io.ReadFull(r, msg)
-	return msg, err
+	return msg, messageFrameContentLength, err
+}
+
+func writeMessage(w io.Writer, msg []byte, frame messageFrame) error {
+	if frame == messageFrameContentLength {
+		if _, err := fmt.Fprintf(w, "Content-Length: %d\r\n\r\n", len(msg)); err != nil {
+			return err
+		}
+		_, err := w.Write(msg)
+		return err
+	}
+	if _, err := w.Write(msg); err != nil {
+		return err
+	}
+	_, err := w.Write([]byte("\n"))
+	return err
 }

@@ -8,12 +8,19 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"tuvi/internal/analysis"
 	"tuvi/internal/board"
+	"tuvi/internal/core/canon"
 	"tuvi/internal/core/convention"
+	"tuvi/internal/core/pattern"
+	"tuvi/internal/core/project"
 	"tuvi/internal/store"
 )
 
@@ -49,6 +56,61 @@ func TestCreateAndGetChart(t *testing.T) {
 	require.NoError(t, json.NewDecoder(get.Body).Decode(&fetched))
 	require.Equal(t, created.ID, fetched.ID)
 	require.Equal(t, created.Board.Center.BuildHash, fetched.Board.Center.BuildHash)
+}
+
+func TestOptionsAllowsFrontendNoCacheHeaders(t *testing.T) {
+	srv := NewServer(convention.CohocVNReference())
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	req, err := http.NewRequest(http.MethodOptions, ts.URL+"/v1/charts", nil)
+	require.NoError(t, err)
+	req.Header.Set("Origin", "http://localhost:3939")
+	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	req.Header.Set("Access-Control-Request-Headers", "content-type,cache-control,pragma")
+
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer res.Body.Close()
+
+	require.Equal(t, http.StatusNoContent, res.StatusCode)
+	allowed := strings.ToLower(res.Header.Get("Access-Control-Allow-Headers"))
+	require.Contains(t, allowed, "content-type")
+	require.Contains(t, allowed, "cache-control")
+	require.Contains(t, allowed, "pragma")
+}
+
+func TestHandlerRequiresInternalTokenWhenConfigured(t *testing.T) {
+	t.Setenv("TUVI_INTERNAL_API_TOKEN", "secret-token")
+	srv := NewServer(convention.CohocVNReference())
+
+	unauthorized := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(unauthorized, httptest.NewRequest(http.MethodGet, "/v1/charts", nil))
+	require.Equal(t, http.StatusUnauthorized, unauthorized.Code)
+
+	health := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(health, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	require.Equal(t, http.StatusOK, health.Code)
+
+	authorized := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/v1/charts", nil)
+	req.Header.Set(internalAPITokenHeader, "secret-token")
+	srv.Handler().ServeHTTP(authorized, req)
+	require.Equal(t, http.StatusOK, authorized.Code)
+}
+
+func TestPatternMarkdownUsesPrintableRelationKey(t *testing.T) {
+	var dto board.DTO
+	dto.Cells[canon.BranchTy] = board.CellDTO{Role: "Mệnh", Branch: "Tý"}
+	text := patternMarkdown(pattern.Match{
+		ID:       pattern.ID("test_pattern"),
+		Name:     "Test Pattern",
+		Relation: pattern.RelationConjunction,
+		Branches: []canon.Branch{canon.BranchTy},
+	}, dto, convention.CohocVNReference())
+
+	require.NotContains(t, text, "\x00")
+	require.Contains(t, text, "Relation: same_palace")
 }
 
 func TestCreateChartPersistsInputsAndDedupes(t *testing.T) {
@@ -243,6 +305,323 @@ func TestGraphRouteReturnsPatternContract(t *testing.T) {
 	require.Equal(t, patternNode.PatternNarrative, repeatedPatternNode.PatternNarrative)
 }
 
+func TestAnalysisRouteReturnsPersistedSections(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	srv := NewServerWithAnalysis(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, nil)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"lunar","day":15,"month":6,"year":1990,"hour":12,"minute":0,"male":true}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	_, err := analysisRepo.UpsertAnalysis(context.Background(), store.AnalysisInput{
+		Signature:  "sig-a",
+		ChartID:    created.ID,
+		EntityAddr: "palace:self",
+		Scope:      "palace",
+		Time:       project.TimeCoord{Year: 2026},
+		Title:      "Cung Mệnh",
+		Markdown:   "Persisted analysis.",
+		Status:     store.AnalysisStatusFinal,
+	})
+	require.NoError(t, err)
+
+	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analysis?scope=palace&entity=palace:self&year=2026")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	var payload AnalysisResponse
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&payload))
+	require.Equal(t, created.ID, payload.ID)
+	require.Len(t, payload.Sections, 1)
+	require.Equal(t, "Cung Mệnh", payload.Sections[0].Title)
+	require.Equal(t, "Persisted analysis.", payload.Sections[0].Markdown)
+}
+
+func TestAnalyzeRouteStreamsPersistsAndReplaysCachedSection(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{
+		{Type: analysis.EventThinking, Text: "checking graph"},
+		{Type: analysis.EventDelta, Text: "drafting"},
+		{Type: analysis.EventSection, Section: &store.AnalysisInput{
+			Title:    "Cung Mệnh",
+			Markdown: "Generated analysis.",
+			Refs:     []store.AnalysisRef{{Kind: "palace", ID: "self"}},
+			Status:   store.AnalysisStatusFinal,
+		}},
+	}}
+	srv := NewServerWithAnalysis(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"lunar","day":15,"month":6,"year":1990,"hour":12,"minute":0,"male":true}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	url := ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=palace&entity=palace:self&year=2026"
+	first, err := http.Get(url)
+	require.NoError(t, err)
+	defer first.Body.Close()
+	require.Equal(t, http.StatusOK, first.StatusCode)
+	require.Contains(t, first.Header.Get("Content-Type"), "text/event-stream")
+	firstBody, err := io.ReadAll(first.Body)
+	require.NoError(t, err)
+	firstText := string(firstBody)
+	require.Contains(t, firstText, "event: thinking")
+	require.Contains(t, firstText, "event: section")
+	require.Contains(t, firstText, "Generated analysis.")
+	require.Equal(t, uint64(1), fake.calls.Load())
+
+	sections, err := analysisRepo.GetAnalysis(context.Background(), store.AnalysisQuery{
+		ChartID:    created.ID,
+		EntityAddr: "palace:self",
+		Scope:      "palace",
+		Time:       project.TimeCoord{Year: 2026},
+	})
+	require.NoError(t, err)
+	require.Len(t, sections, 1)
+	require.Equal(t, "Generated analysis.", sections[0].Markdown)
+
+	second, err := http.Get(url)
+	require.NoError(t, err)
+	defer second.Body.Close()
+	require.Equal(t, http.StatusOK, second.StatusCode)
+	secondBody, err := io.ReadAll(second.Body)
+	require.NoError(t, err)
+	require.Contains(t, string(secondBody), "event: section")
+	require.Contains(t, string(secondBody), "Generated analysis.")
+	require.Equal(t, uint64(1), fake.calls.Load(), "cached final section should not call analyzer again")
+}
+
+func TestParseAnalyzeQueryIgnoresIncidentalYearForCoreQuestion(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/v1/charts/id/analyze?scope=reading&entity=chart&year=2026&question=Analyze%20full%20chart", nil)
+	query, err := parseAnalyzeQuery(req)
+	require.NoError(t, err)
+	require.Equal(t, "general", query.Topic)
+	require.Zero(t, query.Time.Year)
+}
+
+func TestParseAnalyzeQueryKeepsYearForTimedQuestion(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/v1/charts/id/analyze?scope=reading&entity=chart&year=2026&question=career%20in%202026", nil)
+	query, err := parseAnalyzeQuery(req)
+	require.NoError(t, err)
+	require.Equal(t, "career", query.Topic)
+	require.Equal(t, 2026, query.Time.Year)
+}
+
+func TestAnalyzeRouteSingleFlightsIdenticalMisses(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	release := make(chan struct{})
+	fake := &fakeAnalyzer{
+		wait: release,
+		events: []analysis.Event{{Type: analysis.EventSection, Section: &store.AnalysisInput{
+			Title:    "Cung Mệnh",
+			Markdown: "Single flight analysis.",
+			Status:   store.AnalysisStatusFinal,
+		}}},
+	}
+	srv := NewServerWithAnalysis(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"lunar","day":15,"month":6,"year":1990,"hour":12,"minute":0,"male":true}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	url := ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=palace&entity=palace:self&year=2026"
+	var wg sync.WaitGroup
+	statuses := make(chan int, 2)
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			res, err := http.Get(url)
+			require.NoError(t, err)
+			defer res.Body.Close()
+			_, err = io.ReadAll(res.Body)
+			require.NoError(t, err)
+			statuses <- res.StatusCode
+		}()
+	}
+	for fake.calls.Load() == 0 {
+	}
+	close(release)
+	wg.Wait()
+	close(statuses)
+	for status := range statuses {
+		require.Equal(t, http.StatusOK, status)
+	}
+	require.Equal(t, uint64(1), fake.calls.Load())
+}
+
+func TestAnalyzeQuestionRunsBaselinePreflightBeforeAgent(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{{Type: analysis.EventDelta, Text: "Career answer."}}}
+	srv := NewServerWithAnalysis(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&topic=career&year=2026&question=How%20is%20career%20in%202026")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	text := string(body)
+	require.Contains(t, text, "event: state")
+	require.Contains(t, text, "event: memory_update")
+	require.Contains(t, text, "baseline.overview")
+	require.Contains(t, text, "palace.career.natal")
+	require.Contains(t, text, "event: validation")
+	require.Contains(t, text, "Career answer.")
+
+	fake.mu.Lock()
+	require.Len(t, fake.requests, 1)
+	require.Equal(t, "How is career in 2026", fake.requests[0].Question)
+	require.Equal(t, "career", fake.requests[0].Topic)
+	require.Contains(t, fake.requests[0].Prompt, "reading_context.get")
+	require.Contains(t, fake.requests[0].Prompt, "MCP chart birth arguments")
+	require.Contains(t, fake.requests[0].Prompt, "calendar: lunar")
+	require.Contains(t, fake.requests[0].Prompt, "birth_date_solar: false")
+	require.Contains(t, fake.requests[0].Prompt, "tuvi_chart_reading_context_get")
+	fake.mu.Unlock()
+
+	baseline, err := analysisRepo.GetAnalysis(context.Background(), store.AnalysisQuery{ChartID: created.ID, Scope: "baseline.overview", Status: store.AnalysisStatusFinal})
+	require.NoError(t, err)
+	require.NotEmpty(t, baseline)
+	career, err := analysisRepo.GetAnalysis(context.Background(), store.AnalysisQuery{ChartID: created.ID, EntityAddr: "palace:career", Scope: "palace.career.natal", Status: store.AnalysisStatusFinal})
+	require.NoError(t, err)
+	require.NotEmpty(t, career)
+	history, err := analysisRepo.GetAnalysis(context.Background(), store.AnalysisQuery{ChartID: created.ID, EntityAddr: "chart", Scope: "history.reading", Time: project.TimeCoord{Year: 2026}, Status: store.AnalysisStatusFinal})
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Equal(t, "How is career in 2026", history[0].Title)
+	require.Contains(t, history[0].Markdown, "Career answer.")
+}
+
+func TestAnalyzeQuestionPersistsSafeTrace(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{
+		{Type: analysis.EventThinking, Text: "raw chain-of-thought should not be stored"},
+		{Type: analysis.EventToolCall, Tool: &analysis.ToolEvent{
+			Name:  "tuvi_chart_transforms_get",
+			State: "running",
+			Input: json.RawMessage(`{"source":"palace_stem","role":"self","question":"abc\u0000def"}`),
+		}},
+		{Type: analysis.EventToolResult, Tool: &analysis.ToolEvent{
+			Name:   "tuvi_chart_transforms_get",
+			State:  "completed",
+			Output: json.RawMessage(`{"lines":[]}`),
+		}},
+		{Type: analysis.EventDelta, Text: "Trace answer."},
+	}}
+	srv := NewServerWithAnalysis(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&question=Trace%20test")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	_, err = io.ReadAll(res.Body)
+	require.NoError(t, err)
+
+	history, err := analysisRepo.GetAnalysis(context.Background(), store.AnalysisQuery{ChartID: created.ID, EntityAddr: "chart", Scope: "history.reading", Status: store.AnalysisStatusFinal})
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Contains(t, history[0].Markdown, "Trace answer.")
+	require.NotContains(t, string(history[0].Trace), "chain-of-thought")
+	require.NotContains(t, string(history[0].Trace), "\x00")
+
+	var trace struct {
+		Source           string                   `json:"source"`
+		PromptVersion    string                   `json:"prompt_version"`
+		Events           []map[string]interface{} `json:"events"`
+		StreamDeltaChars int                      `json:"stream_delta_chars"`
+		OutputChars      int                      `json:"output_chars"`
+	}
+	require.NoError(t, json.Unmarshal(history[0].Trace, &trace))
+	require.Equal(t, "apihttp.stream_history", trace.Source)
+	require.Equal(t, analysis.SystemPromptVersion, trace.PromptVersion)
+	require.Equal(t, len([]rune("Trace answer.")), trace.StreamDeltaChars)
+	require.Equal(t, len([]rune("Trace answer.")), trace.OutputChars)
+
+	foundCall := false
+	foundResult := false
+	for _, event := range trace.Events {
+		if event["tool"] != "tuvi_chart_transforms_get" {
+			continue
+		}
+		switch event["type"] {
+		case string(analysis.EventToolCall):
+			foundCall = true
+			input, ok := event["input"].(map[string]interface{})
+			require.True(t, ok)
+			require.Equal(t, "palace_stem", input["source"])
+			require.Equal(t, "abcdef", input["question"])
+		case string(analysis.EventToolResult):
+			foundResult = true
+			output, ok := event["output"].(map[string]interface{})
+			require.True(t, ok)
+			require.Contains(t, output, "lines")
+		}
+	}
+	require.True(t, foundCall)
+	require.True(t, foundResult)
+}
+
+func TestAnalyzeQuestionFlushesBaselineBeforeAgentCompletes(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	release := make(chan struct{})
+	fake := &fakeAnalyzer{
+		wait:   release,
+		events: []analysis.Event{{Type: analysis.EventDelta, Text: "Career answer."}},
+	}
+	srv := NewServerWithAnalysis(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	url := ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&topic=career&year=2026&question=How%20is%20career%20in%202026"
+	responses := make(chan *http.Response, 1)
+	errors := make(chan error, 1)
+	go func() {
+		res, err := http.Get(url)
+		if err != nil {
+			errors <- err
+			return
+		}
+		responses <- res
+	}()
+
+	var res *http.Response
+	select {
+	case res = <-responses:
+	case err := <-errors:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		close(release)
+		t.Fatal("question analysis did not flush baseline SSE before analyzer completed")
+	}
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	require.Contains(t, res.Header.Get("Content-Type"), "text/event-stream")
+
+	close(release)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	text := string(body)
+	require.Contains(t, text, "event: state")
+	require.Contains(t, text, "event: memory_update")
+	require.Contains(t, text, "Career answer.")
+}
+
 func TestMetricsRouteExposesCounters(t *testing.T) {
 	srv := NewServer(convention.CohocVNReference())
 	ts := httptest.NewServer(srv.Handler())
@@ -263,6 +642,37 @@ func TestMetricsRouteExposesCounters(t *testing.T) {
 	require.Contains(t, text, "tuvi_chart_create_total")
 	require.Contains(t, text, "tuvi_chart_read_total")
 	require.Contains(t, text, "tuvi_chart_view_total")
+}
+
+type fakeAnalyzer struct {
+	calls    atomic.Uint64
+	wait     <-chan struct{}
+	events   []analysis.Event
+	mu       sync.Mutex
+	requests []analysis.Request
+}
+
+func (a *fakeAnalyzer) Analyze(ctx context.Context, req analysis.Request) (<-chan analysis.Event, error) {
+	a.calls.Add(1)
+	a.mu.Lock()
+	a.requests = append(a.requests, req)
+	a.mu.Unlock()
+	out := make(chan analysis.Event)
+	go func() {
+		defer close(out)
+		if a.wait != nil {
+			select {
+			case <-a.wait:
+			case <-ctx.Done():
+				out <- analysis.Event{Type: analysis.EventError, Text: ctx.Err().Error()}
+				return
+			}
+		}
+		for _, event := range a.events {
+			out <- event
+		}
+	}()
+	return out, nil
 }
 
 func TestCreateChartRejectsInvalidInput(t *testing.T) {

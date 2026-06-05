@@ -5,10 +5,14 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tuvi/internal/analysis"
 	"tuvi/internal/apihttp"
 	"tuvi/internal/core/convention"
 	"tuvi/internal/store"
@@ -25,7 +29,9 @@ func main() {
 	}
 
 	conv := convention.CohocVNReference()
-	apiServer := apihttp.NewServer(conv)
+	chartRepo := store.ChartRepository(store.NewMemoryChartRepository())
+	analysisRepo := store.AnalysisRepository(store.NewMemoryAnalysisRepository())
+	var analyzer analysis.Analyzer
 	if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -36,10 +42,36 @@ func main() {
 		if err := pool.Ping(ctx); err != nil {
 			log.Fatalf("ping postgres: %v", err)
 		}
+		if !autoMigrateDisabled() {
+			migrationsDir := postgresMigrationsDir()
+			if err := store.MigratePostgres(ctx, pool, migrationsDir); err != nil {
+				log.Fatalf("migrate postgres: %v", err)
+			}
+			log.Printf("tuvi-ai api applied postgres migrations from %s", migrationsDir)
+		}
 		defer pool.Close()
-		apiServer = apihttp.NewServerWithStore(conv, store.NewPostgresChartRepository(pool), nil)
-		log.Print("tuvi-ai api using postgres chart store")
+		chartRepo = store.NewPostgresChartRepository(pool)
+		analysisRepo = store.NewPostgresAnalysisRepository(pool)
+		log.Print("tuvi-ai api using postgres stores")
 	}
+	opencodeProcess := startOpencodeIfRequested()
+	if opencodeProcess != nil {
+		defer func() {
+			if err := opencodeProcess.Process.Kill(); err != nil {
+				log.Printf("stop opencode: %v", err)
+			}
+		}()
+	}
+	if baseURL := strings.TrimSpace(os.Getenv("OPENCODE_BASE_URL")); baseURL != "" {
+		analyzer = analysis.NewOpencodeAnalyzer(analysis.OpencodeConfig{
+			BaseURL:  baseURL,
+			Model:    opencodeModel(),
+			Username: os.Getenv("OPENCODE_SERVER_USERNAME"),
+			Password: os.Getenv("OPENCODE_SERVER_PASSWORD"),
+		})
+		log.Printf("tuvi-ai api analysis connected to opencode at %s", baseURL)
+	}
+	apiServer := apihttp.NewServerWithAnalysis(conv, chartRepo, nil, analysisRepo, analyzer)
 	api := apiServer.Handler()
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", api)
@@ -64,4 +96,82 @@ func main() {
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func startOpencodeIfRequested() *exec.Cmd {
+	if !shouldAutostartOpencode() || strings.TrimSpace(os.Getenv("OPENCODE_BASE_URL")) != "" {
+		return nil
+	}
+	port := 4096
+	if raw := strings.TrimSpace(os.Getenv("OPENCODE_PORT")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			log.Fatalf("invalid OPENCODE_PORT %q", raw)
+		}
+		port = parsed
+	}
+	cmd := exec.Command("opencode", "serve", "--hostname", "127.0.0.1", "--port", strconv.Itoa(port))
+	if root := opencodeConfigDir(); root != "" {
+		cmd.Dir = root
+	}
+	cmd.Stdout = os.Stderr
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		log.Fatalf("start opencode serve: %v", err)
+	}
+	os.Setenv("OPENCODE_BASE_URL", "http://127.0.0.1:"+strconv.Itoa(port))
+	log.Printf("started opencode serve on 127.0.0.1:%d", port)
+	return cmd
+}
+
+func shouldAutostartOpencode() bool {
+	value := strings.TrimSpace(os.Getenv("TUVI_OPENCODE_AUTOSTART"))
+	if value == "0" || strings.EqualFold(value, "false") {
+		return false
+	}
+	if value == "1" || strings.EqualFold(value, "true") {
+		return true
+	}
+	return opencodeConfigDir() != ""
+}
+
+func autoMigrateDisabled() bool {
+	value := strings.TrimSpace(os.Getenv("TUVI_AUTO_MIGRATE"))
+	return value == "0" || strings.EqualFold(value, "false")
+}
+
+func postgresMigrationsDir() string {
+	if dir := strings.TrimSpace(os.Getenv("TUVI_MIGRATIONS_DIR")); dir != "" {
+		return dir
+	}
+	return "db/migrations"
+}
+
+func opencodeConfigDir() string {
+	candidates := []string{"opencode.jsonc", "../opencode.jsonc"}
+	for _, candidate := range candidates {
+		if _, err := os.Stat(candidate); err == nil {
+			dir := strings.TrimSuffix(candidate, "/opencode.jsonc")
+			if dir == "opencode.jsonc" {
+				return "."
+			}
+			return dir
+		}
+	}
+	return ""
+}
+
+func opencodeModel() analysis.Model {
+	if provider := strings.TrimSpace(os.Getenv("OPENCODE_PROVIDER_ID")); provider != "" {
+		return analysis.Model{ProviderID: provider, ModelID: strings.TrimSpace(os.Getenv("OPENCODE_MODEL_ID"))}
+	}
+	raw := strings.TrimSpace(os.Getenv("OPENCODE_MODEL"))
+	if raw == "" {
+		return analysis.Model{}
+	}
+	parts := strings.SplitN(raw, "/", 2)
+	if len(parts) == 2 {
+		return analysis.Model{ProviderID: parts[0], ModelID: parts[1]}
+	}
+	return analysis.Model{ModelID: raw}
 }
