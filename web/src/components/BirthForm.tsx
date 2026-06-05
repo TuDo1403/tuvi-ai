@@ -11,19 +11,32 @@ interface BirthFormProps {
 
 export function BirthForm({ onSubmit, loading }: BirthFormProps) {
   const [calendar, setCalendar] = useState<"solar" | "lunar">(DEFAULT_BIRTH.calendar);
-  const [date, setDate] = useState(formatDefaultDate(DEFAULT_BIRTH));
+  const [day, setDay] = useState(String(DEFAULT_BIRTH.day));
+  const [month, setMonth] = useState(String(DEFAULT_BIRTH.month));
+  const [year, setYear] = useState(String(DEFAULT_BIRTH.year));
   const [time, setTime] = useState(formatDefaultTime(DEFAULT_BIRTH));
   const [male, setMale] = useState(DEFAULT_BIRTH.male);
+  const dayNumber = Number(day);
+  const monthNumber = Number(month);
+  const yearNumber = Number(year);
+  const dateValid = Number.isInteger(dayNumber)
+    && Number.isInteger(monthNumber)
+    && Number.isInteger(yearNumber)
+    && dayNumber >= 1
+    && dayNumber <= 31
+    && monthNumber >= 1
+    && monthNumber <= 12
+    && yearNumber >= 1800
+    && yearNumber <= 2200;
 
   const handleBuild = () => {
-    if (!date) return;
-    const [y, m, d] = date.split("-").map(Number);
+    if (!dateValid) return;
     const [h, min] = time.split(":").map(Number);
     onSubmit({
       calendar,
-      day: d,
-      month: m,
-      year: y,
+      day: dayNumber,
+      month: monthNumber,
+      year: yearNumber,
       hour: h ?? 0,
       minute: min ?? 0,
       male,
@@ -54,16 +67,50 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
       </div>
 
       {/* Date + time */}
-      <div className="grid2">
+      <div className="date-parts" aria-label="Ngày sinh theo thứ tự ngày tháng năm">
         <div>
-          <label>Ngày sinh</label>
+          <label>Ngày <span>DD</span></label>
           <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
+            type="number"
+            min={1}
+            max={31}
+            inputMode="numeric"
+            placeholder="14"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
           />
         </div>
         <div>
+          <label>Tháng <span>MM</span></label>
+          <input
+            type="number"
+            min={1}
+            max={12}
+            inputMode="numeric"
+            placeholder="03"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+          />
+        </div>
+        <div>
+          <label>Năm <span>YYYY</span></label>
+          <input
+            type="number"
+            min={1800}
+            max={2200}
+            inputMode="numeric"
+            placeholder="2000"
+            value={year}
+            onChange={(e) => setYear(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="date-order-note">
+        Thứ tự nhập: <b>Ngày / Tháng / Năm</b>. Ví dụ <b>14/03/2000</b> là ngày 14, tháng 03.
+      </div>
+
+      <div className="grid2">
+        <div className="full-row">
           <label>Giờ sinh</label>
           <input
             type="time"
@@ -95,16 +142,12 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
         type="button"
         className="build"
         onClick={handleBuild}
-        disabled={loading}
+        disabled={loading || !dateValid}
       >
-        {loading ? "⟳ Đang an sao…" : "✦ Lập Lá Số"}
+        {loading ? "⟳ Đang an sao…" : dateValid ? "✦ Lập Lá Số" : "Nhập đúng Ngày / Tháng / Năm"}
       </button>
     </form>
   );
-}
-
-function formatDefaultDate(input: BirthInput): string {
-  return `${input.year}-${String(input.month).padStart(2, "0")}-${String(input.day).padStart(2, "0")}`;
 }
 
 function formatDefaultTime(input: BirthInput): string {

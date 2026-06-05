@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createAnalysisRun, getAnalysis, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
@@ -889,8 +889,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     setActiveThreadID((current) => (current === threadID ? nextActive : current));
   }, [threads]);
 
-  const currentAnalysisTarget = activeThread?.target ?? (activeCell ? "palace" : "chart");
-  const currentAnalysisCell = currentAnalysisTarget === "chart"
+  const currentAnalysisCell = activeThread?.target === "chart"
     ? null
     : activeThread?.focusCell ?? activeCell;
   const agentWorkspace = workspaceOpen && (
@@ -901,10 +900,6 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       articleRef={articleRef}
       askDisabled={askDisabled}
       askInput={askInput}
-      board={board}
-      graphEdges={graphQuery.data?.graph.edges ?? []}
-      graphLoading={graphQuery.isLoading}
-      graphNodes={graphQuery.data?.graph.nodes ?? []}
       hasPersistedChartSummary={hasPersistedChartSummary}
       historyError={historyError}
       historyLoading={historyLoading}
@@ -923,10 +918,8 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       onTabChange={setActiveTab}
       onToggleProgress={(threadID) => updateThread(threadID, (thread) => ({ ...thread, progressOpen: !thread.progressOpen }))}
       onUpdateAskInput={setAskInput}
-      target={currentAnalysisTarget}
       targetCell={currentAnalysisCell}
       threads={threads}
-      viewYear={viewYear}
     />
   );
 
@@ -1046,10 +1039,6 @@ function AgentWorkspace({
   articleRef,
   askDisabled,
   askInput,
-  board,
-  graphEdges,
-  graphLoading,
-  graphNodes,
   hasPersistedChartSummary,
   historyError,
   historyLoading,
@@ -1065,10 +1054,8 @@ function AgentWorkspace({
   onTabChange,
   onToggleProgress,
   onUpdateAskInput,
-  target,
   targetCell,
   threads,
-  viewYear,
 }: {
   activeTab: WorkspaceTab;
   activeThread: AgentThread | null;
@@ -1076,10 +1063,6 @@ function AgentWorkspace({
   articleRef: RefObject<HTMLDivElement | null>;
   askDisabled: boolean;
   askInput: string;
-  board: BoardDTO | null;
-  graphEdges: GraphEdgeDTO[];
-  graphLoading: boolean;
-  graphNodes: GraphNodeDTO[];
   hasPersistedChartSummary: boolean;
   historyError: string | null;
   historyLoading: boolean;
@@ -1095,18 +1078,10 @@ function AgentWorkspace({
   onTabChange: (tab: WorkspaceTab) => void;
   onToggleProgress: (threadID: string) => void;
   onUpdateAskInput: (value: string) => void;
-  target: AnalysisTarget;
   targetCell: CellDTO | null;
   threads: AgentThread[];
-  viewYear: number;
 }) {
-  const combinedMarkdown = activeThread?.sections
-    .map((section) => section.markdown.trim() || section.title.trim())
-    .filter(Boolean)
-    .join("\n\n") ?? "";
-  const deferredMarkdown = useDeferredValue(combinedMarkdown);
   const running = activeThread?.status === "running";
-  const insightMarkdown = running ? deferredMarkdown : combinedMarkdown;
   const title = activeThread?.title ?? "Agent Workspace";
   const subtitle = activeThread?.subtitle ?? (targetCell ? `${targetCell.role} · Nguyên cục` : "Toàn lá số · Nguyên cục");
 
@@ -1128,36 +1103,12 @@ function AgentWorkspace({
         </header>
 
         <div className="agent-window-grid">
-          <aside className="agent-workspace-side">
-            <div className="agent-side-block">
-              <div className="agent-side-title">
-                <span>Thread tabs</span>
-                <b>{threads.length}</b>
-              </div>
-              <AgentThreadTabs threads={threads} activeThreadID={activeThreadID} onSelect={onSelectThread} onClose={onCloseThread} />
-              {threads.length === 0 && <div className="agent-empty compact">Chưa có tab nào. Chạy tổng luận hoặc mở một mục trong lịch sử.</div>}
-            </div>
-
-            {activeThread && activeTab === "current" && (
-              <AnalysisInsightGrid
-                target={target}
-                board={board}
-                cell={targetCell}
-                graphNodes={graphNodes}
-                graphEdges={graphEdges}
-                graphLoading={graphLoading}
-                pattern={activeThread.pattern}
-                markdown={insightMarkdown}
-                year={viewYear}
-              />
-            )}
-          </aside>
-
           <main className="agent-workspace-main">
             {activeTab === "history" ? (
               <HistoryPanel sections={historySections} loading={historyLoading} error={historyError} onRefresh={onRefreshHistory} onOpenSection={onOpenHistory} />
             ) : activeThread ? (
               <div className="agent-reading-shell">
+                <AgentThreadTabs threads={threads} activeThreadID={activeThreadID} onSelect={onSelectThread} onClose={onCloseThread} />
                 <div className="thread-headline agent-thread-headline">
                   <span>{activeThread.source === "history" ? "Tab lịch sử" : "Tab live agent"}</span>
                   <b>{activeThread.title}</b>
@@ -1429,116 +1380,6 @@ function cellForEntity(board: BoardDTO | null, entityAddr: string): CellDTO | nu
     ?? entityAddr.match(/^phi_hoa:([^:]+)/)?.[1];
   if (!palace) return null;
   return board?.cells.find((cell) => roleSlug(cell.role_id) === palace) ?? null;
-}
-
-function AnalysisInsightGrid({ target, board, cell, graphNodes, graphEdges, graphLoading, pattern, markdown, year }: {
-  target: AnalysisTarget;
-  board: BoardDTO | null;
-  cell: CellDTO | null;
-  graphNodes: GraphNodeDTO[];
-  graphEdges: GraphEdgeDTO[];
-  graphLoading: boolean;
-  pattern: GraphNodeDTO | null;
-  markdown: string;
-  year: number;
-}) {
-  const summaryText = extractMarkdownSection(markdown, ["nhận định", "nhan dinh", "tổng quan", "tong quan", "overview", "tổng quan cung"]);
-  const coreText = extractMarkdownSection(markdown, ["luận 12 cung nguyên cục", "luan 12 cung nguyen cuc", "12 cung lõi", "12 cung loi", "luận 12 cung"]);
-  const patternText = extractMarkdownSection(markdown, ["cấu trúc gốc và cách cục", "cau truc goc va cach cuc", "cách cục/phá cách", "cach cuc pha cach", "cách cục", "cach cuc", "pattern"]);
-  const phiHoaText = extractMarkdownSection(markdown, ["phi hóa lõi", "phi hoa loi", "tứ hóa/phi hóa nguyên cục", "tu hoa phi hoa nguyen cuc", "bảng tuyến phi hóa", "bang tuyen phi hoa", "phi hóa", "phi hoa"]);
-  const daiVanText = extractMarkdownSection(markdown, ["4.1 đại vận", "4 1 dai van", "đại vận hiện tại", "dai van hien tai"]);
-  const tieuHanText = extractMarkdownSection(markdown, ["4.2 tiểu hạn", "4 2 tieu han", "tiểu hạn", "tieu han"]);
-  const luuNienText = extractMarkdownSection(markdown, ["4.3 lưu niên", "4 3 luu nien", "lưu niên", "luu nien"]);
-  const patterns = target === "pattern" && pattern
-    ? [pattern]
-    : target === "palace" && cell
-    ? patternMatchesForCell(graphNodes, graphEdges, cell)
-    : chartPatterns(graphNodes);
-  const flights = phiHoaForAnalysis(board, target, cell);
-  const focusLabel = target === "pattern" && pattern
-    ? pattern.pattern ?? pattern.label
-    : (target === "palace" || target === "phi_hoa") && cell ? (target === "phi_hoa" ? `Phi Hóa ${cell.role}` : cell.role) : "Toàn lá số";
-
-  return (
-    <section className="analysis-insights" aria-label="Analysis insight routing">
-      <InsightCard
-        title="Tóm tắt"
-        meta={focusLabel}
-        text={summaryText}
-        fallback="Phần tổng quan sẽ hiện ở đây khi agent bắt đầu trả lời theo cấu trúc."
-      />
-      <InsightCard
-        title="12 cung lõi"
-        meta="nguyên cục"
-        text={coreText}
-        fallback="Phần 12 cung nguyên cục sẽ hiện ở đây; mục này không trộn Đại vận, Tiểu hạn hay Lưu niên."
-        tone="core"
-      />
-      <InsightCard
-        title="Cách cục theo cung"
-        meta={graphLoading ? "Đang tải graph" : `${patterns.length} neo`}
-        text={patternText}
-        fallback="Agent chưa viết đoạn cách cục. Các neo bên dưới là cách cục deterministic đang được dùng làm bằng chứng."
-        anchors={patterns.slice(0, 6).map((pattern) => pattern.pattern ?? pattern.label)}
-      />
-      <InsightCard
-        title="Phi Hóa lõi"
-        meta={`${flights.length} tuyến`}
-        text={phiHoaText}
-        fallback="Agent chưa viết đoạn Phi Hóa. Các tuyến bên dưới là Phi Hóa deterministic liên quan đến phạm vi đang phân tích."
-        anchors={flights.slice(0, 6).map((flight) => `${transformShortLabel(flight.transform)} ${flight.star} → ${flight.to_role}`)}
-        tone="phi"
-      />
-      <InsightCard
-        title="Đại vận"
-        meta={`${year}`}
-        text={daiVanText}
-        fallback="Đại vận sẽ mô tả môi trường 10 năm, cơ hội, lực cản và việc cần xây."
-        tone="time"
-      />
-      <InsightCard
-        title="Tiểu hạn"
-        meta={`${year}`}
-        text={tieuHanText}
-        fallback="Tiểu hạn sẽ gom trọng tâm sự kiện và cung bị kích hoạt mạnh trong năm."
-        tone="time"
-      />
-      <InsightCard
-        title="Lưu niên"
-        meta={`${year}`}
-        text={luuNienText}
-        fallback="Lưu niên sẽ kết luận chủ đề và kết quả năm, kèm lưu tinh/lưu cách khi có bằng chứng."
-        tone="time"
-      />
-    </section>
-  );
-}
-function InsightCard({ title, meta, text, fallback, anchors = [], tone }: {
-  title: string;
-  meta: string;
-  text: string;
-  fallback: string;
-  anchors?: string[];
-  tone?: "core" | "phi" | "time";
-}) {
-  const hasText = text.trim().length > 0;
-  const uniqueAnchors = [...new Set(anchors.filter(Boolean))];
-  return (
-    <article className={`insight-card${hasText ? " filled" : ""}${tone ? ` ${tone}-insight` : ""}`}>
-      <div className="insight-head">
-        <span>{title}</span>
-        <b>{meta}</b>
-      </div>
-      <div className="insight-body">
-        {hasText ? <MarkdownView markdown={text} /> : <p>{fallback}</p>}
-      </div>
-      {uniqueAnchors.length > 0 && (
-        <div className="insight-anchors">
-          {uniqueAnchors.map((anchor) => <span key={anchor}>{anchor}</span>)}
-        </div>
-      )}
-    </article>
-  );
 }
 
 function StarPatternDag({ cell, star, chartId, viewYear, viewMonth, onAnalyzePattern, analysisDisabled, disabledReason }: {
@@ -1879,19 +1720,6 @@ function patternBelongsToCell(pattern: GraphNodeDTO, cell: CellDTO): boolean {
   return pattern.pattern_explanation?.some((e) => e.branches?.some((b) => b.id === cell.branch_id)) ?? false;
 }
 
-function chartPatterns(nodes: GraphNodeDTO[]): GraphNodeDTO[] {
-  return nodes
-    .filter((node) => node.kind === "pattern")
-    .sort((a, b) => patternScore(b) - patternScore(a))
-    .slice(0, 12);
-}
-
-function patternScore(pattern: GraphNodeDTO): number {
-  return (pattern.pattern_explanation?.length ?? 0)
-    + (pattern.pattern_narrative ? 2 : 0)
-    + (pattern.pattern_focus ? 1 : 0);
-}
-
 function patternEntityID(pattern: GraphNodeDTO): string {
   return slugify(pattern.pattern_id ?? pattern.pattern ?? pattern.label ?? pattern.id);
 }
@@ -1908,57 +1736,6 @@ function slugify(value: string): string {
     .replace(/đ/g, "d")
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "") || "pattern";
-}
-
-function phiHoaForAnalysis(board: BoardDTO | null, target: AnalysisTarget, cell: CellDTO | null): PhiHoaDTO[] {
-  const flights = board?.phi_hoa ?? [];
-  if ((target === "palace" || target === "phi_hoa") && cell) {
-    return flights
-      .filter((flight) => flight.from_branch_id === cell.branch_id || flight.to_branch_id === cell.branch_id)
-      .sort((a, b) => a.from_role_id - b.from_role_id || a.transform_id - b.transform_id);
-  }
-  const coreRoles = new Set([0, 4, 6, 8, 10]);
-  return flights
-    .filter((flight) => coreRoles.has(flight.from_role_id) || coreRoles.has(flight.to_role_id))
-    .sort((a, b) => a.from_role_id - b.from_role_id || a.transform_id - b.transform_id)
-    .slice(0, 16);
-}
-
-function extractMarkdownSection(markdown: string, aliases: string[]): string {
-  const lines = markdown.split(/\r?\n/);
-  let start = -1;
-  let end = lines.length;
-  let startLevel = 0;
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = lines[i].match(/^(#{1,4})\s+(.+?)\s*$/);
-    if (!match) continue;
-    const level = match[1].length;
-    const heading = normalizeHeading(match[2]);
-    if (start >= 0) {
-      if (level <= startLevel) {
-        end = i;
-        break;
-      }
-      continue;
-    }
-    if (aliases.some((alias) => heading.includes(normalizeHeading(alias)))) {
-      start = i + 1;
-      startLevel = level;
-    }
-  }
-  if (start < 0) return "";
-  return lines.slice(start, end).join("\n").trim();
-}
-
-function normalizeHeading(value: string): string {
-  return value
-    .toLocaleLowerCase("vi-VN")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/[^a-z0-9 ]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function parseSSE<T>(event: MessageEvent): T | null {

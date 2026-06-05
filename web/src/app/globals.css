@@ -890,7 +890,7 @@ body {
 .agent-window-grid {
   min-height: 0;
   display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
 }
 .agent-workspace-side {
@@ -924,7 +924,7 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 16px 18px 0;
+  padding: 16px 22px 0;
 }
 .agent-workspace-main > .history-panel {
   min-height: 0;
@@ -1055,14 +1055,17 @@ body {
 .agent-empty.large { margin: auto; max-width: 520px; text-align: center; }
 .agent-thread-tabs {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 8px;
-  margin: 0 0 12px;
-  padding-bottom: 3px;
-  overflow: visible;
+  width: min(100%, 900px);
+  margin: 0 auto 2px;
+  padding: 0 0 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 .agent-thread-tab {
-  flex: 0 0 auto;
+  flex: 0 0 min(280px, 78vw);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
@@ -2020,9 +2023,16 @@ body {
 }
 .form .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .form .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.form .date-parts {
+  display: grid;
+  grid-template-columns: 0.82fr 0.82fr 1.18fr;
+  gap: 7px;
+  margin-top: 9px;
+}
 .form input[type="date"],
 .form input[type="time"] { color-scheme: dark; font-family: var(--font-be-vietnam, "Be Vietnam Pro"); }
 .form .full { grid-column: 1 / 4; }
+.form .full-row { grid-column: 1 / -1; }
 .form label {
   font-size: 8.5px;
   color: var(--faint);
@@ -2030,6 +2040,10 @@ body {
   text-transform: uppercase;
   display: block;
   margin-bottom: 3px;
+}
+.form label span {
+  color: var(--brass-dim);
+  letter-spacing: 0.04em;
 }
 .form input,
 .form select {
@@ -2048,6 +2062,20 @@ body {
 .form select:focus {
   border-color: var(--amethyst);
   box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.13);
+}
+.date-order-note {
+  margin-top: 7px;
+  padding: 7px 8px;
+  border: 1px solid rgba(216, 181, 102, 0.18);
+  border-radius: 10px;
+  background: rgba(216, 181, 102, 0.055);
+  color: var(--mist);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.date-order-note b {
+  color: var(--paper);
+  font-weight: 600;
 }
 .form .seg {
   display: flex;
@@ -2501,13 +2529,7 @@ body {
   .agent-window-actions button { flex: 1; }
   .agent-window-grid {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .agent-workspace-side {
-    max-height: 32dvh;
-    padding: 10px 12px;
-    border-right: 0;
-    border-bottom: 1px solid rgba(216, 181, 102, 0.14);
+    grid-template-rows: minmax(0, 1fr);
   }
   .agent-thread-tabs {
     flex-direction: row;
@@ -2515,14 +2537,6 @@ body {
     padding-bottom: 4px;
   }
   .agent-thread-tab { flex: 0 0 min(248px, 82vw); }
-  .analysis-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .insight-card { padding: 9px; }
-  .insight-body { max-height: 150px; overflow: auto; }
-  .insight-card.core-insight,
-  .insight-card.phi-insight { grid-column: 1 / -1; }
-  .insight-card.phi-insight .insight-body { max-height: 280px; }
-  .insight-card.core-insight .insight-body,
-  .insight-card.time-insight .insight-body { max-height: 180px; }
   .agent-workspace-main { padding: 11px 12px 0; }
   .agent-article {
     max-width: none;
@@ -2570,7 +2584,5 @@ body {
   }
   .agent-window-head h2 { font-size: 22px; }
   .agent-window-actions button { padding: 7px 8px; font-size: 11px; }
-  .analysis-insights { grid-template-columns: 1fr; }
-  .agent-workspace-side { max-height: 28dvh; }
   .md-table-scroll table { min-width: 560px; }
 }
