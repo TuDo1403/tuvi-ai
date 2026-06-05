@@ -1,10 +1,17 @@
 "use client";
 
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { BirthInput, BoardDTO } from "@/lib/types";
 import { DEFAULT_BIRTH, DEFAULT_VIEW_YEAR } from "@/lib/hooks";
 
 type ViewMode = "board" | "graph";
+
+const noopStorage = {
+  getItem: () => null,
+  setItem: () => undefined,
+  removeItem: () => undefined,
+};
 
 interface ChartState {
   // Chart identity
@@ -34,25 +41,45 @@ interface ChartState {
   setViewMode: (mode: ViewMode) => void;
 }
 
-export const useChartStore = create<ChartState>((set) => ({
-  chartId: null,
-  board: null,
-  birthInput: DEFAULT_BIRTH,
-  isOffline: false,
-  viewYear: DEFAULT_VIEW_YEAR,
-  viewMonth: 0,
-  focusedRoleId: null,
-  dimmed: false,
-  hoveredBranchId: null,
-  viewMode: "board",
+export const useChartStore = create<ChartState>()(
+  persist(
+    (set) => ({
+      chartId: null,
+      board: null,
+      birthInput: DEFAULT_BIRTH,
+      isOffline: false,
+      viewYear: DEFAULT_VIEW_YEAR,
+      viewMonth: 0,
+      focusedRoleId: null,
+      dimmed: false,
+      hoveredBranchId: null,
+      viewMode: "board",
 
-  setChart: (id, board, offline = false, birthInput) =>
-    set((state) => ({ chartId: id, board, isOffline: offline, birthInput: birthInput ?? state.birthInput })),
-  setViewYear: (year) => set({ viewYear: year, viewMonth: 0 }),
-  setViewMonth: (month) => set({ viewMonth: month }),
-  setBoard: (board) => set({ board }),
-  setFocusedRoleId: (roleId) => set({ focusedRoleId: roleId }),
-  setDimmed: (dimmed) => set({ dimmed }),
-  setHoveredBranchId: (branchId) => set({ hoveredBranchId: branchId }),
-  setViewMode: (mode) => set({ viewMode: mode }),
-}));
+      setChart: (id, board, offline = false, birthInput) =>
+        set((state) => ({ chartId: id, board, isOffline: offline, birthInput: birthInput ?? state.birthInput })),
+      setViewYear: (year) => set({ viewYear: year, viewMonth: 0 }),
+      setViewMonth: (month) => set({ viewMonth: month }),
+      setBoard: (board) => set({ board }),
+      setFocusedRoleId: (roleId) => set({ focusedRoleId: roleId }),
+      setDimmed: (dimmed) => set({ dimmed }),
+      setHoveredBranchId: (branchId) => set({ hoveredBranchId: branchId }),
+      setViewMode: (mode) => set({ viewMode: mode }),
+    }),
+    {
+      name: "tuvi.chart.ui",
+      version: 1,
+      storage: createJSONStorage(() => (typeof window === "undefined" ? noopStorage : window.localStorage)),
+      partialize: (state) => ({
+        chartId: state.chartId,
+        board: state.board,
+        birthInput: state.birthInput,
+        isOffline: state.isOffline,
+        viewYear: state.viewYear,
+        viewMonth: state.viewMonth,
+        focusedRoleId: state.focusedRoleId,
+        dimmed: state.dimmed,
+        viewMode: state.viewMode,
+      }),
+    },
+  ),
+);

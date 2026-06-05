@@ -201,8 +201,50 @@ export interface AnalysisResponse {
   sections: AnalysisSectionDTO[];
 }
 
+export type AnalysisRunStatus = "queued" | "running" | "done" | "error" | "cancelled" | "interrupted";
+
+export interface AnalysisRunDTO {
+  id: string;
+  chart_id: string;
+  entity_addr: string;
+  scope: string;
+  time: {
+    year?: number;
+    month?: number;
+    day?: number;
+    hour?: number;
+  };
+  question: string;
+  topic: string;
+  request_key: string;
+  status: AnalysisRunStatus;
+  error: string;
+  final_signature: string;
+  created_at: string;
+  updated_at: string;
+  completed_at?: string;
+}
+
+export interface AnalysisRunResponse {
+  run: AnalysisRunDTO;
+}
+
+export interface CreateAnalysisRunInput {
+  scope: string;
+  entity: string;
+  question?: string;
+  topic?: string;
+  time?: {
+    year?: number;
+    month?: number;
+    day?: number;
+    hour?: number;
+  };
+}
+
 // SSE analysis event shape (api/internal/analysis/analysis.go)
 export interface AnalysisEvent {
+  seq?: number;
   type: "state" | "thinking" | "tool_call" | "tool_result" | "memory_update" | "validation" | "delta" | "section" | "done" | "error";
   text?: string;
   state?: {

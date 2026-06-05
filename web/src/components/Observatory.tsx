@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createChart, getView } from "@/lib/api";
-import { DEFAULT_BIRTH, DEFAULT_VIEW_YEAR } from "@/lib/hooks";
+import { DEFAULT_BIRTH } from "@/lib/hooks";
 import { SAMPLE_BOARD, SAMPLE_CHART_ID } from "@/lib/sample";
 import { useChartStore } from "@/store/chart";
 import type { BirthInput, BoardDTO, CellDTO, StarDTO } from "@/lib/types";
@@ -34,6 +34,7 @@ async function loadLiveDefaultChart(year: number, month: number): Promise<{ id: 
 
 const CAN = ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý"];
 const CHI = ["Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"];
+const MOBILE_BOARD_SIZE = 700;
 
 function canChi(year: number): string {
   return `${CAN[(year + 6) % 10]} ${CHI[(year + 8) % 12]}`;
@@ -60,6 +61,7 @@ export function Observatory() {
   const [toast, setToast] = useState<{ msg: string; on: boolean }>({ msg: "", on: false });
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedStar, setSelectedStar] = useState<SelectedStarContext | null>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
 
   // Toast helper
   const showToast = useCallback((msg: string) => {
@@ -68,23 +70,74 @@ export function Observatory() {
     toastTimerRef.current = setTimeout(() => setToast((t) => ({ ...t, on: false })), 3200);
   }, []);
 
-  // Boot: POST default chart, then apply 2026 view
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const syncMobileBoardFit = () => {
+      if (!window.matchMedia("(max-width: 900px)").matches) {
+        stage.style.removeProperty("--mobile-board-scale");
+        stage.style.removeProperty("--mobile-board-visual-size");
+        return;
+      }
+
+      const style = window.getComputedStyle(stage);
+      const paddingX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const paddingY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const availableWidth = Math.max(1, stage.clientWidth - paddingX);
+      const availableHeight = Math.max(1, stage.clientHeight - paddingY);
+      const scale = Math.min(1, availableWidth / MOBILE_BOARD_SIZE, availableHeight / MOBILE_BOARD_SIZE);
+
+      stage.style.setProperty("--mobile-board-scale", scale.toFixed(4));
+      stage.style.setProperty("--mobile-board-visual-size", `${Math.floor(MOBILE_BOARD_SIZE * scale)}px`);
+    };
+
+    syncMobileBoardFit();
+
+    const observer = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(syncMobileBoardFit)
+      : null;
+    observer?.observe(stage);
+    window.addEventListener("resize", syncMobileBoardFit);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", syncMobileBoardFit);
+    };
+  }, []);
+
+  // Boot: restore the persisted chart when present; otherwise POST default chart.
   useEffect(() => {
     let cancelled = false;
     async function boot() {
+      const bootChartId = chartId;
+      const bootBirthInput = birthInput;
+      const bootYear = viewYear;
+      const bootMonth = viewMonth;
       try {
-        const res = await loadLiveDefaultChart(DEFAULT_VIEW_YEAR, 0);
+        if (bootChartId && bootChartId !== SAMPLE_CHART_ID && !isOffline) {
+          const restoredBoard = await fetchView(bootChartId, bootYear, bootMonth);
+          if (restoredBoard) {
+            if (cancelled) return;
+            setBoard(restoredBoard);
+            showToast(`Đã khôi phục lá số · lưu niên ${bootYear}`);
+            return;
+          }
+        }
+
+        const res = await createChart(bootBirthInput);
+        const viewRes = await getView(res.id, bootYear, bootMonth > 0 ? bootMonth : undefined);
         if (cancelled) return;
-        setChart(res.id, res.board, false, DEFAULT_BIRTH);
+        setChart(res.id, viewRes.board, false, bootBirthInput);
         setSelectedStar(null);
         // Focus the Mệnh palace (role_id 0)
         setFocusedRoleId(0);
-        showToast("Timeline hiển thị: Lưu niên 2026 · agent chỉ luận vận khi câu hỏi có thời gian");
+        showToast(`Timeline hiển thị: Lưu niên ${bootYear} · agent chỉ luận vận khi câu hỏi có thời gian`);
       } catch {
         // API unreachable — show sample board
         if (!cancelled) {
-        setChart(SAMPLE_CHART_ID, SAMPLE_BOARD, true, DEFAULT_BIRTH);
-        setSelectedStar(null);
+          setChart(SAMPLE_CHART_ID, SAMPLE_BOARD, true, bootBirthInput);
+          setSelectedStar(null);
           setFocusedRoleId(0);
           showToast("API offline — đang xem lá số mẫu");
         }
@@ -283,7 +336,7 @@ export function Observatory() {
       />
 
       {/* Center stage */}
-      <main className="stage" onClick={handleStageClick}>
+      <main ref={stageRef} className="stage" onClick={handleStageClick}>
         <div className="board-wrap">
           {/* 4×4 board */}
           <div

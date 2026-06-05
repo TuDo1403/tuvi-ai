@@ -1,4 +1,4 @@
-import type { AnalysisResponse, BirthInput, ChartResponse, GraphResponse, PalaceResponse } from "./types";
+import type { AnalysisResponse, AnalysisRunResponse, BirthInput, ChartResponse, CreateAnalysisRunInput, GraphResponse, PalaceResponse } from "./types";
 
 const API_BASE =
   (process.env.NEXT_PUBLIC_API_BASE ?? "/api/backend").replace(/\/$/, "");
@@ -98,6 +98,36 @@ export async function getAnalysis(
     cache: "no-store",
   });
   return readJSON<AnalysisResponse>(res, "getAnalysis");
+}
+
+// POST /v1/charts/{id}/analysis-runs — create/reuse a durable agent run.
+export async function createAnalysisRun(
+  id: string,
+  input: CreateAnalysisRunInput,
+): Promise<AnalysisRunResponse> {
+  const res = await fetch(`${API_BASE}/v1/charts/${id}/analysis-runs`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    cache: "no-store",
+    body: JSON.stringify(input),
+  });
+  return readJSON<AnalysisRunResponse>(res, "createAnalysisRun");
+}
+
+// GET /v1/analysis-runs/{run_id} — fetch durable run status.
+export async function getAnalysisRun(runId: string): Promise<AnalysisRunResponse> {
+  const res = await fetch(`${API_BASE}/v1/analysis-runs/${runId}`, {
+    headers: JSON_HEADERS,
+    cache: "no-store",
+  });
+  return readJSON<AnalysisRunResponse>(res, "getAnalysisRun");
+}
+
+// GET /v1/analysis-runs/{run_id}/stream?after=N — replay/tail durable SSE.
+export function openAnalysisRunStream(runId: string, afterSeq = 0): EventSource {
+  const params = new URLSearchParams({ _: String(Date.now()) });
+  if (afterSeq > 0) params.set("after", String(afterSeq));
+  return new EventSource(`${API_BASE}/v1/analysis-runs/${runId}/stream?${params}`);
 }
 
 // GET /v1/charts/{id}/analyze?scope=...&entity=...&year=YYYY  → SSE stream
