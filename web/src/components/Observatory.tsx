@@ -298,9 +298,9 @@ export function Observatory() {
     return res.id;
   }, [birthInput, viewYear, viewMonth, setChart, setFocusedRoleId, setDimmed, qc, showToast]);
 
-  // Two board overlays, kept mutually exclusive so the centre never piles up:
-  //  · hovering a palace (default view) → its tam-phương-tứ-chính aspect lines
-  //  · clicking a palace (focus view, dimmed) → its phi-hóa flights + drawer
+  // Board overlays share the same palace-edge anchors:
+  //  · hover/focus → tam-phương-tứ-chính aspect DAG
+  //  · focus      → phi-hóa flights + drawer
   const hoveredBranch =
     hoveredBranchId !== null
       ? board?.cells.find((c) => c.branch_id === hoveredBranchId)?.branch ?? null
@@ -309,8 +309,9 @@ export function Observatory() {
     focusedRoleId !== null
       ? board?.cells.find((c) => c.role_id === focusedRoleId)?.branch ?? null
       : null;
-  const aspectBranch = dimmed ? null : hoveredBranch;
+  const aspectBranch = hoveredBranch ?? (dimmed ? focusedBranch : null);
   const phiBranch = dimmed ? focusedBranch : null;
+  const hideCoreContent = viewMode === "board" && phiBranch !== null;
 
   const focusedCell = focusedRoleId !== null
     ? board?.cells.find((c) => c.role_id === focusedRoleId) ?? null
@@ -339,7 +340,7 @@ export function Observatory() {
 
       {/* Center stage */}
       <main ref={stageRef} className="stage" onClick={handleStageClick}>
-        <div className="board-wrap">
+        <div className={`board-wrap${hideCoreContent ? " focus-overlay" : ""}`}>
           {/* 4×4 board */}
           <div
             className={`board${viewMode === "graph" ? " off" : ""}`}

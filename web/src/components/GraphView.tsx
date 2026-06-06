@@ -51,6 +51,7 @@ export function GraphView({ chartId, year, month, onNodeClick }: GraphViewProps)
   positionPlacementNodes(placementNodes, pos, cx, cy, R0 - 66);
   positionRing(supportNodes, pos, cx, cy, 176, -Math.PI / 2);
   const patternPanel = positionPatternNodes(patternNodes, pos, cx, cy);
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
 
   const visibleEdges = edges.filter((edge) => pos[edge.from] && pos[edge.to]);
 
@@ -79,12 +80,14 @@ export function GraphView({ chartId, year, month, onNodeClick }: GraphViewProps)
         {visibleEdges.map((e, i) => {
           const from = pos[e.from];
           const to = pos[e.to];
+          const [x1, y1] = edgeEndpoint(from, to, nodeById.get(e.from));
+          const [x2, y2] = edgeEndpoint(to, from, nodeById.get(e.to));
           return (
             <line
               key={i}
               className={`gedge ${edgeClass(e.kind)}`}
-              x1={from[0]} y1={from[1]}
-              x2={to[0]} y2={to[1]}
+              x1={x1} y1={y1}
+              x2={x2} y2={y2}
             />
           );
         })}
@@ -205,6 +208,31 @@ function positionPatternNodes(nodes: GraphNodeDTO[], pos: Record<string, [number
     width: (cols - 1) * cellW + 112,
     height: (rows - 1) * cellH + 86,
   };
+}
+
+function edgeEndpoint(from: [number, number], to: [number, number], node: GraphNodeDTO | undefined): [number, number] {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const len = Math.max(Math.hypot(dx, dy), 1);
+  const ux = dx / len;
+  const uy = dy / len;
+  const offset = nodeBoundaryOffset(node, ux, uy);
+  return [from[0] + ux * offset, from[1] + uy * offset];
+}
+
+function nodeBoundaryOffset(node: GraphNodeDTO | undefined, ux: number, uy: number): number {
+  if (!node) return 0;
+  if (node.kind === "palace") return 38;
+  if (["cycle", "marker", "transform"].includes(node.kind)) return 18;
+  if (node.kind === "placement") return 4;
+  if (node.kind === "pattern") {
+    const halfW = 41;
+    const halfH = 15;
+    const xHit = Math.abs(ux) > 0.001 ? halfW / Math.abs(ux) : Infinity;
+    const yHit = Math.abs(uy) > 0.001 ? halfH / Math.abs(uy) : Infinity;
+    return Math.min(xHit, yHit) + 2;
+  }
+  return 0;
 }
 
 function edgeClass(kind: string): string {

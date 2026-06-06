@@ -30,6 +30,7 @@ type ActiveCycles struct {
 	Annual  CycleOverlay
 	Minor   CycleOverlay
 	Monthly CycleOverlay
+	Daily   CycleOverlay
 }
 
 type ChartView struct {
@@ -159,6 +160,23 @@ func ActiveMonthlyCycle(nc *chart.NatalChart, year int, month uint8) (CycleOverl
 	}, nil
 }
 
+func ActiveDailyCycle(nc *chart.NatalChart, year int, month uint8, day uint8) (CycleOverlay, error) {
+	if day < 1 || day > 30 {
+		return CycleOverlay{}, fmt.Errorf("project: invalid projection day %d", day)
+	}
+	monthly, err := ActiveMonthlyCycle(nc, year, month)
+	if err != nil {
+		return CycleOverlay{}, err
+	}
+	palace := monthly.Palace.Add(int(day) - 1)
+	return CycleOverlay{
+		Layer:  canon.LayerDaily,
+		Palace: palace,
+		Stem:   nc.Seats[palace].Stem,
+		Branch: monthly.Branch.Add(int(day) - 1),
+	}, nil
+}
+
 func NatalView(nc *chart.NatalChart, conv convention.Convention) (ChartView, error) {
 	if nc == nil {
 		return ChartView{}, fmt.Errorf("project: nil natal chart")
@@ -201,6 +219,16 @@ func Project(nc *chart.NatalChart, t TimeCoord, conv convention.Convention) (Cha
 			return ChartView{}, err
 		}
 	}
+	var daily CycleOverlay
+	if t.Day != 0 {
+		if t.Month == 0 {
+			return ChartView{}, fmt.Errorf("project: projection day requires projection month")
+		}
+		daily, err = ActiveDailyCycle(nc, t.Year, t.Month, t.Day)
+		if err != nil {
+			return ChartView{}, err
+		}
+	}
 	annual, err := ActiveAnnualCycle(nc, t.Year)
 	if err != nil {
 		return ChartView{}, err
@@ -233,7 +261,7 @@ func Project(nc *chart.NatalChart, t TimeCoord, conv convention.Convention) (Cha
 	return ChartView{
 		Natal:     nc,
 		Time:      t,
-		Cycles:    ActiveCycles{Major: major, Annual: annual, Minor: minor, Monthly: monthly},
+		Cycles:    ActiveCycles{Major: major, Annual: annual, Minor: minor, Monthly: monthly, Daily: daily},
 		Effective: effective,
 		BySeat:    bySeat,
 		Markers:   markers,

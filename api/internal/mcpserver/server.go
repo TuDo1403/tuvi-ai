@@ -305,12 +305,14 @@ type AnnualLayerDTO struct {
 }
 
 type TimeLayersPayload struct {
-	ID         string         `json:"id"`
-	Time       TimeInfoDTO    `json:"time"`
-	MajorCycle CyclePalaceDTO `json:"major_cycle"`
-	Annual     AnnualLayerDTO `json:"annual"`
-	Minor      CyclePalaceDTO `json:"minor"`
-	Evidence   []EvidenceDTO  `json:"evidence"`
+	ID         string          `json:"id"`
+	Time       TimeInfoDTO     `json:"time"`
+	MajorCycle CyclePalaceDTO  `json:"major_cycle"`
+	Annual     AnnualLayerDTO  `json:"annual"`
+	Minor      CyclePalaceDTO  `json:"minor"`
+	Monthly    *CyclePalaceDTO `json:"monthly,omitempty"`
+	Daily      *CyclePalaceDTO `json:"daily,omitempty"`
+	Evidence   []EvidenceDTO   `json:"evidence"`
 }
 
 type TransformLineDTO struct {
@@ -1505,6 +1507,23 @@ func (s *Server) callTimeLayersGet(args map[string]any) (CallResult, error) {
 			})
 		}
 	}
+	var monthly *CyclePalaceDTO
+	var daily *CyclePalaceDTO
+	evidence := []EvidenceDTO{
+		{EvidenceID: "time.major_cycle", Layer: "major_cycle", RoleID: roleID(canon.PalaceRole(dto.Cells[view.Cycles.Major.Palace].RoleID)), BranchID: branchID(view.Cycles.Major.Palace), Kind: "cycle"},
+		{EvidenceID: "time.annual", Layer: "annual", RoleID: annual.RoleID, BranchID: annual.BranchID, Kind: "cycle"},
+		{EvidenceID: "time.minor", Layer: "minor", RoleID: roleID(canon.PalaceRole(dto.Cells[view.Cycles.Minor.Palace].RoleID)), BranchID: branchID(view.Cycles.Minor.Palace), Kind: "cycle"},
+	}
+	if t.Month != 0 {
+		monthlyValue := cyclePalaceDTO("nguyet_han", dto, view.Cycles.Monthly)
+		monthly = &monthlyValue
+		evidence = append(evidence, EvidenceDTO{EvidenceID: "time.monthly", Layer: "monthly", RoleID: monthlyValue.RoleID, BranchID: monthlyValue.BranchID, Kind: "cycle"})
+	}
+	if t.Day != 0 {
+		dailyValue := cyclePalaceDTO("nhat_han", dto, view.Cycles.Daily)
+		daily = &dailyValue
+		evidence = append(evidence, EvidenceDTO{EvidenceID: "time.daily", Layer: "daily", RoleID: dailyValue.RoleID, BranchID: dailyValue.BranchID, Kind: "cycle"})
+	}
 	payload := TimeLayersPayload{
 		ID: dto.Center.BuildHash,
 		Time: TimeInfoDTO{
@@ -1524,12 +1543,10 @@ func (s *Server) callTimeLayersGet(args map[string]any) (CallResult, error) {
 			ThaiTue:             thaiTue,
 			FlowingStarsSummary: flowing,
 		},
-		Minor: cyclePalaceDTO("tieu_han", dto, view.Cycles.Minor),
-		Evidence: []EvidenceDTO{
-			{EvidenceID: "time.major_cycle", Layer: "major_cycle", RoleID: roleID(canon.PalaceRole(dto.Cells[view.Cycles.Major.Palace].RoleID)), BranchID: branchID(view.Cycles.Major.Palace), Kind: "cycle"},
-			{EvidenceID: "time.annual", Layer: "annual", RoleID: annual.RoleID, BranchID: annual.BranchID, Kind: "cycle"},
-			{EvidenceID: "time.minor", Layer: "minor", RoleID: roleID(canon.PalaceRole(dto.Cells[view.Cycles.Minor.Palace].RoleID)), BranchID: branchID(view.Cycles.Minor.Palace), Kind: "cycle"},
-		},
+		Minor:    cyclePalaceDTO("tieu_han", dto, view.Cycles.Minor),
+		Monthly:  monthly,
+		Daily:    daily,
+		Evidence: evidence,
 	}
 	return jsonResult(payload)
 }

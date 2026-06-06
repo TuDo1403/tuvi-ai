@@ -11,25 +11,32 @@ const GRID_MAP: Record<string, [number, number]> = {
   Dần: [3, 0], Sửu: [3, 1], Tý: [3, 2], Hợi: [3, 3],
 };
 
+const BOARD_WIDTH = 100;
+const BOARD_HEIGHT = 140;
+const CELL_WIDTH = BOARD_WIDTH / 4;
+const CELL_HEIGHT = BOARD_HEIGHT / 4;
+const BOARD_CENTER_X = BOARD_WIDTH / 2;
+const BOARD_CENTER_Y = BOARD_HEIGHT / 2;
+const BOARD_VIEW_BOX = `0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`;
+
 function branchAt(idx: number): string {
   return RING[((idx % 12) + 12) % 12];
 }
 
-// Anchor for aspect lines, in SVG viewBox 0-100 coordinates. Instead of a
-// palace's centre (which makes lines slash across the dense neighbouring cells),
-// we use the point on its inner edge — the side facing the board centre. Every
-// anchor lands on the central 2×2 boundary, so the tam-phương triangle and the
-// xung-chiếu line are drawn inside the middle section, clear of the palace text.
+// Anchor for board overlay lines, in SVG viewBox coordinates. The viewBox uses
+// the same 1:1.4 rectangle as the board, so each palace is 25 x 35 units. Each
+// palace has one stable visual anchor: inner edge center for side palaces, inner
+// corner for corner palaces.
 function branchAnchor(branch: string): [number, number] {
   const coord = GRID_MAP[branch];
-  if (!coord) return [50, 50];
+  if (!coord) return [BOARD_CENTER_X, BOARD_CENTER_Y];
   const [r, c] = coord;
-  let x = ((c + 0.5) / 4) * 100;
-  let y = ((r + 0.5) / 4) * 100;
-  if (c === 0) x = 25;
-  else if (c === 3) x = 75;
-  if (r === 0) y = 25;
-  else if (r === 3) y = 75;
+  let x = (c + 0.5) * CELL_WIDTH;
+  let y = (r + 0.5) * CELL_HEIGHT;
+  if (c === 0) x = CELL_WIDTH;
+  else if (c === 3) x = BOARD_WIDTH - CELL_WIDTH;
+  if (r === 0) y = CELL_HEIGHT;
+  else if (r === 3) y = BOARD_HEIGHT - CELL_HEIGHT;
   return [x, y];
 }
 
@@ -46,30 +53,64 @@ export function AspectOverlay({ activeBranch, visible }: AspectOverlayProps) {
   const trines = [branchAt(idx + 4), branchAt(idx + 8)];
   const opp = branchAt(idx + 6);
 
-  const [ax, ay] = branchAnchor(activeBranch);
-  const [t1x, t1y] = branchAnchor(trines[0]);
-  const [t2x, t2y] = branchAnchor(trines[1]);
-  const [ox, oy] = branchAnchor(opp);
+  const trineEdges = [
+    edge(activeBranch, trines[0]),
+    edge(trines[0], trines[1]),
+    edge(trines[1], activeBranch),
+  ];
+  const oppEdge = edge(activeBranch, opp);
+  const endpointDots = [
+    ...trineEdges.flatMap((e) => [
+      { x: e.x1, y: e.y1, cls: e.from === activeBranch ? " active" : "" },
+      { x: e.x2, y: e.y2, cls: e.to === activeBranch ? " active" : "" },
+    ]),
+    { x: oppEdge.x1, y: oppEdge.y1, cls: " active oppose-source" },
+    { x: oppEdge.x2, y: oppEdge.y2, cls: " oppose" },
+  ];
 
   return (
     <svg
       className={`aspects${visible ? " on" : ""}`}
-      viewBox="0 0 100 100"
+      viewBox={BOARD_VIEW_BOX}
       preserveAspectRatio="none"
     >
-      {/* Tam phương triangle fill */}
-      <polygon
-        className="tri-fill"
-        points={`${ax},${ay} ${t1x},${t1y} ${t2x},${t2y}`}
-      />
-      {/* Tứ chính trine lines */}
-      <line className="trine" x1={ax} y1={ay} x2={t1x} y2={t1y} />
-      <line className="trine" x1={t1x} y1={t1y} x2={t2x} y2={t2y} />
-      <line className="trine" x1={t2x} y1={t2y} x2={ax} y2={ay} />
-      {/* Xung chiếu opposition line */}
-      <line className="opp" x1={ax} y1={ay} x2={ox} y2={oy} />
+      {/* Tam phương triangle edges */}
+      {trineEdges.map((e) => (
+        <line key={`trine-${e.from}-${e.to}`} className="trine" x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
+      ))}
+      {/* Tứ chính / xung chiếu edge */}
+      <line className="opp" x1={oppEdge.x1} y1={oppEdge.y1} x2={oppEdge.x2} y2={oppEdge.y2} />
+      <g className="aspect-points">
+        {endpointDots.map((dot, i) => (
+          <circle
+            key={`${dot.x}-${dot.y}-${i}`}
+            className={`aspect-point${dot.cls}`}
+            cx={dot.x}
+            cy={dot.y}
+            r={dot.cls.includes("active") ? "1.35" : "1.05"}
+          />
+        ))}
+      </g>
     </svg>
   );
 }
 
-export { RING, GRID_MAP, branchAt, branchAnchor };
+function edge(from: string, to: string) {
+  const [x1, y1] = branchAnchor(from);
+  const [x2, y2] = branchAnchor(to);
+  return { from, to, x1, y1, x2, y2 };
+}
+
+export {
+  RING,
+  GRID_MAP,
+  BOARD_WIDTH,
+  BOARD_HEIGHT,
+  CELL_WIDTH,
+  CELL_HEIGHT,
+  BOARD_CENTER_X,
+  BOARD_CENTER_Y,
+  BOARD_VIEW_BOX,
+  branchAt,
+  branchAnchor,
+};

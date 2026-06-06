@@ -62,5 +62,5 @@ export const BRIGHTNESS_LABEL: Record<string, string> = {
 
 // Brightness → glow intensity
 export const BRIGHTNESS_LUM: Record<string, string> = {
-  M: "5px", V: "4px", Đ: "3px", B: "1px", H: "0px",
+  M: "2px", V: "1.5px", Đ: "1px", B: "0px", H: "0px",
 };

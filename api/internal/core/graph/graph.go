@@ -192,7 +192,7 @@ func addTransformEdges(b *builder, placementID string, bits canon.TransformBits)
 }
 
 func addCycles(b *builder, view project.ChartView) {
-	for _, c := range []project.CycleOverlay{view.Cycles.Major, view.Cycles.Annual, view.Cycles.Minor, view.Cycles.Monthly} {
+	for _, c := range []project.CycleOverlay{view.Cycles.Major, view.Cycles.Annual, view.Cycles.Minor, view.Cycles.Monthly, view.Cycles.Daily} {
 		if c.Layer == canon.LayerNatal {
 			continue
 		}

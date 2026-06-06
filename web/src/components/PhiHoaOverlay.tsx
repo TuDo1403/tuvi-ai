@@ -2,7 +2,16 @@
 
 import type { PhiHoaDTO } from "@/lib/types";
 import { transformClass, transformShortLabel } from "@/lib/elements";
-import { branchAnchor } from "./AspectOverlay";
+import {
+  BOARD_CENTER_X,
+  BOARD_CENTER_Y,
+  BOARD_HEIGHT,
+  BOARD_VIEW_BOX,
+  BOARD_WIDTH,
+  CELL_HEIGHT,
+  CELL_WIDTH,
+  branchAnchor,
+} from "./AspectOverlay";
 
 interface PhiHoaOverlayProps {
   flights: PhiHoaDTO[];
@@ -16,6 +25,13 @@ type RenderedFlight = PhiHoaDTO & {
   labelY: number;
 };
 
+const LABEL_LANES: [number, number][] = [
+  [-10, -12],
+  [10, -12],
+  [-10, 12],
+  [10, 12],
+];
+
 export function PhiHoaOverlay({ flights, activeBranch }: PhiHoaOverlayProps) {
   if (!activeBranch) return null;
 
@@ -27,7 +43,7 @@ export function PhiHoaOverlay({ flights, activeBranch }: PhiHoaOverlayProps) {
   if (activeFlights.length === 0) return null;
 
   return (
-    <svg className="phi-hoa on" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <svg className="phi-hoa on" viewBox={BOARD_VIEW_BOX} preserveAspectRatio="none">
       <defs>
         {[
           ["loc", "var(--loc)"],
@@ -38,14 +54,14 @@ export function PhiHoaOverlay({ flights, activeBranch }: PhiHoaOverlayProps) {
           <marker
             key={cls}
             id={`phi-arrow-${cls}`}
-            markerWidth="4"
-            markerHeight="4"
-            refX="3.4"
-            refY="2"
+            markerWidth="6"
+            markerHeight="6"
+            refX="5.2"
+            refY="3"
             orient="auto"
             markerUnits="strokeWidth"
           >
-            <path d="M0,0 L4,2 L0,4 Z" fill={color} />
+            <path d="M0,0 L6,3 L0,6 Z" fill={color} />
           </marker>
         ))}
       </defs>
@@ -69,45 +85,51 @@ export function PhiHoaOverlay({ flights, activeBranch }: PhiHoaOverlayProps) {
 
 function renderFlight(flight: PhiHoaDTO): RenderedFlight {
   const cls = transformClass(flight.transform) ?? "loc";
-  const [sx, sy] = phiHoaAnchor(flight.from_branch);
-  const [tx, ty] = phiHoaAnchor(flight.to_branch);
 
   if (flight.from_branch_id === flight.to_branch_id) {
+    const [sx, sy] = branchAnchor(flight.from_branch);
     const radius = 3.2 + flight.transform_id * 0.75;
     const [ux, uy] = inwardUnit(sx, sy);
     const px = -uy;
     const py = ux;
     const innerX = sx + ux * (radius + 4);
     const innerY = sy + uy * (radius + 4);
-    const c1x = clamp(innerX + px * radius, 25, 75);
-    const c1y = clamp(innerY + py * radius, 25, 75);
-    const c2x = clamp(innerX - px * radius, 25, 75);
-    const c2y = clamp(innerY - py * radius, 25, 75);
+    const c1x = clamp(innerX + px * radius, CELL_WIDTH, BOARD_WIDTH - CELL_WIDTH);
+    const c1y = clamp(innerY + py * radius, CELL_HEIGHT, BOARD_HEIGHT - CELL_HEIGHT);
+    const c2x = clamp(innerX - px * radius, CELL_WIDTH, BOARD_WIDTH - CELL_WIDTH);
+    const c2y = clamp(innerY - py * radius, CELL_HEIGHT, BOARD_HEIGHT - CELL_HEIGHT);
+    const [labelX, labelY] = labelPosition(innerX, innerY, flight.transform_id);
     return {
       ...flight,
       cls,
       path: `M ${sx} ${sy} C ${c1x} ${c1y} ${c2x} ${c2y} ${sx} ${sy}`,
-      labelX: clamp(innerX, 25, 75),
-      labelY: clamp(innerY, 25, 75),
+      labelX,
+      labelY,
     };
   }
 
+  const [sx, sy] = branchAnchor(flight.from_branch);
+  const [tx, ty] = branchAnchor(flight.to_branch);
   const dx = tx - sx;
   const dy = ty - sy;
   const len = Math.max(Math.hypot(dx, dy), 1);
-  const bend = 5 + flight.transform_id * 1.4;
+  const bend = 8 + flight.transform_id * 3.2;
   const nx = -dy / len;
   const ny = dx / len;
   const mx = (sx + tx) / 2;
   const my = (sy + ty) / 2;
   const [cx, cy] = centerwardControlPoint(mx, my, nx, ny, bend);
 
+  const baseLabelX = sx * 0.25 + cx * 0.5 + tx * 0.25;
+  const baseLabelY = sy * 0.25 + cy * 0.5 + ty * 0.25;
+  const [labelX, labelY] = labelPosition(baseLabelX, baseLabelY, flight.transform_id);
+
   return {
     ...flight,
     cls,
     path: `M ${sx} ${sy} Q ${cx} ${cy} ${tx} ${ty}`,
-    labelX: sx * 0.25 + cx * 0.5 + tx * 0.25,
-    labelY: sy * 0.25 + cy * 0.5 + ty * 0.25,
+    labelX,
+    labelY,
   };
 }
 
@@ -115,8 +137,12 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function phiHoaAnchor(branch: string): [number, number] {
-  return branchAnchor(branch);
+function labelPosition(baseX: number, baseY: number, transformId: number): [number, number] {
+  const [dx, dy] = LABEL_LANES[((transformId % LABEL_LANES.length) + LABEL_LANES.length) % LABEL_LANES.length];
+  return [
+    clamp(baseX + dx, CELL_WIDTH + 6, BOARD_WIDTH - CELL_WIDTH - 6),
+    clamp(baseY + dy, CELL_HEIGHT + 7, BOARD_HEIGHT - CELL_HEIGHT - 7),
+  ];
 }
 
 function centerwardControlPoint(mx: number, my: number, nx: number, ny: number, bend: number): [number, number] {
@@ -124,16 +150,19 @@ function centerwardControlPoint(mx: number, my: number, nx: number, ny: number, 
   const ay = my + ny * bend;
   const bx = mx - nx * bend;
   const by = my - ny * bend;
-  const aDist = Math.hypot(ax - 50, ay - 50);
-  const bDist = Math.hypot(bx - 50, by - 50);
+  const aDist = Math.hypot(ax - BOARD_CENTER_X, ay - BOARD_CENTER_Y);
+  const bDist = Math.hypot(bx - BOARD_CENTER_X, by - BOARD_CENTER_Y);
   const x = aDist <= bDist ? ax : bx;
   const y = aDist <= bDist ? ay : by;
-  return [clamp(x, 25, 75), clamp(y, 25, 75)];
+  return [
+    clamp(x, CELL_WIDTH, BOARD_WIDTH - CELL_WIDTH),
+    clamp(y, CELL_HEIGHT, BOARD_HEIGHT - CELL_HEIGHT),
+  ];
 }
 
 function inwardUnit(x: number, y: number): [number, number] {
-  const dx = 50 - x;
-  const dy = 50 - y;
+  const dx = BOARD_CENTER_X - x;
+  const dy = BOARD_CENTER_Y - y;
   const len = Math.max(Math.hypot(dx, dy), 1);
   return [dx / len, dy / len];
 }

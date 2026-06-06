@@ -142,7 +142,7 @@ func TestBuildViewExposesProjectedCyclesAndStars(t *testing.T) {
 	conv := convention.CohocVNReference()
 	nc, err := ansao.Build(ansao.SubjectFromSolar(22, 5, 1985, 3, 0, false), conv)
 	require.NoError(t, err)
-	time := project.TimeCoord{Year: 2026, Month: 4}
+	time := project.TimeCoord{Year: 2026, Month: 4, Day: 10}
 	view, err := project.Project(nc, time, conv)
 	require.NoError(t, err)
 
@@ -153,6 +153,9 @@ func TestBuildViewExposesProjectedCyclesAndStars(t *testing.T) {
 	require.Contains(t, cycleLabels(annual.Cycles), "Lưu niên")
 	monthly := dto.Cells[view.Cycles.Monthly.Palace]
 	require.Contains(t, cycleLabels(monthly.Cycles), "Nguyệt hạn")
+	daily := dto.Cells[view.Cycles.Daily.Palace]
+	require.Contains(t, cycleLabels(daily.Cycles), "Nhật hạn")
+	require.Equal(t, view.Cycles.Monthly.Palace.Add(9), view.Cycles.Daily.Palace)
 	require.True(t, containsStarPrefix(dto, "L."), "projected board should include annual flowing stars")
 	require.True(t, containsFlowStarWithElement(dto), "flowing stars should expose canonical star elements for coloring")
 	require.Equal(t, len(view.Effective), starCount(dto), "projected board should render every effective placement")

@@ -27,7 +27,7 @@ export interface MarkerDTO {
 }
 
 export interface CycleDTO {
-  kind: string; // "major"|"annual"|"minor"|"monthly"
+  kind: string; // "major"|"annual"|"minor"|"monthly"|"daily"
   label: string;
   layer_id: number;
   prefix: string;

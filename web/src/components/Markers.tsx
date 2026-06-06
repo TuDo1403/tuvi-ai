@@ -7,14 +7,14 @@ interface MarkersProps {
   cells: CellDTO[];
 }
 
-type Side = "top" | "bottom";
+type Edge = "top" | "bottom" | "left" | "right";
 
 // Tuần/Triệt are void-markers that each span two adjacent palaces. The engine
 // emits one entry per affected cell tagged with (kind, layer_id); the two cells
 // sharing a (kind, layer_id) are the two seats of one span. We pair them and put
-// a single label in the board margin, just outside their shared *outer* edge, so
-// it never overlaps the dense star text inside the cells. Natal markers read
-// "Tuần"/"Triệt"; flowing (lưu) markers carry their "L." prefix.
+// a single label in the middle 2x2 section, clear of palace text. Natal markers
+// read "Tuần"/"Triệt"; flowing (lưu) markers carry their "L." prefix and use a
+// separate inner lane so they do not sit on top of natal markers.
 export function Markers({ cells }: MarkersProps) {
   const spans = new Map<
     string,
@@ -25,8 +25,9 @@ export function Markers({ cells }: MarkersProps) {
       const kind = mk.kind ?? "";
       if (!kind) continue;
       const layerId = mk.layer_id ?? 0;
-      const key = `${kind}|${layerId}`;
-      const span = spans.get(key) ?? { kind, prefix: mk.prefix ?? "", layerId, seats: [] };
+      const prefix = mk.prefix ?? "";
+      const key = `${prefix}|${kind}|${layerId}`;
+      const span = spans.get(key) ?? { kind, prefix, layerId, seats: [] };
       if (!span.seats.some((s) => s.branchId === cell.branch_id)) {
         span.seats.push({ branch: cell.branch, branchId: cell.branch_id });
       }
@@ -37,10 +38,12 @@ export function Markers({ cells }: MarkersProps) {
   const rawLabels: {
     text: string;
     cls: string;
-    side: Side;
-    pos: number; // % along the edge (x for top/bottom, y for left/right)
+    edge: Edge;
+    x: number;
+    y: number;
     layerId: number;
     kind: string;
+    isFlow: boolean;
     edgeKey: string;
   }[] = [];
   for (const span of spans.values()) {
@@ -52,28 +55,30 @@ export function Markers({ cells }: MarkersProps) {
     if (!a || !b) continue;
     const [rA, cA] = a;
     const [rB, cB] = b;
-    // All labels go in the top/bottom margins. The left/right gutters are too
-    // thin (the board nearly fills the stage) so a side label would spill onto
-    // the rail/aside. `pos` is the x% the label centres on.
-    let side: Side, pos: number;
+    let edge: Edge, x: number, y: number;
     if (rA === rB) {
-      // horizontal neighbours share a vertical edge → centre on that divider
-      pos = (Math.max(cA, cB) / 4) * 100;
-      side = rA === 0 ? "top" : "bottom";
+      // Horizontal neighbours share a vertical divider. Anchor the label on the
+      // actual shared edge, centered within that row's palace band.
+      x = (Math.max(cA, cB) / 4) * 100;
+      y = ((rA + 0.5) / 4) * 100;
+      edge = rA === 0 ? "top" : "bottom";
     } else {
-      // vertical neighbours (left/right column) → centre on the column, in
-      // whichever margin is nearer the pair.
-      pos = ((cA + 0.5) / 4) * 100; // column centre x
-      side = rA + rB <= 2 ? "top" : "bottom";
+      // Vertical neighbours share a horizontal divider. Anchor the label on the
+      // actual shared edge, centered within that side column's palace band.
+      y = (Math.max(rA, rB) / 4) * 100;
+      x = ((cA + 0.5) / 4) * 100;
+      edge = cA === 0 ? "left" : "right";
     }
     rawLabels.push({
       text: `${span.prefix}${span.kind}`,
       cls: `mk${span.kind === "Tuần" ? " tuan" : ""}${span.prefix ? " luu" : ""}`,
-      side,
-      pos,
+      edge,
+      x,
+      y,
       layerId: span.layerId,
       kind: span.kind,
-      edgeKey: `${side}|${pos.toFixed(2)}`,
+      isFlow: Boolean(span.prefix),
+      edgeKey: `${edge}|${x.toFixed(2)}|${y.toFixed(2)}`,
     });
   }
 
@@ -92,7 +97,7 @@ export function Markers({ cells }: MarkersProps) {
       const idx = siblings.findIndex(
         (it) => it.layerId === label.layerId && it.kind === label.kind,
       );
-      const spread = (idx - (siblings.length - 1) / 2) * 18; // px along the edge
+      const spread = (idx - (siblings.length - 1) / 2) * 28; // px along the shared edge
       return { ...label, spread };
     });
 
@@ -102,7 +107,7 @@ export function Markers({ cells }: MarkersProps) {
         <div
           key={`${m.edgeKey}-${m.layerId}-${m.kind}-${i}`}
           className={m.cls}
-          style={placement(m.side, m.pos, m.spread)}
+          style={placement(m.edge, m.x, m.y, m.spread)}
         >
           {m.text}
         </div>
@@ -111,14 +116,13 @@ export function Markers({ cells }: MarkersProps) {
   );
 }
 
-// placement positions a label in the top or bottom margin, centred on `pos`
-// (x%, kept within the board's width so it never spills onto the side panels),
-// translated fully past the board edge. `spread` (px) separates co-located labels.
-function placement(side: Side, pos: number, spread: number): React.CSSProperties {
-  const gap = 6;
-  return side === "top"
-    ? { left: `${pos}%`, top: 0, transform: `translate(calc(-50% + ${spread}px), calc(-100% - ${gap}px))` }
-    : { left: `${pos}%`, top: "100%", transform: `translate(calc(-50% + ${spread}px), ${gap}px)` };
+// placement keeps the label directly on the shared palace edge. `spread` only
+// moves co-located labels along that same edge, preserving the anchor structure.
+function placement(edge: Edge, x: number, y: number, spread: number): React.CSSProperties {
+  const transform = edge === "top" || edge === "bottom"
+    ? `translate(-50%, calc(-50% + ${spread}px))`
+    : `translate(calc(-50% + ${spread}px), -50%)`;
+  return { left: `${x}%`, top: `${y}%`, transform };
 }
 
 function markerPair(

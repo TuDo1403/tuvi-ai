@@ -310,6 +310,9 @@ func cycleDTOs(view project.ChartView) []CycleDTO {
 	if view.Time.Month != 0 {
 		cycles = append(cycles, cycleDTO("monthly", "Nguyệt hạn", view.Cycles.Monthly, lex))
 	}
+	if view.Time.Day != 0 {
+		cycles = append(cycles, cycleDTO("daily", "Nhật hạn", view.Cycles.Daily, lex))
+	}
 	return cycles
 }
 

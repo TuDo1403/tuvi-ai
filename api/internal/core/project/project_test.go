@@ -110,6 +110,23 @@ func TestProjectBuildsProjectedViewAndDoesNotMutateChart(t *testing.T) {
 	require.Equal(t, beforePlacements, placementIDs(nc.Placements))
 }
 
+func TestActiveDailyCycleWalksClockwiseFromMonthly(t *testing.T) {
+	conv := convention.CohocVNReference()
+	subject := ansao.SubjectFromSolar(15, 8, 1990, 12, 0, true)
+	nc, err := ansao.Build(subject, conv)
+	require.NoError(t, err)
+
+	monthly, err := ActiveMonthlyCycle(nc, 2026, 4)
+	require.NoError(t, err)
+	daily, err := ActiveDailyCycle(nc, 2026, 4, 10)
+	require.NoError(t, err)
+
+	require.Equal(t, canon.LayerDaily, daily.Layer)
+	require.Equal(t, monthly.Palace.Add(9), daily.Palace)
+	require.Equal(t, monthly.Branch.Add(9), daily.Branch)
+	require.Equal(t, nc.Seats[daily.Palace].Stem, daily.Stem)
+}
+
 func TestProjectRejectsMissingYear(t *testing.T) {
 	conv := convention.CohocVNReference()
 	nc, err := ansao.Build(ansao.SubjectFromLunar(15, 6, 1990, false, 12, true), conv)
