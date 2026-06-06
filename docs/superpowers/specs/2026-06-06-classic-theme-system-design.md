@@ -12,6 +12,7 @@ The approved direction is `classic-theme-system-v1`: Classic affects the full ap
 - Keep `viewMode` independent: users can still switch between `board | graph`.
 - Persist the selected appearance mode in the existing Zustand UI store.
 - Preserve existing chart behavior: birth form, chart load/recovery, board clicks, star clicks, focus drawer, hover aspects, focused Phi Hoa overlay, Tuan/Triet markers, timeline scrubber, graph view, and analysis streaming.
+- Preserve the current timeline scrubber structure and slider interaction in Classic. Classic should only restyle the existing slider, ticks, year head, reset action, and month controls.
 - Make Classic visually read as a dense paper chart: warm paper background, black table rules, flat borders, compact typography, red/green/orange semantic star emphasis, and a center block closer to the reference image.
 - Keep Modern visually unchanged except for the new appearance toggle.
 
@@ -20,6 +21,7 @@ The approved direction is `classic-theme-system-v1`: Classic affects the full ap
 - No backend or DTO changes.
 - No separate printable renderer in this pass.
 - No replacement of the existing 4x4 board layout or palace ordering.
+- No alternate timeline layout. The Classic timeline must remain the same functional slider/scrubber users have now.
 - No changes to analysis prompt behavior, cached analysis behavior, or OpenCode/MCP integration.
 - No new dependency for theming.
 
@@ -53,6 +55,12 @@ The class is the main styling hook. Existing child components should not need to
 
 Add a small segmented control in the rail for `Modern` and `Classic`. It should be distinct from the current `Địa Bàn` / `Tinh Đồ` view tabs because it controls appearance, not board content.
 
+### Timeline Scrubber
+
+The Classic timeline keeps the existing `Scrubber` component behavior and layout contract. It should still expose the same slider-style year control, tick marks, current-year head, reset action, and month buttons as the current Modern UI.
+
+Classic styling should make those controls look like a vintage paper instrument: black rules, paper backgrounds, compact labels, and flat selected states. It should not replace the scrubber with a static vertical timeline or a simplified month list.
+
 ### Styling Model
 
 Keep the current CSS as the default Modern theme. Add Classic overrides in `web/src/app/globals.css` scoped under `.theme-classic`.
@@ -60,7 +68,7 @@ Keep the current CSS as the default Modern theme. Add Classic overrides in `web/
 Classic should restyle:
 
 - App background and shell surfaces to warm paper tones.
-- Rail, scrubber, drawer, agent modal/workspace, forms, tabs, buttons, toasts, and popovers with flat paper surfaces, black rules, tighter radii, and compact text.
+- Rail, current slider-based scrubber, drawer, agent modal/workspace, forms, tabs, buttons, toasts, and popovers with flat paper surfaces, black rules, tighter radii, and compact text.
 - Board and cells with black grid lines, square or near-square corners, muted paper cell backgrounds, and flatter focus/hover states.
 - Center `.core` with a classic title, denser metadata layout, subdued watermark/seal treatment, and reduced cosmic animation feel.
 - Star text colors:
@@ -107,6 +115,7 @@ Use the in-app browser on `localhost:3939` to verify:
 - Appearance persists after reload.
 - Board palace click still focuses and opens the drawer.
 - Star click still selects a star.
+- Timeline slider still changes year, the reset action still works, and month controls still select monthly view.
 - Hover/focus overlays still appear in board mode.
 - `Địa Bàn` / `Tinh Đồ` view mode remains independent from the appearance toggle.
 - Mobile viewport renders without clipped or overlapping primary content.
@@ -115,6 +124,7 @@ Use the in-app browser on `localhost:3939` to verify:
 
 - Users can switch between Modern and Classic from the frontend.
 - Classic changes the full app look, not just the board.
+- Classic keeps the current timeline slider/scrubber behavior and only changes its visual theme.
 - No backend changes are required.
 - Existing chart and analysis interactions continue to work.
 - The chosen mode persists across refresh.
