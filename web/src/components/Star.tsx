@@ -6,6 +6,7 @@ import {
   BRIGHTNESS_LUM,
   elementColor,
   isMaleficStar,
+  starElement,
   starColor,
   transformClass,
   transformShortLabel,
@@ -21,7 +22,8 @@ export function Star({ star, isFlow = false, onStarClick }: StarProps) {
   // "major" is the API class for chính tinh; order < 100 is the secondary check
   const isMajor = star.class === "major";
   const isSat = isMaleficStar(star.name);
-  const color = elementColor(star.element) ?? starColor(star.name);
+  const element = star.element || starElement(star.name);
+  const color = elementColor(element) ?? starColor(star.name);
   const lum = star.brightness ? BRIGHTNESS_LUM[star.brightness] ?? "4px" : "4px";
 
   // Tứ Hóa transforms from StarDTO.transforms e.g. "Hóa Lộc" / "L. Hóa Kỵ".
@@ -32,7 +34,7 @@ export function Star({ star, isFlow = false, onStarClick }: StarProps) {
 
   const tip = [
     isFlow ? "Lưu niên" : "",
-    star.element ?? "",
+    element ?? "",
     star.brightness ? BRIGHTNESS_LABEL[star.brightness] ?? "" : "",
     transform ?? "",
   ]

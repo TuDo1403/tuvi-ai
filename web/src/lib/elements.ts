@@ -117,9 +117,13 @@ export function elementColor(element: string | undefined): string | undefined {
   return ELEMENT_COLOR[element];
 }
 
+export function starElement(name: string): NguhanhElement | undefined {
+  return STAR_ELEMENT_BY_NAME.get(normalizeName(name));
+}
+
 export function starColor(name: string): string {
-  const el = STAR_ELEMENT_BY_NAME.get(normalizeName(name));
-  return el ? ELEMENT_COLOR[el] : "#cfd3e6";
+  const el = starElement(name);
+  return el ? ELEMENT_COLOR[el] : "var(--star-neutral, #cfd3e6)";
 }
 
 // Sát tinh (hung stars) go in the right column

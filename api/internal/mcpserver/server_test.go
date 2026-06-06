@@ -10,8 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tuvi/internal/board"
+	"tuvi/internal/core/ansao"
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/convention"
+	"tuvi/internal/core/project"
 	"tuvi/internal/store"
 )
 
@@ -46,6 +48,14 @@ func TestToolsExposeStrictInputSchemas(t *testing.T) {
 	require.Contains(t, chartProps, "chart_id")
 	require.Contains(t, chartProps, "leap_month")
 	require.Contains(t, chartProps, "birth_date_solar")
+
+	timelineSchema := toolsByName["timeline.search"].InputSchema
+	timelineProps := timelineSchema["properties"].(map[string]any)
+	require.Contains(t, timelineProps, "range")
+	require.Contains(t, timelineProps, "grain")
+	require.Contains(t, timelineProps, "topic")
+	require.Contains(t, timelineProps, "query")
+	require.Contains(t, timelineProps, "return")
 
 	canonicalRoles := []string{"self", "siblings", "spouse", "children", "wealth", "health", "travel", "friends", "career", "property", "fortune", "parents"}
 	canonicalBranches := []string{"ty", "suu", "dan", "mao", "thin", "ti", "ngo", "mui", "than", "dau", "tuat", "hoi"}
@@ -199,6 +209,10 @@ func TestPatternMatchReturnsPrintableEvidenceRelations(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
 	require.NotEmpty(t, payload.Matches)
 	for _, match := range payload.Matches {
+		require.Contains(t, []string{"support", "blockage", "modifier"}, match.Classification)
+		require.NotEmpty(t, match.FocusRole)
+		require.NotEmpty(t, match.RelationLens)
+		require.NotEmpty(t, match.Evidence)
 		for _, evidence := range match.SupportingEvidence {
 			require.NotEmpty(t, evidence.Relation)
 			require.NotContains(t, evidence.Relation, "\x00")
@@ -283,11 +297,12 @@ func TestPalaceContextGetReturnsRelationshipBundle(t *testing.T) {
 		ViewingSet struct {
 			Members []ViewingMemberDTO `json:"members"`
 		} `json:"viewing_set"`
-		Flanking   []ViewingMemberDTO            `json:"flanking"`
-		Harmony    ViewingMemberDTO              `json:"harmony"`
-		Transforms map[string][]TransformLineDTO `json:"transforms"`
-		Patterns   []any                         `json:"patterns"`
-		Evidence   []EvidenceDTO                 `json:"evidence"`
+		Flanking             []ViewingMemberDTO            `json:"flanking"`
+		Harmony              ViewingMemberDTO              `json:"harmony"`
+		Transforms           map[string][]TransformLineDTO `json:"transforms"`
+		PalaceStemTransforms TransformBundleDTO            `json:"palace_stem_transforms"`
+		Patterns             []any                         `json:"patterns"`
+		Evidence             []EvidenceDTO                 `json:"evidence"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
 	require.NotEmpty(t, payload.ID)
@@ -309,6 +324,9 @@ func TestPalaceContextGetReturnsRelationshipBundle(t *testing.T) {
 	require.Contains(t, payload.Transforms, "incoming")
 	require.Contains(t, payload.Transforms, "outgoing")
 	require.Len(t, payload.Transforms["outgoing"], 4)
+	require.Equal(t, "complete", payload.PalaceStemTransforms.Status)
+	require.Equal(t, "board.phi_hoa", payload.PalaceStemTransforms.Source)
+	require.Len(t, payload.PalaceStemTransforms.Lines, 4)
 	for _, line := range payload.Transforms["outgoing"] {
 		require.Equal(t, "palace_stem", line.SourceLayer)
 		require.Equal(t, payload.Selector.BranchID, line.From.BranchID)
@@ -385,6 +403,125 @@ func TestTimeLayersGetReturnsCycleStack(t *testing.T) {
 	require.Equal(t, "tieu_han", payload.Minor.Kind)
 	require.NotEmpty(t, payload.Minor.RoleID)
 	require.NotEmpty(t, payload.Evidence)
+}
+
+func TestTimelineSearchReturnsRankedTransformEvidence(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+	hit := firstMCPAnnualTransformHit(t, canon.TransformKy, 2020, 2045)
+	args := birthArgs()
+	args["range"] = map[string]any{"mode": "year", "from_year": hit.year, "to_year": hit.year}
+	args["grain"] = "year"
+	args["topic"] = map[string]any{"role": roleID(hit.role)}
+	args["query"] = map[string]any{
+		"must": []any{
+			map[string]any{
+				"id":           "annual_ky_to_topic",
+				"kind":         "transform",
+				"source_layer": "annual",
+				"transform_id": "ky",
+				"to": map[string]any{
+					"scope":     map[string]any{"role": roleID(hit.role)},
+					"relations": []any{"focus"},
+				},
+				"weight": 50,
+			},
+		},
+	}
+	args["return"] = map[string]any{"limit": 5, "include_evidence": true, "include_scores": true}
+
+	result, err := srv.CallTool(context.Background(), "timeline.search", args)
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+
+	var payload struct {
+		ID    string `json:"id"`
+		Grain string `json:"grain"`
+		Range struct {
+			Mode     string `json:"mode"`
+			FromYear int    `json:"from_year"`
+			ToYear   int    `json:"to_year"`
+		} `json:"range"`
+		Topic struct {
+			RoleID   string `json:"role_id"`
+			BranchID string `json:"branch_id"`
+		} `json:"topic"`
+		Matches []struct {
+			MatchID string `json:"match_id"`
+			Period  struct {
+				Kind  string `json:"kind"`
+				Year  int    `json:"year"`
+				Age   int    `json:"age"`
+				Major struct {
+					FromAge  int    `json:"from_age"`
+					ToAge    int    `json:"to_age"`
+					RoleID   string `json:"role_id"`
+					BranchID string `json:"branch_id"`
+				} `json:"major_cycle"`
+			} `json:"period"`
+			Score    int `json:"score"`
+			Criteria []struct {
+				CriterionID string   `json:"criterion_id"`
+				Status      string   `json:"status"`
+				Score       int      `json:"score"`
+				EvidenceIDs []string `json:"evidence_ids"`
+			} `json:"criteria"`
+			Evidence []struct {
+				EvidenceID  string `json:"evidence_id"`
+				Kind        string `json:"kind"`
+				Layer       string `json:"layer"`
+				StarID      string `json:"star_id"`
+				TransformID string `json:"transform_id"`
+				To          struct {
+					RoleID   string `json:"role_id"`
+					BranchID string `json:"branch_id"`
+				} `json:"to"`
+				RelationToTopic string `json:"relation_to_topic"`
+			} `json:"evidence"`
+		} `json:"matches"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
+	require.NotEmpty(t, payload.ID)
+	require.Equal(t, "year", payload.Grain)
+	require.Equal(t, "year", payload.Range.Mode)
+	require.Equal(t, hit.year, payload.Range.FromYear)
+	require.Equal(t, hit.year, payload.Range.ToYear)
+	require.Equal(t, roleID(hit.role), payload.Topic.RoleID)
+	require.Len(t, payload.Matches, 1)
+	require.Equal(t, hit.year, payload.Matches[0].Period.Year)
+	require.Equal(t, 50, payload.Matches[0].Score)
+	require.Equal(t, "annual_ky_to_topic", payload.Matches[0].Criteria[0].CriterionID)
+	require.Equal(t, "matched", payload.Matches[0].Criteria[0].Status)
+	require.NotEmpty(t, payload.Matches[0].Criteria[0].EvidenceIDs)
+	require.NotEmpty(t, payload.Matches[0].Evidence)
+	require.Equal(t, "transform", payload.Matches[0].Evidence[0].Kind)
+	require.Equal(t, "annual", payload.Matches[0].Evidence[0].Layer)
+	require.Equal(t, "ky", payload.Matches[0].Evidence[0].TransformID)
+	require.Equal(t, roleID(hit.role), payload.Matches[0].Evidence[0].To.RoleID)
+	require.Equal(t, "focus", payload.Matches[0].Evidence[0].RelationToTopic)
+}
+
+func TestTimelineSearchRejectsUnsupportedGrain(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+	args := birthArgs()
+	args["range"] = map[string]any{"mode": "age", "from_age": 20, "to_age": 30}
+	args["grain"] = "month"
+	args["query"] = map[string]any{
+		"should": []any{
+			map[string]any{
+				"id":     "any_cycle",
+				"kind":   "cycle",
+				"cycle":  "major_cycle",
+				"where":  map[string]any{"relations": []any{"any"}},
+				"weight": 1,
+			},
+		},
+		"minimum_should_match": 1,
+	}
+
+	result, err := srv.CallTool(context.Background(), "timeline.search", args)
+	require.NoError(t, err)
+	require.True(t, result.IsError)
+	require.Contains(t, result.Content[0].Text, "unsupported grain")
 }
 
 func TestTransformsGetLabelsLayeredTuHoaLines(t *testing.T) {
@@ -551,6 +688,7 @@ func TestReadingContextGetComposesContextAndReusesMemory(t *testing.T) {
 			Question      string `json:"question"`
 			Topic         string `json:"topic"`
 			RequestType   string `json:"request_type"`
+			Mode          string `json:"mode"`
 			MethodProfile string `json:"method_profile"`
 		} `json:"request"`
 		Memory struct {
@@ -571,7 +709,8 @@ func TestReadingContextGetComposesContextAndReusesMemory(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
 	require.Equal(t, chartPayload.ID, payload.ID)
-	require.Equal(t, "timed_topic", payload.Request.RequestType)
+	require.Equal(t, "timed_reading", payload.Request.RequestType)
+	require.Equal(t, "timed_reading", payload.Request.Mode)
 	require.Equal(t, "career", payload.Request.Topic)
 	require.True(t, payload.Memory.BaselineFound)
 	require.Contains(t, payload.Memory.ReusedScopes, "baseline.overview")
@@ -584,6 +723,30 @@ func TestReadingContextGetComposesContextAndReusesMemory(t *testing.T) {
 	require.NotNil(t, payload.Patterns)
 	require.NotEmpty(t, payload.KnowledgeSuggestions)
 	require.NotEmpty(t, payload.Evidence)
+}
+
+func TestReadingContextGetReturnsFullChartBundleForFullMode(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+	args := birthArgs()
+	args["question"] = "Luận toàn bộ lá số"
+	args["topic"] = "general"
+	args["mode"] = "full_chart_reading"
+	args["method_profile"] = "tam_hop_80_phi_tinh_20"
+
+	result, err := srv.CallTool(context.Background(), "reading_context.get", args)
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+
+	var payload ReadingContextPayload
+	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
+	require.Equal(t, "full_chart_reading", payload.Request.Mode)
+	require.NotNil(t, payload.FullChartContext)
+	require.Len(t, payload.FullChartContext.Palaces, canon.RoleCount)
+	for _, palace := range payload.FullChartContext.Palaces {
+		require.NotEmpty(t, palace.Selector.RoleID)
+		require.Equal(t, "complete", palace.PalaceStemTransforms.Status)
+		require.Len(t, palace.PalaceStemTransforms.Lines, 4)
+	}
 }
 
 func TestAnalysisValidateFlagsMissingChecksLayerMixingAndOverclaims(t *testing.T) {
@@ -688,6 +851,29 @@ func TestServeRespondsWithLineDelimitedFrames(t *testing.T) {
 	require.Contains(t, text, `"id":2`)
 	require.Contains(t, text, "chart.get")
 	require.NotContains(t, text, "method not found")
+}
+
+type mcpTransformHit struct {
+	year int
+	role canon.PalaceRole
+}
+
+func firstMCPAnnualTransformHit(t *testing.T, transform canon.Transform, fromYear, toYear int) mcpTransformHit {
+	t.Helper()
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromLunar(15, 6, 1990, false, 12, true), conv)
+	require.NoError(t, err)
+	for year := fromYear; year <= toYear; year++ {
+		view, err := project.Project(nc, project.TimeCoord{Year: year}, conv)
+		require.NoError(t, err)
+		for _, placement := range view.Effective {
+			if placement.Transforms.Has(canon.LayerAnnual, transform) {
+				return mcpTransformHit{year: year, role: nc.Seats[placement.At].Role}
+			}
+		}
+	}
+	require.Failf(t, "missing annual transform hit", "transform %d between %d and %d", transform, fromYear, toYear)
+	return mcpTransformHit{}
 }
 
 func mcpFrame(payload string) string {

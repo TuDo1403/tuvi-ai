@@ -3,12 +3,15 @@
 import type { BoardDTO } from "@/lib/types";
 import { BirthForm } from "./BirthForm";
 import type { BirthInput } from "@/lib/types";
+import type { AppearanceMode } from "@/store/chart";
 
 interface RailProps {
   board: BoardDTO | null;
   viewMode: "board" | "graph";
+  appearanceMode: AppearanceMode;
   onBirthSubmit: (input: BirthInput) => void;
   onViewModeChange: (mode: "board" | "graph") => void;
+  onAppearanceModeChange: (mode: AppearanceMode) => void;
   loading?: boolean;
   isOffline?: boolean;
 }
@@ -16,8 +19,10 @@ interface RailProps {
 export function Rail({
   board,
   viewMode,
+  appearanceMode,
   onBirthSubmit,
   onViewModeChange,
+  onAppearanceModeChange,
   loading,
   isOffline,
 }: RailProps) {
@@ -119,6 +124,26 @@ export function Rail({
           </div>
         </>
       )}
+
+      <div className="divider" />
+
+      {/* Appearance toggle */}
+      <div className="appearance-tabs" aria-label="Appearance mode">
+        <button
+          type="button"
+          className={appearanceMode === "modern" ? "on" : ""}
+          onClick={() => onAppearanceModeChange("modern")}
+        >
+          Modern
+        </button>
+        <button
+          type="button"
+          className={appearanceMode === "classic" ? "on" : ""}
+          onClick={() => onAppearanceModeChange("classic")}
+        >
+          Classic
+        </button>
+      </div>
 
       <div className="divider" />
 

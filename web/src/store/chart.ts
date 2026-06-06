@@ -6,6 +6,7 @@ import type { BirthInput, BoardDTO } from "@/lib/types";
 import { DEFAULT_BIRTH, DEFAULT_VIEW_YEAR } from "@/lib/hooks";
 
 type ViewMode = "board" | "graph";
+export type AppearanceMode = "modern" | "classic";
 
 const noopStorage = {
   getItem: () => null,
@@ -29,6 +30,7 @@ interface ChartState {
   dimmed: boolean; // true → emphasise the focused palace's tam-phương-tứ-chính
   hoveredBranchId: number | null; // branch_id of hovered palace
   viewMode: ViewMode;
+  appearanceMode: AppearanceMode;
 
   // Actions
   setChart: (id: string, board: BoardDTO, offline?: boolean, birthInput?: BirthInput) => void;
@@ -39,6 +41,7 @@ interface ChartState {
   setDimmed: (dimmed: boolean) => void;
   setHoveredBranchId: (branchId: number | null) => void;
   setViewMode: (mode: ViewMode) => void;
+  setAppearanceMode: (mode: AppearanceMode) => void;
 }
 
 export const useChartStore = create<ChartState>()(
@@ -54,6 +57,7 @@ export const useChartStore = create<ChartState>()(
       dimmed: false,
       hoveredBranchId: null,
       viewMode: "board",
+      appearanceMode: "modern",
 
       setChart: (id, board, offline = false, birthInput) =>
         set((state) => ({ chartId: id, board, isOffline: offline, birthInput: birthInput ?? state.birthInput })),
@@ -64,6 +68,7 @@ export const useChartStore = create<ChartState>()(
       setDimmed: (dimmed) => set({ dimmed }),
       setHoveredBranchId: (branchId) => set({ hoveredBranchId: branchId }),
       setViewMode: (mode) => set({ viewMode: mode }),
+      setAppearanceMode: (mode) => set({ appearanceMode: mode }),
     }),
     {
       name: "tuvi.chart.ui",
@@ -79,6 +84,7 @@ export const useChartStore = create<ChartState>()(
         focusedRoleId: state.focusedRoleId,
         dimmed: state.dimmed,
         viewMode: state.viewMode,
+        appearanceMode: state.appearanceMode,
       }),
     },
   ),

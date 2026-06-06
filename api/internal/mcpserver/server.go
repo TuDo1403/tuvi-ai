@@ -26,6 +26,7 @@ import (
 	"tuvi/internal/core/lexicon"
 	"tuvi/internal/core/pattern"
 	"tuvi/internal/core/project"
+	"tuvi/internal/core/timeline"
 	"tuvi/internal/store"
 )
 
@@ -240,16 +241,29 @@ type ViewingSetContextDTO struct {
 	Members []ViewingMemberDTO `json:"members"`
 }
 
+type TransformBundleDTO struct {
+	Status   string             `json:"status"`
+	Source   string             `json:"source"`
+	Expected int                `json:"expected"`
+	Returned int                `json:"returned"`
+	Lines    []TransformLineDTO `json:"lines"`
+}
+
 type PalaceContextPayload struct {
-	ID         string                        `json:"id"`
-	Selector   PalaceRefDTO                  `json:"selector"`
-	Focus      PalaceFocusDTO                `json:"focus"`
-	ViewingSet ViewingSetContextDTO          `json:"viewing_set"`
-	Flanking   []ViewingMemberDTO            `json:"flanking"`
-	Harmony    ViewingMemberDTO              `json:"harmony"`
-	Transforms map[string][]TransformLineDTO `json:"transforms"`
-	Patterns   []any                         `json:"patterns"`
-	Evidence   []EvidenceDTO                 `json:"evidence"`
+	ID                   string                        `json:"id"`
+	Selector             PalaceRefDTO                  `json:"selector"`
+	Focus                PalaceFocusDTO                `json:"focus"`
+	ViewingSet           ViewingSetContextDTO          `json:"viewing_set"`
+	Flanking             []ViewingMemberDTO            `json:"flanking"`
+	Harmony              ViewingMemberDTO              `json:"harmony"`
+	Transforms           map[string][]TransformLineDTO `json:"transforms"`
+	PalaceStemTransforms TransformBundleDTO            `json:"palace_stem_transforms"`
+	Patterns             []any                         `json:"patterns"`
+	Evidence             []EvidenceDTO                 `json:"evidence"`
+}
+
+type FullChartContextDTO struct {
+	Palaces []PalaceContextPayload `json:"palaces"`
 }
 
 type LunarYearDTO struct {
@@ -331,10 +345,99 @@ type TransformsPayload struct {
 	Summary TransformSummaryDTO `json:"summary"`
 }
 
+type TimelineRangeDTO struct {
+	Mode     string `json:"mode"`
+	FromAge  int    `json:"from_age,omitempty"`
+	ToAge    int    `json:"to_age,omitempty"`
+	FromYear int    `json:"from_year,omitempty"`
+	ToYear   int    `json:"to_year,omitempty"`
+}
+
+type TimelineMajorCycleDTO struct {
+	FromAge  int    `json:"from_age"`
+	ToAge    int    `json:"to_age"`
+	RoleID   string `json:"role_id"`
+	Role     string `json:"role"`
+	BranchID string `json:"branch_id"`
+	Branch   string `json:"branch"`
+}
+
+type TimelinePeriodDTO struct {
+	Kind       string                `json:"kind"`
+	Year       int                   `json:"year,omitempty"`
+	Age        int                   `json:"age,omitempty"`
+	MajorCycle TimelineMajorCycleDTO `json:"major_cycle"`
+}
+
+type TimelineCriterionDTO struct {
+	CriterionID string   `json:"criterion_id"`
+	Status      string   `json:"status"`
+	Score       int      `json:"score"`
+	EvidenceIDs []string `json:"evidence_ids"`
+}
+
+type TimelineEvidenceDTO struct {
+	EvidenceID      string       `json:"evidence_id"`
+	Kind            string       `json:"kind"`
+	Layer           string       `json:"layer,omitempty"`
+	Cycle           string       `json:"cycle,omitempty"`
+	RoleID          string       `json:"role_id,omitempty"`
+	Role            string       `json:"role,omitempty"`
+	BranchID        string       `json:"branch_id,omitempty"`
+	Branch          string       `json:"branch,omitempty"`
+	StarID          string       `json:"star_id,omitempty"`
+	Star            string       `json:"star,omitempty"`
+	StarClass       string       `json:"star_class,omitempty"`
+	TransformID     string       `json:"transform_id,omitempty"`
+	Transform       string       `json:"transform,omitempty"`
+	From            PalaceRefDTO `json:"from,omitempty"`
+	To              PalaceRefDTO `json:"to,omitempty"`
+	RelationToTopic string       `json:"relation_to_topic,omitempty"`
+	EffectClass     string       `json:"effect_class,omitempty"`
+	Weight          int          `json:"weight,omitempty"`
+}
+
+type TimelineMatchDTO struct {
+	MatchID    string                 `json:"match_id"`
+	Period     TimelinePeriodDTO      `json:"period"`
+	Score      int                    `json:"score"`
+	Confidence string                 `json:"confidence"`
+	Polarity   string                 `json:"polarity"`
+	Criteria   []TimelineCriterionDTO `json:"criteria"`
+	Evidence   []TimelineEvidenceDTO  `json:"evidence"`
+	Warnings   []string               `json:"warnings,omitempty"`
+}
+
+type TimelineFacetDTO struct {
+	ByMajorCycle []TimelineMajorCycleFacetDTO `json:"by_major_cycle"`
+}
+
+type TimelineMajorCycleFacetDTO struct {
+	FromAge    int    `json:"from_age"`
+	ToAge      int    `json:"to_age"`
+	RoleID     string `json:"role_id"`
+	Role       string `json:"role"`
+	BranchID   string `json:"branch_id"`
+	Branch     string `json:"branch"`
+	MatchCount int    `json:"match_count"`
+	MaxScore   int    `json:"max_score"`
+}
+
+type TimelineSearchPayload struct {
+	ID       string             `json:"id"`
+	SearchID string             `json:"search_id"`
+	Grain    string             `json:"grain"`
+	Range    TimelineRangeDTO   `json:"range"`
+	Topic    PalaceRefDTO       `json:"topic"`
+	Matches  []TimelineMatchDTO `json:"matches"`
+	Facets   TimelineFacetDTO   `json:"facets"`
+}
+
 type ReadingRequestDTO struct {
 	Question      string `json:"question"`
 	Topic         string `json:"topic"`
 	RequestType   string `json:"request_type"`
+	Mode          string `json:"mode"`
 	MethodProfile string `json:"method_profile"`
 }
 
@@ -347,17 +450,18 @@ type ReadingMemoryDTO struct {
 }
 
 type ReadingContextPayload struct {
-	ID                   string            `json:"id"`
-	Request              ReadingRequestDTO `json:"request"`
-	Memory               ReadingMemoryDTO  `json:"memory"`
-	Overview             map[string]any    `json:"overview"`
-	RootContext          map[string]any    `json:"root_context"`
-	TopicContext         map[string]any    `json:"topic_context"`
-	TimeContext          map[string]any    `json:"time_context"`
-	PhiTinh              map[string]any    `json:"phi_tinh"`
-	Patterns             []any             `json:"patterns"`
-	KnowledgeSuggestions []string          `json:"knowledge_suggestions"`
-	Evidence             []EvidenceDTO     `json:"evidence"`
+	ID                   string               `json:"id"`
+	Request              ReadingRequestDTO    `json:"request"`
+	Memory               ReadingMemoryDTO     `json:"memory"`
+	Overview             map[string]any       `json:"overview"`
+	RootContext          map[string]any       `json:"root_context"`
+	TopicContext         map[string]any       `json:"topic_context"`
+	FullChartContext     *FullChartContextDTO `json:"full_chart_context,omitempty"`
+	TimeContext          map[string]any       `json:"time_context"`
+	PhiTinh              map[string]any       `json:"phi_tinh"`
+	Patterns             []any                `json:"patterns"`
+	KnowledgeSuggestions []string             `json:"knowledge_suggestions"`
+	Evidence             []EvidenceDTO        `json:"evidence"`
 }
 
 type ValidationIssueDTO struct {
@@ -392,7 +496,12 @@ type PatternMatchDTO struct {
 	Method             string               `json:"method"`
 	Layer              string               `json:"layer"`
 	Topic              string               `json:"topic"`
+	Classification     string               `json:"classification"`
+	FocusRole          string               `json:"focus_role,omitempty"`
+	FocusBranch        string               `json:"focus_branch,omitempty"`
+	RelationLens       string               `json:"relation_lens"`
 	Strength           string               `json:"strength"`
+	Evidence           []PatternEvidenceDTO `json:"evidence"`
 	SupportingEvidence []PatternEvidenceDTO `json:"supporting_evidence"`
 	BreakingEvidence   []PatternEvidenceDTO `json:"breaking_evidence"`
 	Cautions           []string             `json:"cautions"`
@@ -443,32 +552,34 @@ const (
 )
 
 type chartArgs struct {
-	Calendar         string    `json:"calendar"`
-	Day              int       `json:"day"`
-	Month            int       `json:"month"`
-	Year             int       `json:"year"`
-	Hour             int       `json:"hour"`
-	Minute           int       `json:"minute"`
-	Male             bool      `json:"male"`
-	LeapMonth        bool      `json:"leap_month"`
-	BirthDateIsSolar *bool     `json:"birth_date_solar,omitempty"`
-	ChartID          string    `json:"chart_id"`
-	Role             string    `json:"role"`
-	Branch           string    `json:"branch"`
-	StarID           uint16    `json:"star_id"`
-	NodeID           string    `json:"node_id"`
-	Query            string    `json:"query"`
-	Limit            int       `json:"limit"`
-	Source           string    `json:"source"`
-	Scope            string    `json:"scope"`
-	Question         string    `json:"question"`
-	Topic            string    `json:"topic"`
-	MethodProfile    string    `json:"method_profile"`
-	ReuseMemory      bool      `json:"reuse_memory"`
-	Draft            string    `json:"draft"`
-	RequiredChecks   []string  `json:"required_checks"`
-	EvidenceRefs     []string  `json:"evidence_refs"`
-	Time             *timeArgs `json:"time"`
+	Calendar         string          `json:"calendar"`
+	Day              int             `json:"day"`
+	Month            int             `json:"month"`
+	Year             int             `json:"year"`
+	Hour             int             `json:"hour"`
+	Minute           int             `json:"minute"`
+	Male             bool            `json:"male"`
+	LeapMonth        bool            `json:"leap_month"`
+	BirthDateIsSolar *bool           `json:"birth_date_solar,omitempty"`
+	ChartID          string          `json:"chart_id"`
+	Role             string          `json:"role"`
+	Branch           string          `json:"branch"`
+	StarID           uint16          `json:"star_id"`
+	NodeID           string          `json:"node_id"`
+	Query            json.RawMessage `json:"query"`
+	Limit            int             `json:"limit"`
+	Source           string          `json:"source"`
+	Scope            string          `json:"scope"`
+	Question         string          `json:"question"`
+	Topic            json.RawMessage `json:"topic"`
+	MethodProfile    string          `json:"method_profile"`
+	Mode             string          `json:"mode"`
+	ReuseMemory      bool            `json:"reuse_memory"`
+	IncludePhiHoa    bool            `json:"include_phi_hoa"`
+	Draft            string          `json:"draft"`
+	RequiredChecks   []string        `json:"required_checks"`
+	EvidenceRefs     []string        `json:"evidence_refs"`
+	Time             *timeArgs       `json:"time"`
 }
 
 type timeArgs struct {
@@ -476,6 +587,72 @@ type timeArgs struct {
 	Month int `json:"month"`
 	Day   int `json:"day"`
 	Hour  int `json:"hour"`
+}
+
+type timelineSearchArgs struct {
+	Range  timelineRangeArgs  `json:"range"`
+	Grain  string             `json:"grain"`
+	Topic  json.RawMessage    `json:"topic"`
+	Query  timelineQueryArgs  `json:"query"`
+	Return timelineReturnArgs `json:"return"`
+}
+
+type timelineRangeArgs struct {
+	Mode       string `json:"mode"`
+	FromAge    int    `json:"from_age"`
+	ToAge      int    `json:"to_age"`
+	FromYear   int    `json:"from_year"`
+	ToYear     int    `json:"to_year"`
+	AnchorYear int    `json:"anchor_year"`
+	Direction  string `json:"direction"`
+	Years      int    `json:"years"`
+}
+
+type timelineReturnArgs struct {
+	Limit           int    `json:"limit"`
+	IncludeEvidence bool   `json:"include_evidence"`
+	IncludeScores   bool   `json:"include_scores"`
+	GroupBy         string `json:"group_by"`
+}
+
+type timelineQueryArgs struct {
+	Must               []timelineCriterionArgs `json:"must"`
+	Should             []timelineCriterionArgs `json:"should"`
+	MustNot            []timelineCriterionArgs `json:"must_not"`
+	MinimumShouldMatch int                     `json:"minimum_should_match"`
+}
+
+type timelineCriterionArgs struct {
+	ID          string               `json:"id"`
+	Kind        string               `json:"kind"`
+	Layer       string               `json:"layer"`
+	SourceLayer string               `json:"source_layer"`
+	TransformID string               `json:"transform_id"`
+	StarID      string               `json:"star_id"`
+	Stars       []string             `json:"stars"`
+	Class       string               `json:"class"`
+	MinCount    int                  `json:"min_count"`
+	Cycle       string               `json:"cycle"`
+	Mode        string               `json:"mode"`
+	Where       timelineSelectorArgs `json:"where"`
+	From        timelineSelectorArgs `json:"from"`
+	To          timelineSelectorArgs `json:"to"`
+	Target      timelineSelectorArgs `json:"target"`
+	By          []string             `json:"by"`
+	MinStrength string               `json:"min_strength"`
+	Weight      int                  `json:"weight"`
+}
+
+type timelineSelectorArgs struct {
+	Scope     timelineScopeArgs `json:"scope"`
+	Relations []string          `json:"relations"`
+	Role      string            `json:"role"`
+	Branch    string            `json:"branch"`
+}
+
+type timelineScopeArgs struct {
+	Role   string `json:"role"`
+	Branch string `json:"branch"`
 }
 
 type analysisArgs struct {
@@ -546,6 +723,7 @@ func (s *Server) Tools() []Tool {
 	roleProps := roleSchema["properties"].(map[string]any)
 	roleProps["role"] = map[string]any{"type": "string", "enum": roleEnum}
 	roleProps["branch"] = map[string]any{"type": "string", "enum": branchEnum}
+	roleProps["include_phi_hoa"] = map[string]any{"type": "boolean"}
 	timeSchema := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -560,6 +738,87 @@ func (s *Server) Tools() []Tool {
 	graphSchema["properties"].(map[string]any)["time"] = timeSchema
 	transformSchema := cloneSchema(roleSchema)
 	transformSchema["properties"].(map[string]any)["source"] = map[string]any{"type": "string", "enum": []string{"all", "natal", "major_cycle", "annual", "palace_stem"}}
+	timelineRangeSchema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"mode":        map[string]any{"type": "string", "enum": []string{"age", "year", "relative", "lifetime"}},
+			"from_age":    map[string]any{"type": "integer"},
+			"to_age":      map[string]any{"type": "integer"},
+			"from_year":   map[string]any{"type": "integer"},
+			"to_year":     map[string]any{"type": "integer"},
+			"anchor_year": map[string]any{"type": "integer"},
+			"direction":   map[string]any{"type": "string", "enum": []string{"future", "past"}},
+			"years":       map[string]any{"type": "integer"},
+		},
+	}
+	timelineSelectorSchema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"scope": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"role":   map[string]any{"type": "string", "enum": roleEnum},
+					"branch": map[string]any{"type": "string", "enum": branchEnum},
+				},
+			},
+			"relations": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"role":      map[string]any{"type": "string", "enum": roleEnum},
+			"branch":    map[string]any{"type": "string", "enum": branchEnum},
+		},
+	}
+	timelineCriterionSchema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"id":           map[string]any{"type": "string"},
+			"kind":         map[string]any{"type": "string"},
+			"layer":        map[string]any{"type": "string"},
+			"source_layer": map[string]any{"type": "string"},
+			"transform_id": map[string]any{"type": "string"},
+			"star_id":      map[string]any{"type": "string"},
+			"stars":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"class":        map[string]any{"type": "string"},
+			"min_count":    map[string]any{"type": "integer"},
+			"cycle":        map[string]any{"type": "string"},
+			"mode":         map[string]any{"type": "string"},
+			"where":        timelineSelectorSchema,
+			"from":         timelineSelectorSchema,
+			"to":           timelineSelectorSchema,
+			"target":       timelineSelectorSchema,
+			"by":           map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"min_strength": map[string]any{"type": "string"},
+			"weight":       map[string]any{"type": "integer"},
+		},
+	}
+	timelineQuerySchema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"must":                 map[string]any{"type": "array", "items": timelineCriterionSchema},
+			"should":               map[string]any{"type": "array", "items": timelineCriterionSchema},
+			"must_not":             map[string]any{"type": "array", "items": timelineCriterionSchema},
+			"minimum_should_match": map[string]any{"type": "integer"},
+		},
+	}
+	timelineSearchSchema := cloneSchema(birthSchema)
+	timelineProps := timelineSearchSchema["properties"].(map[string]any)
+	timelineProps["range"] = timelineRangeSchema
+	timelineProps["grain"] = map[string]any{"type": "string", "enum": []string{"major_cycle", "year"}}
+	timelineProps["topic"] = map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"role":   map[string]any{"type": "string", "enum": roleEnum},
+			"branch": map[string]any{"type": "string", "enum": branchEnum},
+		},
+	}
+	timelineProps["query"] = timelineQuerySchema
+	timelineProps["return"] = map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"limit":            map[string]any{"type": "integer"},
+			"include_evidence": map[string]any{"type": "boolean"},
+			"include_scores":   map[string]any{"type": "boolean"},
+			"group_by":         map[string]any{"type": "string"},
+		},
+	}
 	patternSchema := cloneSchema(roleSchema)
 	patternSchema["properties"].(map[string]any)["scope"] = map[string]any{"type": "string", "enum": []string{"natal", "time", "natal_and_time"}}
 	patternSchema["properties"].(map[string]any)["topic"] = map[string]any{"type": "string"}
@@ -567,6 +826,7 @@ func (s *Server) Tools() []Tool {
 	readingSchema := cloneSchema(transformSchema)
 	readingSchema["properties"].(map[string]any)["question"] = map[string]any{"type": "string"}
 	readingSchema["properties"].(map[string]any)["topic"] = map[string]any{"type": "string", "enum": []string{"general", "personality", "career", "wealth", "relationship", "family", "health", "children", "property", "friends", "travel", "education", "timing", "custom"}}
+	readingSchema["properties"].(map[string]any)["mode"] = map[string]any{"type": "string", "enum": []string{"general_overview", "full_chart_reading", "palace_reading", "topic_reading", "timed_reading", "reverse_timing_search", "pattern_reading", "phi_hoa_reading", "follow_up", "challenge_or_correction"}}
 	readingSchema["properties"].(map[string]any)["method_profile"] = map[string]any{"type": "string", "enum": []string{"tam_hop_80_phi_tinh_20"}}
 	readingSchema["properties"].(map[string]any)["reuse_memory"] = map[string]any{"type": "boolean"}
 	validateSchema := cloneSchema(graphSchema)
@@ -616,6 +876,7 @@ func (s *Server) Tools() []Tool {
 		{Name: "overview.get", Description: "Return deterministic whole-chart structural anchors.", InputSchema: birthSchema},
 		{Name: "palace_context.get", Description: "Return one palace with viewing-set, flank, harmony, marker, transform, and pattern context.", InputSchema: roleSchema},
 		{Name: "time_layers.get", Description: "Return the active Dai Van, Luu Nien, and Tieu Han stack for a year.", InputSchema: graphSchema},
+		{Name: "timeline.search", Description: "Reverse-search major-cycle or yearly periods matching structured timing criteria.", InputSchema: timelineSearchSchema},
 		{Name: "transforms.get", Description: "Return layered Tu Hoa transform lines and relation to a selected topic.", InputSchema: transformSchema},
 		{Name: "reading_context.get", Description: "Return the deterministic context bundle needed for a disciplined reading.", InputSchema: readingSchema},
 		{Name: "analysis.validate", Description: "Validate a draft reading against method and evidence requirements.", InputSchema: validateSchema},
@@ -766,6 +1027,8 @@ func (s *Server) CallTool(ctx context.Context, name string, args map[string]any)
 		return s.callPalaceContextGet(args)
 	case "time_layers.get":
 		return s.callTimeLayersGet(args)
+	case "timeline.search":
+		return s.callTimelineSearch(args)
 	case "transforms.get":
 		return s.callTransformsGet(args)
 	case "reading_context.get":
@@ -1093,10 +1356,22 @@ func (s *Server) callPalaceContextGet(args map[string]any) (CallResult, error) {
 	if err != nil {
 		return errorResult(err), nil
 	}
+	var view project.ChartView
+	hasTime := false
 	if t, err := timeCoordFromArgs(parsed, false); err != nil {
 		return errorResult(err), nil
 	} else if t.Year > 0 {
-		dto, err = board.BuildView(nc, t, s.conv)
+		hasTime = true
+		view, err = project.Project(nc, t, s.conv)
+		if err != nil {
+			return errorResult(err), nil
+		}
+		dto, err = board.BuildChartView(view, s.conv)
+		if err != nil {
+			return errorResult(err), nil
+		}
+	} else {
+		view, err = project.NatalView(nc, s.conv)
 		if err != nil {
 			return errorResult(err), nil
 		}
@@ -1123,6 +1398,13 @@ func (s *Server) callPalaceContextGet(args map[string]any) (CallResult, error) {
 			Kind:       "palace",
 		})
 	}
+	outgoing := s.palaceStemTransformLinesForSource(nc, dto, branch, branch)
+	incoming := s.palaceStemTransformLinesIncoming(nc, dto, branch)
+	patternLayer := "natal"
+	if hasTime {
+		patternLayer = "natal_and_time"
+	}
+	patterns := s.patternMatchesForBranch(dto, view, branch, selector.RoleID, patternLayer, 20)
 	payload := PalaceContextPayload{
 		ID:       dto.Center.BuildHash,
 		Selector: selector,
@@ -1138,11 +1420,12 @@ func (s *Server) callPalaceContextGet(args map[string]any) (CallResult, error) {
 		},
 		Harmony: viewingMemberFromCell("harmony", dto.Cells[harmony], harmony),
 		Transforms: map[string][]TransformLineDTO{
-			"incoming": s.palaceStemTransformLinesIncoming(nc, dto, branch),
-			"outgoing": s.palaceStemTransformLinesForSource(nc, dto, branch, branch),
+			"incoming": incoming,
+			"outgoing": outgoing,
 		},
-		Patterns: []any{},
-		Evidence: evidence,
+		PalaceStemTransforms: transformBundle(outgoing, "board.phi_hoa"),
+		Patterns:             patternMatchesToAny(patterns),
+		Evidence:             evidence,
 	}
 	return jsonResult(payload)
 }
@@ -1210,6 +1493,140 @@ func (s *Server) callTimeLayersGet(args map[string]any) (CallResult, error) {
 		},
 	}
 	return jsonResult(payload)
+}
+
+func (s *Server) callTimelineSearch(args map[string]any) (CallResult, error) {
+	nc, dto, _, err := s.buildBoardWithArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	parsed, err := decodeTimelineSearchArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	req, err := timelineSearchRequest(nc, parsed, s.conv)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	result, err := timeline.Search(req)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	return jsonResult(timelineSearchPayload(dto, result, s.conv))
+}
+
+func timelineSearchPayload(dto board.DTO, result timeline.SearchResult, conv convention.Convention) TimelineSearchPayload {
+	matches := make([]TimelineMatchDTO, 0, len(result.Matches))
+	for _, match := range result.Matches {
+		criteria := make([]TimelineCriterionDTO, 0, len(match.Criteria))
+		for _, criterion := range match.Criteria {
+			criteria = append(criteria, TimelineCriterionDTO{
+				CriterionID: criterion.CriterionID,
+				Status:      string(criterion.Status),
+				Score:       criterion.Score,
+				EvidenceIDs: criterion.EvidenceIDs,
+			})
+		}
+		evidence := make([]TimelineEvidenceDTO, 0, len(match.Evidence))
+		for _, item := range match.Evidence {
+			evidence = append(evidence, timelineEvidenceDTO(dto, item, conv))
+		}
+		matches = append(matches, TimelineMatchDTO{
+			MatchID:    match.MatchID,
+			Period:     timelinePeriodDTO(dto, match.Period),
+			Score:      match.Score,
+			Confidence: match.Confidence,
+			Polarity:   match.Polarity,
+			Criteria:   criteria,
+			Evidence:   evidence,
+			Warnings:   match.Warnings,
+		})
+	}
+	facets := make([]TimelineMajorCycleFacetDTO, 0, len(result.Facets.ByMajorCycle))
+	for _, facet := range result.Facets.ByMajorCycle {
+		facets = append(facets, TimelineMajorCycleFacetDTO{
+			FromAge:    facet.FromAge,
+			ToAge:      facet.ToAge,
+			RoleID:     roleID(facet.Role),
+			Role:       lexicon.Vietnamese.Role(facet.Role),
+			BranchID:   branchID(facet.Branch),
+			Branch:     lexicon.Vietnamese.Branch(facet.Branch),
+			MatchCount: facet.MatchCount,
+			MaxScore:   facet.MaxScore,
+		})
+	}
+	return TimelineSearchPayload{
+		ID:       result.ID,
+		SearchID: result.SearchID,
+		Grain:    string(result.Grain),
+		Range: TimelineRangeDTO{
+			Mode:     string(result.Range.Mode),
+			FromAge:  result.Range.FromAge,
+			ToAge:    result.Range.ToAge,
+			FromYear: result.Range.FromYear,
+			ToYear:   result.Range.ToYear,
+		},
+		Topic:   timelinePalaceRef(dto, result.TopicRole, result.TopicBranch),
+		Matches: matches,
+		Facets:  TimelineFacetDTO{ByMajorCycle: facets},
+	}
+}
+
+func timelinePeriodDTO(dto board.DTO, period timeline.PeriodKey) TimelinePeriodDTO {
+	return TimelinePeriodDTO{
+		Kind: string(period.Kind),
+		Year: period.Year,
+		Age:  period.Age,
+		MajorCycle: TimelineMajorCycleDTO{
+			FromAge:  period.MajorFromAge,
+			ToAge:    period.MajorToAge,
+			RoleID:   roleID(period.MajorRole),
+			Role:     lexicon.Vietnamese.Role(period.MajorRole),
+			BranchID: branchID(period.MajorBranch),
+			Branch:   lexicon.Vietnamese.Branch(period.MajorBranch),
+		},
+	}
+}
+
+func timelineEvidenceDTO(dto board.DTO, item timeline.Evidence, conv convention.Convention) TimelineEvidenceDTO {
+	out := TimelineEvidenceDTO{
+		EvidenceID:      item.EvidenceID,
+		Kind:            string(item.Kind),
+		Layer:           sourceLayerID(item.Layer),
+		Cycle:           string(item.Cycle),
+		RoleID:          roleID(item.Role),
+		Role:            lexicon.Vietnamese.Role(item.Role),
+		BranchID:        branchID(item.Branch),
+		Branch:          lexicon.Vietnamese.Branch(item.Branch),
+		RelationToTopic: string(item.RelationToTopic),
+		EffectClass:     item.Effect,
+		Weight:          item.Weight,
+	}
+	if item.Star != canon.StarNone {
+		out.StarID = starIDString(item.Star)
+		out.Star = lexicon.Vietnamese.Star(conv.Registry, item.Star)
+		out.StarClass = starClassID(item.StarClass)
+	}
+	if item.Kind == timeline.FactTransform {
+		out.TransformID = transformID(item.Transform)
+		out.Transform = lexicon.Vietnamese.Transform(item.Transform)
+		out.EffectClass = transformEffectClass(item.Transform)
+		out.From = timelinePalaceRef(dto, item.FromRole, item.FromBranch)
+		out.To = timelinePalaceRef(dto, item.ToRole, item.ToBranch)
+	}
+	return out
+}
+
+func timelinePalaceRef(dto board.DTO, role canon.PalaceRole, branch canon.Branch) PalaceRefDTO {
+	if int(branch) >= 0 && int(branch) < len(dto.Cells) {
+		return palaceRefFromCell(dto.Cells[branch], branch)
+	}
+	return PalaceRefDTO{
+		RoleID:   roleID(role),
+		Role:     lexicon.Vietnamese.Role(role),
+		BranchID: branchID(branch),
+		Branch:   lexicon.Vietnamese.Branch(branch),
+	}
 }
 
 func (s *Server) callTransformsGet(args map[string]any) (CallResult, error) {
@@ -1321,9 +1738,13 @@ func (s *Server) callReadingContextGet(ctx context.Context, args map[string]any)
 	if methodProfile == "" {
 		methodProfile = "tam_hop_80_phi_tinh_20"
 	}
-	topic := strings.TrimSpace(parsed.Topic)
+	topic := strings.TrimSpace(rawTopicString(parsed.Topic))
 	if topic == "" {
 		topic = "general"
+	}
+	mode := strings.TrimSpace(parsed.Mode)
+	if mode == "" {
+		mode = classifyReadingRequest(topic, t, parsed.Question)
 	}
 
 	overviewResult, err := s.callOverviewGet(args)
@@ -1384,6 +1805,21 @@ func (s *Server) callReadingContextGet(ctx context.Context, args map[string]any)
 		"than":             overview.CoreSets.Than,
 		"phuc_duc":         overview.CoreSets.Fortune,
 	}
+	natalPatterns := []PatternMatchDTO{}
+	if nc, dto, _, err := s.buildBoardWithArgs(args); err == nil {
+		if natalView, err := project.NatalView(nc, s.conv); err == nil {
+			for _, match := range pattern.Detect(natalView) {
+				if len(natalPatterns) >= 20 {
+					break
+				}
+				dtoMatch := s.patternMatchDTO(dto, natalView, match, topic, "natal")
+				if len(dtoMatch.Evidence) == 0 {
+					continue
+				}
+				natalPatterns = append(natalPatterns, dtoMatch)
+			}
+		}
+	}
 	topicContext := map[string]any{}
 	contextArgs := cloneArgs(args)
 	if role, ok := roleForTopic(topic); ok {
@@ -1395,6 +1831,13 @@ func (s *Server) callReadingContextGet(ctx context.Context, args map[string]any)
 			return CallResult{}, err
 		}
 		if err := decodeResultPayload(palaceResult, &topicContext); err != nil {
+			return errorResult(err), nil
+		}
+	}
+	var fullChartContext *FullChartContextDTO
+	if mode == "full_chart_reading" {
+		fullChartContext, err = s.fullChartContext(args)
+		if err != nil {
 			return errorResult(err), nil
 		}
 	}
@@ -1439,20 +1882,45 @@ func (s *Server) callReadingContextGet(ctx context.Context, args map[string]any)
 		Request: ReadingRequestDTO{
 			Question:      parsed.Question,
 			Topic:         topic,
-			RequestType:   classifyReadingRequest(topic, t, parsed.Question),
+			RequestType:   mode,
+			Mode:          mode,
 			MethodProfile: methodProfile,
 		},
 		Memory:               memory,
 		Overview:             overviewMap,
 		RootContext:          rootContext,
 		TopicContext:         topicContext,
+		FullChartContext:     fullChartContext,
 		TimeContext:          timeContext,
 		PhiTinh:              phiTinh,
-		Patterns:             []any{},
+		Patterns:             patternMatchesToAny(natalPatterns),
 		KnowledgeSuggestions: knowledgeSuggestions,
 		Evidence:             append([]EvidenceDTO{{EvidenceID: "reading_context", Layer: "natal", Kind: "bundle"}}, overview.Evidence...),
 	}
 	return jsonResult(payload)
+}
+
+func (s *Server) fullChartContext(args map[string]any) (*FullChartContextDTO, error) {
+	palaces := make([]PalaceContextPayload, 0, canon.RoleCount)
+	for i := 0; i < canon.RoleCount; i++ {
+		role := canon.PalaceRole(i)
+		palaceArgs := cloneArgs(args)
+		palaceArgs["role"] = roleID(role)
+		palaceArgs["include_phi_hoa"] = true
+		delete(palaceArgs, "branch")
+		// Full-chart core context is natal. Time layers are returned separately.
+		delete(palaceArgs, "time")
+		result, err := s.callPalaceContextGet(palaceArgs)
+		if err != nil {
+			return nil, err
+		}
+		var palace PalaceContextPayload
+		if err := decodeResultPayload(result, &palace); err != nil {
+			return nil, err
+		}
+		palaces = append(palaces, palace)
+	}
+	return &FullChartContextDTO{Palaces: palaces}, nil
 }
 
 func (s *Server) callAnalysisValidate(args map[string]any) (CallResult, error) {
@@ -1553,7 +2021,7 @@ func (s *Server) callPatternMatch(args map[string]any) (CallResult, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	topic := strings.TrimSpace(parsed.Topic)
+	topic := strings.TrimSpace(rawTopicString(parsed.Topic))
 	if topic == "" {
 		topic = "general"
 	}
@@ -1563,58 +2031,160 @@ func (s *Server) callPatternMatch(args map[string]any) (CallResult, error) {
 		if len(out) >= limit {
 			break
 		}
-		support := make([]PatternEvidenceDTO, 0, len(match.Branches)+len(match.Placements))
-		relation := pattern.RelationKey(match.Relation)
-		for _, branch := range match.Branches {
-			cell := dto.Cells[branch]
-			support = append(support, PatternEvidenceDTO{
-				EvidenceID: "pattern." + string(match.ID) + ".branch." + branchID(branch),
-				RoleID:     roleID(canon.PalaceRole(cell.RoleID)),
-				BranchID:   branchID(branch),
-				Relation:   relation,
-				Kind:       "palace",
-			})
-		}
-		for _, placementIndex := range match.Placements {
-			if placementIndex < 0 || placementIndex >= len(view.Effective) {
-				continue
-			}
-			placement := view.Effective[placementIndex]
-			cell := dto.Cells[placement.At]
-			support = append(support, PatternEvidenceDTO{
-				EvidenceID: "pattern." + string(match.ID) + ".placement." + strconv.Itoa(placementIndex),
-				RoleID:     roleID(canon.PalaceRole(cell.RoleID)),
-				BranchID:   branchID(placement.At),
-				StarID:     fmt.Sprintf("star:%d", placement.ID),
-				Layer:      sourceLayerID(placement.Source.Layer),
-				Relation:   relation,
-				Kind:       "star",
-			})
-		}
-		if len(support) == 0 {
+		dtoMatch := s.patternMatchDTO(dto, view, match, topic, layer)
+		if len(dtoMatch.Evidence) == 0 {
 			continue
 		}
-		strength := "medium"
-		if len(support) >= 4 {
-			strength = "strong"
-		}
-		out = append(out, PatternMatchDTO{
-			PatternID:          string(match.ID),
-			Name:               match.Name,
-			Method:             "tam_hop",
-			Layer:              layer,
-			Topic:              topic,
-			Strength:           strength,
-			SupportingEvidence: support,
-			BreakingEvidence:   []PatternEvidenceDTO{},
-			Cautions:           []string{"Requires checking Mệnh and tam phương before applying."},
-		})
+		out = append(out, dtoMatch)
 	}
 	id := strings.TrimSpace(parsed.ChartID)
 	if id == "" {
 		id = dto.Center.BuildHash
 	}
 	return jsonResult(PatternMatchPayload{ID: id, Matches: out})
+}
+
+func transformBundle(lines []TransformLineDTO, source string) TransformBundleDTO {
+	status := "incomplete"
+	if len(lines) == canon.TransformCount {
+		status = "complete"
+	}
+	return TransformBundleDTO{
+		Status:   status,
+		Source:   source,
+		Expected: canon.TransformCount,
+		Returned: len(lines),
+		Lines:    lines,
+	}
+}
+
+func (s *Server) patternMatchesForBranch(dto board.DTO, view project.ChartView, focus canon.Branch, topic string, layer string, limit int) []PatternMatchDTO {
+	if limit <= 0 {
+		limit = 20
+	}
+	matches := pattern.Detect(view)
+	out := make([]PatternMatchDTO, 0, limit)
+	seen := map[string]bool{}
+	for _, match := range matches {
+		if len(out) >= limit {
+			break
+		}
+		if !patternTouchesBranch(match, focus) {
+			continue
+		}
+		dtoMatch := s.patternMatchDTO(dto, view, match, topic, layer)
+		if len(dtoMatch.Evidence) == 0 {
+			continue
+		}
+		key := dtoMatch.PatternID + "|" + dtoMatch.FocusBranch + "|" + dtoMatch.RelationLens
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, dtoMatch)
+	}
+	return out
+}
+
+func patternTouchesBranch(match pattern.Match, focus canon.Branch) bool {
+	if match.Focus == focus {
+		return true
+	}
+	for _, branch := range match.Branches {
+		if branch == focus {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) patternMatchDTO(dto board.DTO, view project.ChartView, match pattern.Match, topic string, layer string) PatternMatchDTO {
+	relation := pattern.RelationKey(match.Relation)
+	support := make([]PatternEvidenceDTO, 0, len(match.Branches)+len(match.Placements))
+	for _, branch := range match.Branches {
+		cell := dto.Cells[branch]
+		support = append(support, PatternEvidenceDTO{
+			EvidenceID: "pattern." + string(match.ID) + ".branch." + branchID(branch),
+			RoleID:     roleID(canon.PalaceRole(cell.RoleID)),
+			BranchID:   branchID(branch),
+			Relation:   relation,
+			Kind:       "palace",
+		})
+	}
+	for _, placementIndex := range match.Placements {
+		if placementIndex < 0 || placementIndex >= len(view.Effective) {
+			continue
+		}
+		placement := view.Effective[placementIndex]
+		cell := dto.Cells[placement.At]
+		starID := starIDString(placement.ID)
+		support = append(support, PatternEvidenceDTO{
+			EvidenceID: "pattern." + string(match.ID) + ".placement." + strconv.Itoa(placementIndex),
+			RoleID:     roleID(canon.PalaceRole(cell.RoleID)),
+			BranchID:   branchID(placement.At),
+			StarID:     starID,
+			Layer:      sourceLayerID(placement.Source.Layer),
+			Relation:   relation,
+			Kind:       "star",
+		})
+	}
+	focusBranch := match.Focus
+	if int(focusBranch) < 0 || int(focusBranch) >= len(dto.Cells) {
+		focusBranch = firstPatternBranch(match)
+	}
+	focusCell := dto.Cells[focusBranch]
+	strength := "medium"
+	if len(support) >= 4 {
+		strength = "strong"
+	} else if len(support) <= 1 {
+		strength = "weak"
+	}
+	return PatternMatchDTO{
+		PatternID:          string(match.ID),
+		Name:               match.Name,
+		Method:             "tam_hop",
+		Layer:              layer,
+		Topic:              topic,
+		Classification:     patternClassification(match),
+		FocusRole:          roleID(canon.PalaceRole(focusCell.RoleID)),
+		FocusBranch:        branchID(focusBranch),
+		RelationLens:       relation,
+		Strength:           strength,
+		Evidence:           support,
+		SupportingEvidence: support,
+		BreakingEvidence:   []PatternEvidenceDTO{},
+		Cautions:           []string{"Check Mệnh, tam phương, Tuần/Triệt, and Phi Hóa before applying this pattern as a major claim."},
+	}
+}
+
+func firstPatternBranch(match pattern.Match) canon.Branch {
+	if len(match.Branches) > 0 {
+		return match.Branches[0]
+	}
+	return canon.BranchTy
+}
+
+func patternClassification(match pattern.Match) string {
+	key := normalizeSearch(string(match.ID) + " " + match.Name)
+	for _, token := range []string{"pha", "khong", "kiep", "ky", "triet", "tuan", "co than", "qua tu", "hao", "tang mon", "bach ho", "da la", "kinh duong"} {
+		if strings.Contains(key, token) {
+			return "blockage"
+		}
+	}
+	for _, token := range []string{"thai tue", "loc ton circle", "sinh vuong mo", "moc suy tuyet", "thai doi benh", "lam duong tu"} {
+		if strings.Contains(key, token) {
+			return "modifier"
+		}
+	}
+	return "support"
+}
+
+func patternMatchesToAny(matches []PatternMatchDTO) []any {
+	out := make([]any, 0, len(matches))
+	for _, match := range matches {
+		out = append(out, match)
+	}
+	return out
 }
 
 func (s *Server) palaceStemTransformLinesForSource(nc *chart.NatalChart, dto board.DTO, sourceBranch canon.Branch, topicBranch canon.Branch) []TransformLineDTO {
@@ -1808,7 +2378,8 @@ func (s *Server) callEntitySearch(args map[string]any) (CallResult, error) {
 	if err != nil {
 		return errorResult(err), nil
 	}
-	query := normalizeSearch(parsed.Query)
+	queryText := rawQueryString(parsed.Query)
+	query := normalizeSearch(queryText)
 	if query == "" {
 		return errorResult(fmt.Errorf("query is required")), nil
 	}
@@ -1840,7 +2411,7 @@ func (s *Server) callEntitySearch(args map[string]any) (CallResult, error) {
 			break
 		}
 	}
-	return jsonResult(EntitySearchPayload{Query: parsed.Query, Results: results})
+	return jsonResult(EntitySearchPayload{Query: queryText, Results: results})
 }
 
 func (s *Server) callPlacementExplain(args map[string]any) (CallResult, error) {
@@ -1883,7 +2454,8 @@ func (s *Server) callKnowledgeSearch(args map[string]any) (CallResult, error) {
 	if err != nil {
 		return errorResult(err), nil
 	}
-	query := normalizeSearch(parsed.Query)
+	queryText := rawQueryString(parsed.Query)
+	query := normalizeSearch(queryText)
 	if query == "" {
 		return errorResult(fmt.Errorf("query is required")), nil
 	}
@@ -1921,7 +2493,7 @@ func (s *Server) callKnowledgeSearch(args map[string]any) (CallResult, error) {
 	if len(results) > limit {
 		results = results[:limit]
 	}
-	return jsonResult(KnowledgeSearchPayload{Query: parsed.Query, Results: results})
+	return jsonResult(KnowledgeSearchPayload{Query: queryText, Results: results})
 }
 
 func (s *Server) callAnalysisGet(ctx context.Context, args map[string]any) (CallResult, error) {
@@ -2055,6 +2627,444 @@ func decodeChartArgs(args map[string]any) (chartArgs, error) {
 		return chartArgs{}, err
 	}
 	return parsed, nil
+}
+
+func decodeTimelineSearchArgs(args map[string]any) (timelineSearchArgs, error) {
+	data, err := json.Marshal(args)
+	if err != nil {
+		return timelineSearchArgs{}, err
+	}
+	var parsed timelineSearchArgs
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return timelineSearchArgs{}, err
+	}
+	return parsed, nil
+}
+
+func timelineSearchRequest(nc *chart.NatalChart, args timelineSearchArgs, conv convention.Convention) (timeline.SearchRequest, error) {
+	topicRole, err := timelineTopicRole(nc, args.Topic)
+	if err != nil {
+		return timeline.SearchRequest{}, err
+	}
+	query, err := timelineQuery(args.Query)
+	if err != nil {
+		return timeline.SearchRequest{}, err
+	}
+	return timeline.SearchRequest{
+		Chart:      nc,
+		Convention: conv,
+		Range: timeline.Range{
+			Mode:       timeline.RangeMode(args.Range.Mode),
+			FromAge:    args.Range.FromAge,
+			ToAge:      args.Range.ToAge,
+			FromYear:   args.Range.FromYear,
+			ToYear:     args.Range.ToYear,
+			AnchorYear: args.Range.AnchorYear,
+			Direction:  args.Range.Direction,
+			Years:      args.Range.Years,
+		},
+		Grain: timeline.Grain(args.Grain),
+		Topic: timeline.Topic{Role: topicRole},
+		Query: query,
+		Return: timeline.ReturnOptions{
+			Limit:           args.Return.Limit,
+			IncludeEvidence: args.Return.IncludeEvidence,
+			IncludeScores:   args.Return.IncludeScores,
+			GroupBy:         args.Return.GroupBy,
+		},
+	}, nil
+}
+
+func timelineTopicRole(nc *chart.NatalChart, raw json.RawMessage) (canon.PalaceRole, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return canon.RoleSelf, nil
+	}
+	if value := strings.TrimSpace(rawTopicString(raw)); value != "" {
+		return parseRole(value)
+	}
+	var topic struct {
+		Role   string `json:"role"`
+		Branch string `json:"branch"`
+	}
+	if err := json.Unmarshal(raw, &topic); err != nil {
+		return 0, err
+	}
+	if strings.TrimSpace(topic.Role) != "" {
+		return parseRole(topic.Role)
+	}
+	if strings.TrimSpace(topic.Branch) != "" {
+		branch, err := parseBranch(topic.Branch)
+		if err != nil {
+			return 0, err
+		}
+		return nc.Seats[branch].Role, nil
+	}
+	return canon.RoleSelf, nil
+}
+
+func rawTopicString(raw json.RawMessage) string {
+	if len(raw) == 0 || string(raw) == "null" {
+		return ""
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err == nil {
+		return value
+	}
+	var topic struct {
+		Role string `json:"role"`
+	}
+	if err := json.Unmarshal(raw, &topic); err == nil {
+		return topic.Role
+	}
+	return ""
+}
+
+func rawQueryString(raw json.RawMessage) string {
+	if len(raw) == 0 || string(raw) == "null" {
+		return ""
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err == nil {
+		return value
+	}
+	return ""
+}
+
+func timelineQuery(args timelineQueryArgs) (timeline.Query, error) {
+	must, err := timelineCriteria(args.Must)
+	if err != nil {
+		return timeline.Query{}, err
+	}
+	should, err := timelineCriteria(args.Should)
+	if err != nil {
+		return timeline.Query{}, err
+	}
+	mustNot, err := timelineCriteria(args.MustNot)
+	if err != nil {
+		return timeline.Query{}, err
+	}
+	return timeline.Query{
+		Must:               must,
+		Should:             should,
+		MustNot:            mustNot,
+		MinimumShouldMatch: args.MinimumShouldMatch,
+	}, nil
+}
+
+func timelineCriteria(args []timelineCriterionArgs) ([]timeline.Criterion, error) {
+	out := make([]timeline.Criterion, 0, len(args))
+	for _, arg := range args {
+		criterion, err := timelineCriterion(arg)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, criterion)
+	}
+	return out, nil
+}
+
+func timelineCriterion(arg timelineCriterionArgs) (timeline.Criterion, error) {
+	criterion := timeline.Criterion{
+		ID:          strings.TrimSpace(arg.ID),
+		Kind:        timeline.CriterionKind(strings.TrimSpace(arg.Kind)),
+		Weight:      arg.Weight,
+		Cycle:       timeline.Cycle(strings.TrimSpace(arg.Cycle)),
+		Mode:        timeline.ComboMode(strings.TrimSpace(arg.Mode)),
+		By:          arg.By,
+		MinStrength: strings.TrimSpace(arg.MinStrength),
+		MinCount:    arg.MinCount,
+	}
+	if criterion.Kind == "" {
+		return timeline.Criterion{}, fmt.Errorf("timeline: criterion kind is required")
+	}
+	if arg.Layer != "" {
+		layer, err := parseTimelineLayer(arg.Layer)
+		if err != nil {
+			return timeline.Criterion{}, err
+		}
+		criterion.Layer = layer
+		criterion.LayerSet = true
+	}
+	if arg.SourceLayer != "" {
+		layer, err := parseTimelineLayer(arg.SourceLayer)
+		if err != nil {
+			return timeline.Criterion{}, err
+		}
+		criterion.SourceLayer = layer
+		criterion.SourceLayerSet = true
+	}
+	if arg.TransformID != "" {
+		transform, err := parseTimelineTransform(arg.TransformID)
+		if err != nil {
+			return timeline.Criterion{}, err
+		}
+		criterion.Transform = transform
+		criterion.TransformSet = true
+	}
+	if arg.StarID != "" {
+		star, err := parseTimelineStar(arg.StarID)
+		if err != nil {
+			return timeline.Criterion{}, err
+		}
+		criterion.Star = star
+		criterion.StarSet = true
+	}
+	if len(arg.Stars) > 0 {
+		criterion.Stars = make([]canon.StarID, 0, len(arg.Stars))
+		for _, value := range arg.Stars {
+			star, err := parseTimelineStar(value)
+			if err != nil {
+				return timeline.Criterion{}, err
+			}
+			criterion.Stars = append(criterion.Stars, star)
+		}
+	}
+	if arg.Class != "" {
+		class, err := parseTimelineStarClass(arg.Class)
+		if err != nil {
+			return timeline.Criterion{}, err
+		}
+		criterion.StarClass = class
+		criterion.StarClassSet = true
+	}
+	var err error
+	if criterion.Where, err = timelineSelector(arg.Where); err != nil {
+		return timeline.Criterion{}, err
+	}
+	if criterion.From, err = timelineSelector(arg.From); err != nil {
+		return timeline.Criterion{}, err
+	}
+	if criterion.To, err = timelineSelector(arg.To); err != nil {
+		return timeline.Criterion{}, err
+	}
+	if criterion.Target, err = timelineSelector(arg.Target); err != nil {
+		return timeline.Criterion{}, err
+	}
+	return criterion, nil
+}
+
+func timelineSelector(arg timelineSelectorArgs) (timeline.Selector, error) {
+	roleValue := strings.TrimSpace(arg.Scope.Role)
+	if roleValue == "" {
+		roleValue = strings.TrimSpace(arg.Role)
+	}
+	branchValue := strings.TrimSpace(arg.Scope.Branch)
+	if branchValue == "" {
+		branchValue = strings.TrimSpace(arg.Branch)
+	}
+	selector := timeline.Selector{Relations: make([]timeline.Relation, 0, len(arg.Relations))}
+	if roleValue != "" {
+		role, err := parseRole(roleValue)
+		if err != nil {
+			return timeline.Selector{}, err
+		}
+		selector.Role = role
+		selector.RoleSet = true
+	}
+	if branchValue != "" {
+		branch, err := parseBranch(branchValue)
+		if err != nil {
+			return timeline.Selector{}, err
+		}
+		selector.Branch = branch
+		selector.BranchSet = true
+	}
+	for _, value := range arg.Relations {
+		relation, err := parseTimelineRelation(value)
+		if err != nil {
+			return timeline.Selector{}, err
+		}
+		selector.Relations = append(selector.Relations, relation)
+	}
+	return selector, nil
+}
+
+func parseTimelineLayer(value string) (canon.SourceLayer, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "natal":
+		return canon.LayerNatal, nil
+	case "major_cycle":
+		return canon.LayerMajorCycle, nil
+	case "annual":
+		return canon.LayerAnnual, nil
+	case "monthly":
+		return canon.LayerMonthly, nil
+	case "daily":
+		return canon.LayerDaily, nil
+	case "hourly":
+		return canon.LayerHourly, nil
+	case "minor_cycle":
+		return canon.LayerMinorCycle, nil
+	default:
+		return 0, fmt.Errorf("timeline: unsupported source layer %q", value)
+	}
+}
+
+func parseTimelineTransform(value string) (canon.Transform, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "loc", "hoa_loc", "hóa lộc":
+		return canon.TransformLoc, nil
+	case "quyen", "hoa_quyen", "hóa quyền":
+		return canon.TransformQuyen, nil
+	case "khoa", "hoa_khoa", "hóa khoa":
+		return canon.TransformKhoa, nil
+	case "ky", "hoa_ky", "hóa kỵ":
+		return canon.TransformKy, nil
+	default:
+		return 0, fmt.Errorf("timeline: unknown transform_id %q", value)
+	}
+}
+
+func parseTimelineRelation(value string) (timeline.Relation, error) {
+	switch relation := timeline.Relation(strings.ToLower(strings.TrimSpace(value))); relation {
+	case timeline.RelationFocus,
+		timeline.RelationTriadForward,
+		timeline.RelationTriadBackward,
+		timeline.RelationTriad,
+		timeline.RelationOpposition,
+		timeline.RelationViewingSet,
+		timeline.RelationLeftFlank,
+		timeline.RelationRightFlank,
+		timeline.RelationFlanking,
+		timeline.RelationHarmony,
+		timeline.RelationSameBranch,
+		timeline.RelationSameRole,
+		timeline.RelationAny:
+		return relation, nil
+	default:
+		return "", fmt.Errorf("timeline: unknown relation %q", value)
+	}
+}
+
+func parseTimelineStarClass(value string) (canon.StarKind, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "major":
+		return canon.StarMajor, nil
+	case "assist", "support":
+		return canon.StarAssist, nil
+	case "benefic":
+		return canon.StarBenefic, nil
+	case "malefic":
+		return canon.StarMalefic, nil
+	case "misc":
+		return canon.StarMisc, nil
+	default:
+		return 0, fmt.Errorf("timeline: unknown star class %q", value)
+	}
+}
+
+func parseTimelineStar(value string) (canon.StarID, error) {
+	key := strings.ToLower(strings.TrimSpace(value))
+	key = strings.TrimPrefix(key, "star:")
+	if id, err := strconv.Atoi(key); err == nil {
+		return canon.StarID(id), nil
+	}
+	if star, ok := timelineStarIDs()[key]; ok {
+		return star, nil
+	}
+	return 0, fmt.Errorf("timeline: unknown star_id %q", value)
+}
+
+func timelineStarIDs() map[string]canon.StarID {
+	return map[string]canon.StarID{
+		"tu_vi":       canon.StarTuVi,
+		"tuvi":        canon.StarTuVi,
+		"thien_co":    canon.StarThienCo,
+		"thai_duong":  canon.StarThaiDuong,
+		"vu_khuc":     canon.StarVuKhuc,
+		"thien_dong":  canon.StarThienDong,
+		"liem_trinh":  canon.StarLiemTrinh,
+		"thien_phu":   canon.StarThienPhu,
+		"thai_am":     canon.StarThaiAm,
+		"tham_lang":   canon.StarThamLang,
+		"cu_mon":      canon.StarCuMon,
+		"thien_tuong": canon.StarThienTuong,
+		"thien_luong": canon.StarThienLuong,
+		"that_sat":    canon.StarThatSat,
+		"pha_quan":    canon.StarPhaQuan,
+		"loc_ton":     canon.StarLocTon,
+		"thai_tue":    canon.StarThaiTue,
+		"tang_mon":    canon.StarTangMon,
+		"bach_ho":     canon.StarBachHo,
+		"kinh_duong":  canon.StarKinhDuong,
+		"da_la":       canon.StarDaLa,
+		"dia_khong":   canon.StarDiaKhong,
+		"dia_kiep":    canon.StarDiaKiep,
+		"hoa_tinh":    canon.StarHoaTinh,
+		"linh_tinh":   canon.StarLinhTinh,
+	}
+}
+
+func starIDString(star canon.StarID) string {
+	switch star {
+	case canon.StarTuVi:
+		return "tu_vi"
+	case canon.StarThienCo:
+		return "thien_co"
+	case canon.StarThaiDuong:
+		return "thai_duong"
+	case canon.StarVuKhuc:
+		return "vu_khuc"
+	case canon.StarThienDong:
+		return "thien_dong"
+	case canon.StarLiemTrinh:
+		return "liem_trinh"
+	case canon.StarThienPhu:
+		return "thien_phu"
+	case canon.StarThaiAm:
+		return "thai_am"
+	case canon.StarThamLang:
+		return "tham_lang"
+	case canon.StarCuMon:
+		return "cu_mon"
+	case canon.StarThienTuong:
+		return "thien_tuong"
+	case canon.StarThienLuong:
+		return "thien_luong"
+	case canon.StarThatSat:
+		return "that_sat"
+	case canon.StarPhaQuan:
+		return "pha_quan"
+	case canon.StarLocTon:
+		return "loc_ton"
+	case canon.StarThaiTue:
+		return "thai_tue"
+	case canon.StarTangMon:
+		return "tang_mon"
+	case canon.StarBachHo:
+		return "bach_ho"
+	case canon.StarKinhDuong:
+		return "kinh_duong"
+	case canon.StarDaLa:
+		return "da_la"
+	case canon.StarDiaKhong:
+		return "dia_khong"
+	case canon.StarDiaKiep:
+		return "dia_kiep"
+	case canon.StarHoaTinh:
+		return "hoa_tinh"
+	case canon.StarLinhTinh:
+		return "linh_tinh"
+	default:
+		return fmt.Sprintf("star:%d", star)
+	}
+}
+
+func starClassID(kind canon.StarKind) string {
+	switch kind {
+	case canon.StarMajor:
+		return "major"
+	case canon.StarAssist:
+		return "assist"
+	case canon.StarBenefic:
+		return "benefic"
+	case canon.StarMalefic:
+		return "malefic"
+	case canon.StarMisc:
+		return "misc"
+	default:
+		return "unknown"
+	}
 }
 
 func subjectFromArgs(args chartArgs) (chart.Subject, error) {
@@ -2366,19 +3376,42 @@ func roleForTopic(topic string) (canon.PalaceRole, bool) {
 
 func classifyReadingRequest(topic string, t project.TimeCoord, question string) string {
 	topic = strings.ToLower(strings.TrimSpace(topic))
-	if strings.Contains(strings.ToLower(question), "correct") || strings.Contains(strings.ToLower(question), "wrong") {
-		return "challenge"
+	normalized := normalizeSearch(question)
+	for _, token := range []string{"correct", "wrong", "sai", "chinh sua", "sua lai", "phan bien", "kiem tra lai"} {
+		if strings.Contains(normalized, token) {
+			return "challenge_or_correction"
+		}
+	}
+	for _, token := range []string{"khi nao", "bao gio", "nam nao", "dai van nao", "giai doan nao", "thoi diem", "tuong lai khi nao", "qua khu nam nao", "when"} {
+		if strings.Contains(normalized, token) {
+			return "reverse_timing_search"
+		}
+	}
+	for _, token := range []string{"phi hoa", "tu hoa phi tinh", "hoa ky bay", "hoa loc bay", "cung nao phi"} {
+		if strings.Contains(normalized, token) {
+			return "phi_hoa_reading"
+		}
+	}
+	for _, token := range []string{"cach cuc", "pha cach", "pattern", "bo sao"} {
+		if strings.Contains(normalized, token) {
+			return "pattern_reading"
+		}
+	}
+	for _, token := range []string{"luan toan bo", "toan bo la so", "tong quan day du", "luan 12 cung", "doc full chart", "full chart", "full la so", "tong luan"} {
+		if strings.Contains(normalized, token) {
+			return "full_chart_reading"
+		}
 	}
 	if topic != "" && topic != "general" && t.Year > 0 {
-		return "timed_topic"
+		return "timed_reading"
 	}
 	if t.Year > 0 {
-		return "timed"
+		return "timed_reading"
 	}
 	if topic != "" && topic != "general" {
-		return "topic"
+		return "topic_reading"
 	}
-	return "general"
+	return "general_overview"
 }
 
 func branchFromArgs(nc *chart.NatalChart, args chartArgs) (canon.Branch, error) {

@@ -32,6 +32,7 @@ func TestToolsListIncludesM4ReadSurfaceAndGatesWrites(t *testing.T) {
 		"overview.get",
 		"palace_context.get",
 		"time_layers.get",
+		"timeline.search",
 		"transforms.get",
 		"reading_context.get",
 		"analysis.validate",

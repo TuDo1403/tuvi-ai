@@ -52,9 +52,9 @@ export function Observatory() {
     birthInput,
     viewYear, viewMonth,
     focusedRoleId, dimmed, hoveredBranchId,
-    viewMode,
+    viewMode, appearanceMode,
     setChart, setBoard, setViewYear, setViewMonth,
-    setFocusedRoleId, setDimmed, setHoveredBranchId, setViewMode,
+    setFocusedRoleId, setDimmed, setHoveredBranchId, setViewMode, setAppearanceMode,
   } = useChartStore();
 
   const [formLoading, setFormLoading] = useState(false);
@@ -319,7 +319,7 @@ export function Observatory() {
   const birthYear = birthInput.year;
 
   return (
-    <div className="app">
+    <div className={`app theme-${appearanceMode}`}>
       {/* Cosmos backdrop */}
       <div className="sky" aria-hidden="true" />
       <div className="starfield" aria-hidden="true" />
@@ -329,8 +329,10 @@ export function Observatory() {
       <Rail
         board={board}
         viewMode={viewMode}
+        appearanceMode={appearanceMode}
         onBirthSubmit={handleBirthSubmit}
         onViewModeChange={setViewMode}
+        onAppearanceModeChange={setAppearanceMode}
         loading={formLoading}
         isOffline={isOffline}
       />

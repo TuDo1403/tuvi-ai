@@ -1675,7 +1675,8 @@ func analysisPrompt(record store.ChartRecord, req analyzeQuery) string {
 	}
 	subject := record.Subject
 	birthHour := representativeHour(subject.HourBranch)
-	headings := analysisOutputHeadings(req.Entity, req.Time.Year)
+	mode := analysisMode(req)
+	headings := analysisOutputHeadings(req.Entity, req.Time.Year, mode)
 	timeRequest := "core_chart_only"
 	if req.Time.Year > 0 {
 		timeRequest = "timed"
@@ -1688,6 +1689,7 @@ Chart/session:
 - entity_addr: %s
 - scope: %s
 - topic: %s
+- suggested_mode: %s
 - time: year=%d month=%d day=%d hour=%d
 - time_request: %s
 - method_profile: tam_hop_80_phi_tinh_20
@@ -1703,56 +1705,119 @@ MCP chart birth arguments for chart-context tools:
 - leap_month: %t
 - birth_date_solar: false
 
+Mode-specific instruction:
+%s
+
 User-facing output contract:
 - Trả lời hoàn toàn bằng tiếng Việt, trừ tên sao/cung/cách cục vốn là thuật ngữ Hán Việt.
 - Không trộn tiêu đề hoặc câu nối bằng tiếng Anh.
 - Không lộ quy trình nội bộ: không nhắc tool, MCP, memory, validation, chart_id, build_hash, engine, baseline, refs, hay “tôi sẽ lấy thêm”.
-- Viết bài luận giải hoàn chỉnh, chi tiết tối đa nhưng có nhịp đọc rõ: kết luận trước, rồi chứng cứ, suy luận, biểu hiện thực tế, khuyến nghị.
+- Kết luận trước, rồi chứng cứ, suy luận, biểu hiện thực tế, khuyến nghị.
 - Không luận sao rời rạc. Mỗi nhận định quan trọng cần ít nhất hai nhóm bằng chứng hội tụ, hoặc phải ghi rõ là tín hiệu yếu.
-- Dùng đúng các heading markdown sau để bài có hình dạng giống bản luận mẫu và để giao diện định tuyến nội dung:
+- Dùng đúng các heading markdown sau cho mode này:
 %s
 - Nếu entity_addr là palace:, pattern:, phi_hoa:, hoặc câu hỏi chỉ nhằm học/giải thích một cụm nhỏ, dùng đúng bộ heading ngắn được cấp; không kéo bài về đủ 7 mục toàn lá số.
 - Trong từng phần chính, ưu tiên cấu trúc: Chứng cứ: / Suy luận: / Đánh giá thực tế: / Khuyến nghị:.
-- Phần Tứ Hóa Phi Tinh phải dùng bảng khi có đủ dữ liệu, với cột: Nguồn phi hóa, Hóa, Sao, Nhập cung, Cơ chế, Tác động. Sau bảng phải giải thích từng tuyến: vì sao tuyến đó quan trọng, nó hỗ trợ/áp lực/chuyển hướng điều gì, và hiệu ứng thực tế.
+- Phần Tứ Hóa Phi Tinh phải giải thích từng tuyến theo nguồn phi hóa → hóa → sao → nhập cung → cơ chế → tác động; dùng bảng khi dữ liệu đủ.
 - Nếu đang luận một cung, phải đánh giá các cách cục/phá cách liên quan đến cung đó, tam phương tứ chính và đối cung; không chỉ liệt kê sao tọa thủ trong cung.
-- Cách cục phải được luận theo cung mà nó đóng vai trò bằng chứng. Không dùng cách cục như nhãn tổng quát rồi suy diễn chung chung; phải nói nó hỗ trợ, phá, hay chỉ bổ nghĩa cho cung nào. Trong mỗi cung, liệt kê tất cả cách cục/phá cách deterministic nguyên cục tìm được sau khi bỏ trùng chính xác; với từng cách cục phải nêu điều kiện lập cách, vì sao thuộc cung đó, phân loại support/blockage-phá cách/modifier, suy luận, tác động thực tế, và lưu ý/phá cách nếu có.
-- Với tổng luận toàn lá số, mục “Luận 12 cung nguyên cục” phải đi đủ 12 cung và chỉ dùng bằng chứng nguyên cục/natal: tổng quan cung, Tam phương tứ chính, tất cả cách cục/phá cách nguyên cục ghi nhận ở cung đó kèm giải thích từng cách, Tứ Hóa/Phi Hóa nguyên cục 4 tuyến của cung kèm giải thích từng tuyến, và kết luận cung. Mỗi cung phải lấy 4 tuyến Phi Hóa xuất từ can cung bằng transforms.get source=palace_stem cho đúng role/branch của cung đó; đây là tuyến xuất từ cung, không phải chỉ các sao có Hóa đang nằm trong cung. Nếu source=palace_stem trả dưới 4 tuyến, gọi chart.get hoặc view.get rồi lọc board.phi_hoa theo from_role/from_branch của cung nguồn trước khi nói dữ liệu chưa đủ. Không đưa Đại vận, Tiểu hạn, Lưu niên, lưu tinh hoặc lưu cách vào mục này.
+- Cách cục phải được luận theo cung mà nó đóng vai trò bằng chứng; dùng classification do tool trả về: support, blockage/phá cách, hoặc modifier.
 - Nếu time_request là core_chart_only, không luận Đại vận, Tiểu hạn, Lưu niên, Lưu nguyệt, L. sao, lưu cách, hoặc kết quả theo năm; không dùng năm đang xem trên UI làm bối cảnh ẩn.
-- Chỉ khi time_request là timed hoặc câu hỏi nêu rõ thời gian, mục “Vận hạn” mới được xuất hiện và phải tách đúng 3 tiểu mục: “### 4.1 Đại vận hiện tại”, “### 4.2 Tiểu hạn: trọng tâm sự kiện”, và “### 4.3 Lưu niên: kết quả và chủ đề năm”. Mỗi tiểu mục cần đi từ tổng quan lớp vận → tam phương tứ chính → cách cục/phá cách → Phi cung/Phi Hóa → lưu tinh/lưu cách khi áp dụng → kết luận thực tế.
-- Nếu đang luận cách cục, phải xác định đúng cung trọng tâm, điều kiện lập cách, phá cách, Tứ Hóa liên quan, và lưu tinh/lưu cách kích hoạt trong năm hỏi.
-- Nếu đang luận Phi Hóa/Phi Tinh, ưu tiên nhóm Phi Hóa của cung được chọn trước: nguồn phi hóa, Hóa, sao nhận hóa, cung nhập, cơ chế thực tế, rồi mới mở rộng sang toàn lá số.
-- Với hạn năm khi time_request là timed, xem L. Thái Tuế như điểm kích hoạt gốc của sự kiện năm; sau đó mới phối Lưu niên, Tiểu hạn, lưu tinh, lưu Tứ Hóa và cách cục lưu.
+- Chỉ khi time_request là timed hoặc câu hỏi nêu rõ thời gian, mục vận hạn mới được xuất hiện và phải tách rõ Đại vận, Lưu niên/L. Thái Tuế, Tiểu hạn, lưu tinh/lưu cách khi áp dụng.
 - Nếu một mục chưa đủ bằng chứng, nói rõ mức độ tin cậy thay vì bỏ mục.
 
 MCP usage note:
-- The API and MCP may run as separate processes with separate in-memory chart repositories. For chart-context tools such as tuvi_chart_overview_get, tuvi_chart_reading_context_get, tuvi_chart_palace_context_get, tuvi_chart_time_layers_get, tuvi_chart_transforms_get, and tuvi_chart_pattern_match, pass the birth arguments above rather than relying on chart_id alone.
+- The API and MCP may run as separate processes with separate in-memory chart repositories. For chart-context tools such as tuvi_chart_overview_get, tuvi_chart_reading_context_get, tuvi_chart_palace_context_get, tuvi_chart_time_layers_get, tuvi_chart_transforms_get, tuvi_chart_timeline_search, and tuvi_chart_pattern_match, pass the birth arguments above rather than relying on chart_id alone.
 - For analysis memory tools such as tuvi_chart_analysis_get and tuvi_chart_analysis_update, use chart_id.
 
-Mandatory workflow before answering:
-OpenCode tool names: use tuvi_chart_analysis_get for analysis.get, tuvi_chart_reading_context_get for reading_context.get, tuvi_chart_overview_get for overview.get, tuvi_chart_palace_context_get for palace_context.get, tuvi_chart_time_layers_get for time_layers.get, tuvi_chart_transforms_get for transforms.get, tuvi_chart_pattern_match for pattern.match, tuvi_chart_analysis_validate for analysis.validate, and tuvi_chart_analysis_update for analysis.update.
+Mandatory tool plan before answering:
+OpenCode tool names: use tuvi_chart_analysis_get for analysis.get, tuvi_chart_reading_context_get for reading_context.get, tuvi_chart_overview_get for overview.get, tuvi_chart_palace_context_get for palace_context.get, tuvi_chart_time_layers_get for time_layers.get, tuvi_chart_timeline_search for timeline.search, tuvi_chart_transforms_get for transforms.get, tuvi_chart_pattern_match for pattern.match, tuvi_chart_analysis_validate for analysis.validate, and tuvi_chart_analysis_update for analysis.update.
 
 1. Re-anchor to chart_id and use analysis.get to inspect existing baseline/topic/time memory.
-2. For follow-up, palace, pattern, or custom topic questions, explicitly load the persisted whole-chart summary when available: analysis.get with scope=history.reading and entity=chart. Treat it as prior synthesis context, while deterministic tool output remains the source of truth.
-3. If this is a specific or timed question, do not answer from the topic palace alone. First ensure whole-chart baseline exists: baseline.overview, baseline.menh_tai_quan_di, baseline.than, baseline.phuc_duc, baseline.patterns.
-4. Call reading_context.get with chart_id, question, topic, method_profile=tam_hop_80_phi_tinh_20, reuse_memory=true. Include the time argument only when time_request is timed.
-5. If entity_addr is chart, build the full answer around all 12 palaces in the natal/core section first: for each role, inspect palace context, tam phương tứ chính/opposition, all natal/core pattern.match candidates recorded/focused there, and transforms.get with source=palace_stem for that palace to get its exact 4 outgoing Phi Hóa lines. If source=palace_stem returns fewer than 4 lines, call chart.get or view.get and filter board.phi_hoa by from_role/from_branch for that source palace before declaring evidence incomplete. Do not substitute incoming/tam hợp/opposition transform hits for the palace's own four emitted lines. For each palace, interpret every returned pattern and every one of the 4 Phi Hóa lines individually; do not summarize them as an unnamed bundle. Keep Đại vận, Tiểu hạn, Lưu niên, L. stars, and flowing patterns for the separate Vận hạn section.
-6. If entity_addr starts with palace:, parse the role from entity_addr and call pattern.match for that palace role or branch with scope=natal_and_time and a broad enough limit. Evaluate every returned cách cục/phá cách candidate relevant to the palace, tam phương tứ chính, or opposition; group them as support, blockage/phá cách, or modifier, and explain each one's reason and effect.
-7. For every pattern used as evidence, anchor it to its focus/recorded palace and explain what claim it supports or weakens. Do not treat patterns as overall labels without palace-specific meaning. For every Phi Hóa line used as evidence, explain source → hóa → star → target → mechanism → practical effect.
-8. If entity_addr starts with pattern:, call pattern.match for the selected pattern/topic and inspect palace_context/transforms/time_layers around its focus. Include flowing-star versions of the pattern when present.
-9. If entity_addr starts with phi_hoa:, call transforms.get for the selected palace/topic and explain the whole Phi Hóa group as source → hóa → star → target → effect.
-10. For year-specific analysis only, call time_layers.get and inspect L. Thái Tuế as yearly root activation, plus flowing stars and flowing patterns. If time_request is core_chart_only, skip time_layers.get.
-11. For missing or challenged context, call the deterministic tools: overview.get, palace_context.get, time_layers.get, transforms.get, pattern.match, knowledge.search.
-12. Draft using evidence only. Label natal vs Đại vận/Lưu niên/Tiểu hạn/Phi Hóa clearly.
-13. Validate the draft with analysis.validate when the tool is available.
-14. Persist useful final sections with analysis.update when available. Use baseline.*, palace.<role>.natal, pattern.<pattern_id>.natal, topic.<topic>.natal, time.<year>.<topic>, and phi_tinh.<year>.<topic> scopes as applicable.
+2. Call reading_context.get with chart_id, birth arguments, question, topic, mode=%s, method_profile=tam_hop_80_phi_tinh_20, reuse_memory=true. Include the time argument only when time_request is timed.
+3. For full_chart_reading, synthesize from reading_context.full_chart_context.palaces. Do not manually run a 12-palace tool loop when that bundle is present.
+4. For palace_reading or important topic claims, call palace_context.get with include_phi_hoa=true for the selected role/branch. Read palace_stem_transforms.status and lines; do not implement Phi Hóa fallback logic yourself.
+5. For reverse_timing_search, call timeline.search and return ranked windows. Do not manually check one year at a time.
+6. For timed_reading, call time_layers.get and inspect Đại vận, Lưu niên/L. Thái Tuế, Tiểu hạn, lưu tinh/lưu cách when applicable.
+7. For Phi Hóa/Phi Tinh, call transforms.get or use palace_context.palace_stem_transforms, then explain mechanism line by line.
+8. For pattern/cách-cục, call pattern.match or use pattern bundles from reading_context/palace_context; use classification and relation_lens returned by the tool.
+9. Draft using evidence only. Label natal vs Đại vận/Lưu niên/Tiểu hạn/Phi Hóa clearly.
+10. Validate the draft with analysis.validate when the tool is available. Validator prompt:
+%s
+11. Persist useful final sections with analysis.update when available. Use baseline.*, palace.<role>.natal, pattern.<pattern_id>.natal, topic.<topic>.natal, time.<year>.<topic>, and phi_tinh.<year>.<topic> scopes as applicable.
 
-Return the user-facing answer only after the baseline-first coverage is satisfied.`, question, record.ID, req.Entity, req.Scope, req.Topic, req.Time.Year, req.Time.Month, req.Time.Day, req.Time.Hour, timeRequest, int(subject.LunarDay), int(subject.LunarMonth), subject.Year, birthHour, subject.Male, subject.LeapMonth, headings)
+Return the user-facing answer only after the mode-specific coverage is satisfied.`, question, record.ID, req.Entity, req.Scope, req.Topic, mode, req.Time.Year, req.Time.Month, req.Time.Day, req.Time.Hour, timeRequest, int(subject.LunarDay), int(subject.LunarMonth), subject.Year, birthHour, subject.Male, subject.LeapMonth, analysis.ModeInstruction(mode), headings, mode, analysis.ValidatorPrompt)
 }
 
-func analysisOutputHeadings(entity string, year int) string {
+func analysisMode(req analyzeQuery) string {
+	question := strings.ToLower(strings.TrimSpace(req.Question))
+	entity := strings.ToLower(strings.TrimSpace(req.Entity))
+	if containsAny(question, []string{"sai", "wrong", "correct", "chỉnh", "chinh", "sửa lại", "sua lai", "kiểm tra lại", "kiem tra lai"}) {
+		return "challenge_or_correction"
+	}
+	if questionRequestsReverseTiming(question) {
+		return "reverse_timing_search"
+	}
+	if strings.HasPrefix(entity, "phi_hoa:") || containsAny(question, []string{"phi hóa", "phi hoa", "tứ hóa phi tinh", "tu hoa phi tinh", "hóa kỵ bay", "hoa ky bay"}) {
+		return "phi_hoa_reading"
+	}
+	if strings.HasPrefix(entity, "pattern:") || containsAny(question, []string{"cách cục", "cach cuc", "phá cách", "pha cach", "pattern"}) {
+		return "pattern_reading"
+	}
+	if req.Time.Year > 0 && questionRequestsTime(question) {
+		return "timed_reading"
+	}
+	if req.Time.Year > 0 {
+		return "timed_reading"
+	}
+	if strings.HasPrefix(entity, "palace:") {
+		return "palace_reading"
+	}
+	if questionRequestsFullChart(question) {
+		return "full_chart_reading"
+	}
+	if strings.TrimSpace(req.Topic) != "" && req.Topic != "general" {
+		return "topic_reading"
+	}
+	return "general_overview"
+}
+
+func questionRequestsReverseTiming(question string) bool {
+	return containsAny(question, []string{
+		"khi nào", "khi nao", "bao giờ", "bao gio", "năm nào", "nam nao", "đại vận nào", "dai van nao",
+		"giai đoạn nào", "giai doan nao", "thời điểm", "thoi diem", "when", "which year", "which period",
+	})
+}
+
+func questionRequestsFullChart(question string) bool {
+	return containsAny(question, []string{
+		"luận toàn bộ", "luan toan bo", "toàn bộ lá số", "toan bo la so", "tổng quan đầy đủ", "tong quan day du",
+		"luận 12 cung", "luan 12 cung", "full chart", "full lá số", "full la so", "tổng luận", "tong luan",
+	})
+}
+
+func containsAny(haystack string, needles []string) bool {
+	for _, needle := range needles {
+		if strings.Contains(haystack, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+func analysisOutputHeadings(entity string, year int, mode string) string {
 	yearLabel := strconv.Itoa(year)
 	if year <= 0 {
 		yearLabel = "nguyên cục"
+	}
+	if mode == "reverse_timing_search" {
+		return strings.Join([]string{
+			"## 1. Kết luận nhanh về thời điểm",
+			"## 2. Nền nguyên cục của chủ đề",
+			"## 3. Tiêu chí tìm vận",
+			"## 4. Các giai đoạn ứng viên",
+			"## 5. Điểm làm mạnh và điểm làm yếu",
+			"## 6. Khuyến nghị thực tế",
+		}, "\n")
 	}
 	if strings.HasPrefix(entity, "palace:") {
 		if year <= 0 {
@@ -1806,6 +1871,35 @@ func analysisOutputHeadings(entity string, year int) string {
 			"## 3. Cơ chế nhập cung và sao nhận hóa",
 			"## 4. Liên hệ cách cục, lưu tinh và L. Thái Tuế",
 			"## 5. Khuyến nghị thực tế",
+		}, "\n")
+	}
+	if mode == "general_overview" {
+		return strings.Join([]string{
+			"## 1. Nhận định thẳng",
+			"## 2. Trục gốc của lá số",
+			"## 3. Điểm mạnh, điểm nghẽn và cách cục nổi bật",
+			"## 4. Lời khuyên thực tế",
+			"## 5. Kết luận cuối",
+		}, "\n")
+	}
+	if mode == "topic_reading" {
+		return strings.Join([]string{
+			"## 1. Kết luận thẳng về chủ đề",
+			"## 2. Nền nguyên cục liên quan",
+			"## 3. Cung trọng tâm, tam phương và đối cung",
+			"## 4. Cách cục và Tứ Hóa liên quan",
+			"## 5. Khuyến nghị thực tế",
+		}, "\n")
+	}
+	if mode == "timed_reading" {
+		return strings.Join([]string{
+			"## 1. Nhận định thẳng cho năm " + yearLabel,
+			"## 2. Nền nguyên cục của chủ đề",
+			"## 3. Đại vận hiện tại",
+			"## 4. Lưu niên và L. Thái Tuế năm " + yearLabel,
+			"## 5. Tiểu hạn, lưu tinh và cơ chế Phi Hóa",
+			"## 6. Khuyến nghị thực tế",
+			"## 7. Kết luận cuối",
 		}, "\n")
 	}
 	if year <= 0 {
