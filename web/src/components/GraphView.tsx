@@ -2,6 +2,7 @@
 
 import { useGraph } from "@/lib/hooks";
 import type { GraphNodeDTO } from "@/lib/types";
+import { transformClass } from "@/lib/elements";
 import { RING } from "./AspectOverlay";
 
 interface GraphViewProps {
@@ -101,7 +102,7 @@ export function GraphView({ chartId, year, month, onNodeClick }: GraphViewProps)
         if (!p) return null;
         const [x, y] = p;
         return (
-          <g key={n.id} className={`gnode small ${n.kind}`}>
+          <g key={n.id} className={supportNodeClass(n)}>
             <circle cx={x} cy={y} r="16" />
             <text x={x} y={y + 3}>{supportLabel(n)}</text>
           </g>
@@ -221,6 +222,11 @@ function supportLabel(node: GraphNodeDTO): string {
   if (node.kind === "marker") return node.prefix ? `${node.prefix}K` : "K";
   if (node.kind === "transform") return node.transform?.replace("Hóa ", "") ?? "Hóa";
   return node.label;
+}
+
+function supportNodeClass(node: GraphNodeDTO): string {
+  const hoaClass = node.kind === "transform" ? transformClass(node.transform ?? "") : undefined;
+  return `gnode small ${node.kind}${hoaClass ? ` hoa-${hoaClass}` : ""}`;
 }
 
 function compactLabel(label: string, max: number): string {

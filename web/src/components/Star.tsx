@@ -6,8 +6,6 @@ import {
   BRIGHTNESS_LUM,
   elementColor,
   isMaleficStar,
-  starElement,
-  starColor,
   transformClass,
   transformShortLabel,
 } from "@/lib/elements";
@@ -22,9 +20,9 @@ export function Star({ star, isFlow = false, onStarClick }: StarProps) {
   // "major" is the API class for chính tinh; order < 100 is the secondary check
   const isMajor = star.class === "major";
   const isSat = isMaleficStar(star.name);
-  const element = star.element || starElement(star.name);
-  const color = elementColor(element) ?? starColor(star.name);
-  const lum = star.brightness ? BRIGHTNESS_LUM[star.brightness] ?? "4px" : "4px";
+  const element = star.element || undefined;
+  const color = elementColor(element) ?? "var(--star-neutral, #cfd3e6)";
+  const lum = star.brightness ? BRIGHTNESS_LUM[star.brightness] ?? "1px" : "0px";
 
   // Tứ Hóa transforms from StarDTO.transforms e.g. "Hóa Lộc" / "L. Hóa Kỵ".
   const transform = star.transforms?.find((t) => transformClass(t));

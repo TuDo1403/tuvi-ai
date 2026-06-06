@@ -30,6 +30,7 @@ import (
 	"tuvi/internal/core/pattern"
 	"tuvi/internal/core/project"
 	"tuvi/internal/store"
+	"tuvi/internal/tracelog"
 )
 
 const defaultNatalCacheCapacity = 128
@@ -344,6 +345,113 @@ func truncateTraceText(value string) string {
 		return value
 	}
 	return string(runes[:maxAnalysisTraceTextRunes]) + "..."
+}
+
+func logAnalysisRunTrace(event string, runID string, record store.ChartRecord, req analyzeQuery, extra map[string]any) {
+	fields := analysisTraceLogFields(runID, record, req)
+	for key, value := range extra {
+		fields[key] = value
+	}
+	tracelog.JSON("api.analysis", event, fields)
+}
+
+func logAnalysisEventTrace(runID string, record store.ChartRecord, req analyzeQuery, event analysis.Event) {
+	fields := analysisTraceLogFields(runID, record, req)
+	fields["event_type"] = string(event.Type)
+	switch event.Type {
+	case analysis.EventState:
+		if event.State == nil {
+			return
+		}
+		fields["state"] = event.State.State
+		fields["label"] = event.State.Label
+	case analysis.EventToolCall, analysis.EventToolResult:
+		if event.Tool == nil {
+			return
+		}
+		fields["tool"] = event.Tool.Name
+		fields["tool_state"] = event.Tool.State
+		if len(event.Tool.Input) > 0 {
+			fields["input"] = tracelog.SafeRaw(event.Tool.Input)
+		}
+		if len(event.Tool.Output) > 0 {
+			fields["output"] = tracelog.SafeRaw(event.Tool.Output)
+		}
+	case analysis.EventMemoryUpdate:
+		if event.MemoryUpdate == nil {
+			return
+		}
+		fields["scope"] = event.MemoryUpdate.Scope
+		fields["entity_addr"] = event.MemoryUpdate.EntityAddr
+		fields["status"] = event.MemoryUpdate.Status
+	case analysis.EventValidation:
+		if event.Validation == nil {
+			return
+		}
+		fields["status"] = event.Validation.Status
+		fields["issue_count"] = len(event.Validation.Issues)
+		fields["issues"] = event.Validation.Issues
+	case analysis.EventSection:
+		if event.Section == nil {
+			return
+		}
+		fields["scope"] = event.Section.Scope
+		fields["entity_addr"] = event.Section.EntityAddr
+		fields["status"] = event.Section.Status
+		fields["title"] = event.Section.Title
+	case analysis.EventError:
+		fields["error"] = event.Text
+	case analysis.EventDelta:
+		if !traceLogDeltas() || event.Text == "" {
+			return
+		}
+		fields["chars"] = len([]rune(event.Text))
+		fields["text_preview"] = event.Text
+	case analysis.EventThinking:
+		fields["redacted"] = true
+		fields["label"] = "model reasoning text is not logged"
+	default:
+		return
+	}
+	tracelog.JSON("api.analysis", "analysis_event", fields)
+}
+
+func analysisTraceLogFields(runID string, record store.ChartRecord, req analyzeQuery) map[string]any {
+	fields := map[string]any{
+		"chart_id":       record.ID,
+		"build_hash":     record.BuildHash,
+		"scope":          req.Scope,
+		"entity_addr":    req.Entity,
+		"topic":          req.Topic,
+		"mode":           analysisMode(req),
+		"prompt_version": analysis.SystemPromptVersion,
+		"time": map[string]int{
+			"year":  req.Time.Year,
+			"month": int(req.Time.Month),
+			"day":   int(req.Time.Day),
+			"hour":  int(req.Time.Hour),
+		},
+		"has_question": req.HasQuestion,
+	}
+	if runID != "" {
+		fields["run_id"] = runID
+	}
+	question := strings.TrimSpace(req.Question)
+	if question != "" {
+		fields["question"] = question
+		fields["question_hash"] = analysisQuestionHash(question)
+	}
+	return fields
+}
+
+func analysisQuestionHash(question string) string {
+	hash := sha256.Sum256([]byte(strings.TrimSpace(question)))
+	return hex.EncodeToString(hash[:8])
+}
+
+func traceLogDeltas() bool {
+	value := strings.TrimSpace(os.Getenv("TUVI_TRACE_LOG_DELTAS"))
+	return value == "1" || strings.EqualFold(value, "true") || strings.EqualFold(value, "yes") || strings.EqualFold(value, "on")
 }
 
 // ErrorResponse is the stable error envelope for API clients.
@@ -808,11 +916,13 @@ func (s *Server) createOrReuseAnalysisRun(ctx context.Context, record store.Char
 		return store.AnalysisRun{}, err
 	} else if ok {
 		if active.Status == store.AnalysisRunQueued || s.isRunActive(active.ID) {
+			logAnalysisRunTrace("analysis_run_reused", active.ID, record, req, map[string]any{"status": active.Status})
 			if active.Status == store.AnalysisRunQueued {
 				s.startAnalysisRunWorker(record, req, requestKey, active)
 			}
 			return active, nil
 		}
+		logAnalysisRunTrace("analysis_run_interrupted", active.ID, record, req, map[string]any{"status": active.Status})
 		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: active.ID, Status: store.AnalysisRunInterrupted, Error: "run was active in a previous API process"})
 	}
 
@@ -830,11 +940,13 @@ func (s *Server) createOrReuseAnalysisRun(ctx context.Context, record store.Char
 	if err != nil {
 		return store.AnalysisRun{}, err
 	}
+	logAnalysisRunTrace("analysis_run_queued", run.ID, record, req, map[string]any{"status": run.Status})
 
 	if !req.HasQuestion {
 		if cached, ok, err := s.analysisRepo.GetAnalysisBySignature(ctx, requestKey); err != nil {
 			return store.AnalysisRun{}, err
 		} else if ok && cached.Status == store.AnalysisStatusFinal {
+			logAnalysisRunTrace("analysis_run_cache_hit", run.ID, record, req, map[string]any{"signature": cached.Signature})
 			if err := s.appendRunAnalysisEvent(context.Background(), run.ID, analysis.Event{Type: analysis.EventSection, Section: analysisSectionInput(cached)}); err != nil {
 				return store.AnalysisRun{}, err
 			}
@@ -875,9 +987,11 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 	if _, err := s.runRepo.UpdateAnalysisRunStatus(ctx, store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunRunning}); err != nil {
 		return
 	}
+	logAnalysisRunTrace("analysis_run_started", runID, record, req, map[string]any{"request_key": requestKey})
 	trace := newAnalysisTraceBuilder("apihttp.durable_run", req)
 	appendEvent := func(event analysis.Event) {
 		trace.record(event)
+		logAnalysisEventTrace(runID, record, req, event)
 		if err := s.appendRunAnalysisEvent(ctx, runID, event); err != nil {
 			_ = s.appendRunAnalysisEvent(context.Background(), runID, analysis.Event{Type: analysis.EventError, Text: err.Error()})
 		}
@@ -896,6 +1010,8 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 	draftEvent := analysis.Event{Type: analysis.EventState, State: &analysis.StateEvent{State: "draft_answer", Label: "Starting OpenCode analysis agent"}}
 	appendEvent(draftEvent)
 
+	prompt := analysisPrompt(record, req)
+	logAnalysisRunTrace("analysis_agent_prompt", runID, record, req, map[string]any{"prompt_chars": len([]rune(prompt))})
 	stream, err := s.analyzer.Analyze(ctx, analysis.Request{
 		ChartID:       record.ID,
 		EntityAddr:    req.Entity,
@@ -904,10 +1020,11 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 		Question:      req.Question,
 		Topic:         req.Topic,
 		MethodProfile: "tam_hop_80_phi_tinh_20",
-		Prompt:        analysisPrompt(record, req),
+		Prompt:        prompt,
 	})
 	if err != nil {
 		appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
+		logAnalysisRunTrace("analysis_run_error", runID, record, req, map[string]any{"error": err.Error()})
 		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: err.Error()})
 		_ = s.appendRunDone(context.Background(), runID, false)
 		return
@@ -922,6 +1039,7 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 			appendEvent(event)
 			errorEvent := analysis.Event{Type: analysis.EventError, Text: message}
 			appendEvent(errorEvent)
+			logAnalysisRunTrace("analysis_run_error", runID, record, req, map[string]any{"error": message})
 			_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: message})
 			_ = s.appendRunDone(context.Background(), runID, false)
 			return
@@ -938,6 +1056,7 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 	}
 
 	if ctx.Err() != nil {
+		logAnalysisRunTrace("analysis_run_cancelled", runID, record, req, map[string]any{"error": ctx.Err().Error()})
 		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunCancelled, Error: ctx.Err().Error()})
 		_ = s.appendRunDone(context.Background(), runID, false)
 		return
@@ -945,9 +1064,11 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 
 	validationEvent := analysis.Event{Type: analysis.EventValidation, Validation: &analysis.ValidationEvent{Status: "pass", Issues: []string{}}}
 	trace.record(validationEvent)
+	logAnalysisEventTrace(runID, record, req, validationEvent)
 	stored, err := s.persistHistoryAnalysis(context.Background(), record, req, final.String(), trace.raw(final.String()))
 	if err != nil {
 		appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
+		logAnalysisRunTrace("analysis_run_error", runID, record, req, map[string]any{"error": err.Error()})
 		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: err.Error()})
 		_ = s.appendRunDone(context.Background(), runID, false)
 		return
@@ -962,6 +1083,7 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 	finalSignature := stored.Signature
 	_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunDone, FinalSignature: finalSignature})
 	_ = s.appendRunDone(context.Background(), runID, false)
+	logAnalysisRunTrace("analysis_run_done", runID, record, req, map[string]any{"final_signature": finalSignature, "output_chars": len([]rune(final.String()))})
 }
 
 func (s *Server) streamAnalysisRunEvents(w http.ResponseWriter, r *http.Request, runID string, afterSeq int64) {

@@ -2,7 +2,7 @@
 
 import type { PhiHoaDTO } from "@/lib/types";
 import { transformClass, transformShortLabel } from "@/lib/elements";
-import { GRID_MAP } from "./AspectOverlay";
+import { branchAnchor } from "./AspectOverlay";
 
 interface PhiHoaOverlayProps {
   flights: PhiHoaDTO[];
@@ -30,10 +30,10 @@ export function PhiHoaOverlay({ flights, activeBranch }: PhiHoaOverlayProps) {
     <svg className="phi-hoa on" viewBox="0 0 100 100" preserveAspectRatio="none">
       <defs>
         {[
-          ["loc", "#34d399"],
-          ["quyen", "#b59cff"],
-          ["khoa", "#46c2ff"],
-          ["ky", "#fb6f88"],
+          ["loc", "var(--loc)"],
+          ["quyen", "var(--quyen)"],
+          ["khoa", "var(--khoa)"],
+          ["ky", "var(--ky)"],
         ].map(([cls, color]) => (
           <marker
             key={cls}
@@ -59,7 +59,7 @@ export function PhiHoaOverlay({ flights, activeBranch }: PhiHoaOverlayProps) {
             markerEnd={`url(#phi-arrow-${flight.cls})`}
           />
           <text x={flight.labelX} y={flight.labelY} className="phi-label">
-            {transformShortLabel(flight.transform)}→{shortRoleLabel(flight.to_role)}
+            {transformShortLabel(flight.transform)}
           </text>
         </g>
       ))}
@@ -73,14 +73,22 @@ function renderFlight(flight: PhiHoaDTO): RenderedFlight {
   const [tx, ty] = phiHoaAnchor(flight.to_branch);
 
   if (flight.from_branch_id === flight.to_branch_id) {
-    const radius = 3.2 + flight.transform_id * 1.1;
-    const path = `M ${sx - radius} ${sy} A ${radius} ${radius} 0 1 1 ${sx + radius} ${sy} A ${radius} ${radius} 0 1 1 ${sx - radius} ${sy}`;
+    const radius = 3.2 + flight.transform_id * 0.75;
+    const [ux, uy] = inwardUnit(sx, sy);
+    const px = -uy;
+    const py = ux;
+    const innerX = sx + ux * (radius + 4);
+    const innerY = sy + uy * (radius + 4);
+    const c1x = clamp(innerX + px * radius, 25, 75);
+    const c1y = clamp(innerY + py * radius, 25, 75);
+    const c2x = clamp(innerX - px * radius, 25, 75);
+    const c2y = clamp(innerY - py * radius, 25, 75);
     return {
       ...flight,
       cls,
-      path,
-      labelX: clamp(sx + radius + 1.2, 5, 95),
-      labelY: clamp(sy - radius - 0.8, 5, 95),
+      path: `M ${sx} ${sy} C ${c1x} ${c1y} ${c2x} ${c2y} ${sx} ${sy}`,
+      labelX: clamp(innerX, 25, 75),
+      labelY: clamp(innerY, 25, 75),
     };
   }
 
@@ -92,8 +100,7 @@ function renderFlight(flight: PhiHoaDTO): RenderedFlight {
   const ny = dx / len;
   const mx = (sx + tx) / 2;
   const my = (sy + ty) / 2;
-  const cx = mx + nx * bend;
-  const cy = my + ny * bend;
+  const [cx, cy] = centerwardControlPoint(mx, my, nx, ny, bend);
 
   return {
     ...flight,
@@ -109,26 +116,24 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function phiHoaAnchor(branch: string): [number, number] {
-  const coord = GRID_MAP[branch];
-  if (!coord) return [50, 50];
-  const [row, col] = coord;
-  return [((col + 0.5) / 4) * 100, ((row + 0.5) / 4) * 100];
+  return branchAnchor(branch);
 }
 
-function shortRoleLabel(role: string): string {
-  const labels: Record<string, string> = {
-    "Mệnh": "Mệnh",
-    "Huynh Đệ": "Huynh",
-    "Phu Thê": "Phu",
-    "Tử Tức": "Tử",
-    "Tài Bạch": "Tài",
-    "Tật Ách": "Tật",
-    "Thiên Di": "Di",
-    "Nô Bộc": "Nô",
-    "Quan Lộc": "Quan",
-    "Điền Trạch": "Điền",
-    "Phúc Đức": "Phúc",
-    "Phụ Mẫu": "Phụ",
-  };
-  return labels[role] ?? role;
+function centerwardControlPoint(mx: number, my: number, nx: number, ny: number, bend: number): [number, number] {
+  const ax = mx + nx * bend;
+  const ay = my + ny * bend;
+  const bx = mx - nx * bend;
+  const by = my - ny * bend;
+  const aDist = Math.hypot(ax - 50, ay - 50);
+  const bDist = Math.hypot(bx - 50, by - 50);
+  const x = aDist <= bDist ? ax : bx;
+  const y = aDist <= bDist ? ay : by;
+  return [clamp(x, 25, 75), clamp(y, 25, 75)];
+}
+
+function inwardUnit(x: number, y: number): [number, number] {
+  const dx = 50 - x;
+  const dy = 50 - y;
+  const len = Math.max(Math.hypot(dx, dy), 1);
+  return [dx / len, dy / len];
 }

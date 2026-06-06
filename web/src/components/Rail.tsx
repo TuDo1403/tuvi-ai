@@ -111,6 +111,13 @@ export function Rail({
               <span className="dot" style={{ background: "var(--khoa)" }} />Khoa{" "}
               <span className="dot" style={{ background: "var(--ky)" }} />Kỵ
             </div>
+            <div style={{ marginTop: 6 }}>
+              <span className="dot" style={{ background: "var(--kim)" }} />Kim{" "}
+              <span className="dot" style={{ background: "var(--moc)" }} />Mộc{" "}
+              <span className="dot" style={{ background: "var(--thuy)" }} />Thủy{" "}
+              <span className="dot" style={{ background: "var(--hoa)" }} />Hỏa{" "}
+              <span className="dot" style={{ background: "var(--tho)" }} />Thổ
+            </div>
             <div style={{ marginTop: 6, color: "var(--faint)" }}>
               Sáng:{" "}
               <b style={{ color: "var(--paper)" }}>M</b>·

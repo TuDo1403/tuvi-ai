@@ -28,6 +28,7 @@ import (
 	"tuvi/internal/core/project"
 	"tuvi/internal/core/timeline"
 	"tuvi/internal/store"
+	"tuvi/internal/tracelog"
 )
 
 // Server owns the convention used by all MCP tools.
@@ -1068,19 +1069,57 @@ func (s *Server) Handle(ctx context.Context, req Request) Response {
 	case "tools/call":
 		var params toolCallParams
 		if err := json.Unmarshal(req.Params, &params); err != nil {
+			logMCPTrace("tool_call_invalid", req.ID, "", map[string]any{"error": err.Error()})
 			res.Error = &RPCError{Code: -32602, Message: "invalid tools/call params"}
 			return res
 		}
+		started := time.Now()
+		logMCPTrace("tool_call", req.ID, params.Name, map[string]any{"args": params.Arguments})
 		result, err := s.CallTool(ctx, params.Name, params.Arguments)
 		if err != nil {
+			logMCPTrace("tool_result", req.ID, params.Name, map[string]any{"duration_ms": durationMillis(started), "error": err.Error()})
 			res.Error = &RPCError{Code: -32603, Message: err.Error()}
 			return res
 		}
+		logMCPTrace("tool_result", req.ID, params.Name, mcpResultLogFields(result, started))
 		res.Result = result
 	default:
 		res.Error = &RPCError{Code: -32601, Message: "method not found"}
 	}
 	return res
+}
+
+func logMCPTrace(event string, id json.RawMessage, tool string, fields map[string]any) {
+	if fields == nil {
+		fields = map[string]any{}
+	}
+	if len(id) > 0 {
+		fields["rpc_id"] = strings.TrimSpace(string(id))
+	}
+	if tool != "" {
+		fields["tool"] = tool
+	}
+	tracelog.JSON("mcp", event, fields)
+}
+
+func mcpResultLogFields(result CallResult, started time.Time) map[string]any {
+	fields := map[string]any{
+		"duration_ms":   durationMillis(started),
+		"is_error":      result.IsError,
+		"content_count": len(result.Content),
+	}
+	if len(result.Content) == 0 {
+		return fields
+	}
+	first := result.Content[0]
+	fields["content_type"] = first.Type
+	fields["content_bytes"] = len([]byte(first.Text))
+	fields["content_preview"] = first.Text
+	return fields
+}
+
+func durationMillis(started time.Time) int64 {
+	return time.Since(started).Milliseconds()
 }
 
 // Serve reads and writes Content-Length-framed JSON-RPC messages.

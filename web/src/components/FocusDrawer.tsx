@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createAnalysisRun, getAnalysis, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
 import { useGraph } from "@/lib/hooks";
-import { transformClass, transformShortLabel } from "@/lib/elements";
+import { elementColor, transformClass, transformShortLabel } from "@/lib/elements";
 import type { AnalysisEvent, AnalysisRunStatus, AnalysisSectionDTO, BoardDTO, CellDTO, CreateAnalysisRunInput, GraphEdgeDTO, GraphNodeDTO, PhiHoaDTO, StarDTO } from "@/lib/types";
 
 export interface SelectedStarContext {
@@ -1568,7 +1568,11 @@ function PalacePatternPanel({ board, cell, chartId, viewYear, viewMonth, onAnaly
           {cell.is_body_seat && <> · Thân cư</>}
         </div>
         <div className="pl-stars">
-          {majorStars.map((s) => <span key={s.id}>{s.name}{s.brightness && <small>{s.brightness}</small>}</span>)}
+          {majorStars.map((s) => (
+            <span key={s.id} style={{ color: elementColor(s.element) }}>
+              {s.name}{s.brightness && <small>{s.brightness}</small>}
+            </span>
+          ))}
           {majorStars.length === 0 && <span>Vô chính diệu</span>}
         </div>
         {(flowStars.length > 0 || markerText || cycleText) && (

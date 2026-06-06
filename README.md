@@ -418,6 +418,15 @@ export TUVI_LOG_LEVEL=debug
 export TUVI_LOG_FORMAT=terminal
 ```
 
+Analysis and MCP trace logs are enabled by default in `docker-compose.yml` through `TUVI_TRACE_LOGS=1`.
+They are emitted as `tuvi_trace` JSON lines and are visible from Docker:
+
+```bash
+docker compose logs -f api | grep tuvi_trace
+```
+
+The trace includes incoming analysis questions, selected mode, analysis run lifecycle, OpenCode tool calls/results, MCP tool arguments/results, validation, memory updates, and safe text previews. Raw hidden model reasoning is not logged; only observable state/tool events and explicit output deltas are available. Set `TUVI_TRACE_LOG_DELTAS=1` to include streamed answer delta previews.
+
 Note: Most logging settings are now configured in `config.yaml`. Environment variables only override log level and format.
 
 ### Getting Help
