@@ -223,13 +223,20 @@ func addPatterns(b *builder, matches []pattern.Match) {
 			PatternFocus:       match.Focus,
 			PatternExplanation: append([]pattern.Explanation(nil), match.Explanation...),
 		})
-		for _, branch := range match.Branches {
+		for _, branch := range patternAnchorBranches(match) {
 			b.addEdge(id, PalaceNodeID(branch), canon.EdgeFormsPattern)
 		}
 		for _, placement := range match.Placements {
-			b.addEdge(id, PlacementNodeID(placement), canon.EdgeFormsPattern)
+			b.addEdge(id, PlacementNodeID(placement), canon.EdgeSupportsPattern)
 		}
 	}
+}
+
+func patternAnchorBranches(match pattern.Match) []canon.Branch {
+	if len(match.Anchors) > 0 {
+		return match.Anchors
+	}
+	return match.Branches
 }
 
 func branchIDList(branches []canon.Branch) string {

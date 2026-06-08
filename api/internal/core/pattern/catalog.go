@@ -9,20 +9,20 @@ var defaultDefinitions = []Definition{
 	sourceStarDefinition(ID("ta_phu_huu_bat"), "Tả Phù Hữu Bật", []canon.StarID{canon.StarTaPhu, canon.StarHuuBat}, nil, nil, RelationConjunction, RelationTriad),
 	sourceStarDefinition(ID("loc_ma_giao_tri"), "Lộc Mã Giao Trì", []canon.StarID{canon.StarLocTon, canon.StarThienMa}, []Requirement{FocusStarRequirement(canon.StarLocTon)}, nil, RelationConjunction, RelationOpposition),
 	sourceStarDefinition(ID("co_than_qua_tu"), "Cô Thần Quả Tú", []canon.StarID{canon.StarCoThan, canon.StarQuaTu}, []Requirement{FocusAnyStarRequirement(canon.StarCoThan, canon.StarQuaTu)}, nil, RelationConjunction, RelationTriad),
-	sourceStarDefinition(ID("an_quang_thien_quy"), "Ân Quang Thiên Quý", []canon.StarID{canon.StarAnQuang, canon.StarThienQuy}, []Requirement{FocusAnyStarRequirement(canon.StarAnQuang, canon.StarThienQuy)}, nil, RelationConjunction, RelationTriad),
+	focusAnchored(sourceStarDefinition(ID("an_quang_thien_quy"), "Ân Quang Thiên Quý", []canon.StarID{canon.StarAnQuang, canon.StarThienQuy}, []Requirement{FocusAnyStarRequirement(canon.StarAnQuang, canon.StarThienQuy)}, nil, RelationConjunction, RelationTriad)),
 	sourceStarDefinition(ID("tam_thai_bat_toa"), "Tam Thai Bát Tọa", []canon.StarID{canon.StarTamThai, canon.StarBatToa}, []Requirement{FocusAnyStarRequirement(canon.StarTamThai, canon.StarBatToa)}, nil, RelationTriad, RelationConjunction, RelationOpposition),
 
 	vcdExaltedDefinition(ID("vcd_dia_khong_dac_dia_hop_hanh_voi_menh"), "VCD Địa không Đắc Địa hợp hành với mệnh", canon.StarDiaKhong),
-	sourceStarDefinition(ID("thien_phu_song_hao_tieu_hao"), "Thiên phủ song hao", []canon.StarID{canon.StarThienPhu, canon.StarTieuHao}, []Requirement{FocusStarRequirement(canon.StarThienPhu)}, nil, RelationOpposition, RelationTriad, RelationConjunction),
-	sourceStarDefinition(ID("thien_phu_song_hao_dai_hao"), "Thiên phủ song hao", []canon.StarID{canon.StarThienPhu, canon.StarDaiHao}, []Requirement{FocusStarRequirement(canon.StarThienPhu)}, nil, RelationConjunction, RelationTriad, RelationOpposition),
+	focusAnchored(sourceStarDefinition(ID("thien_phu_song_hao_tieu_hao"), "Thiên phủ song hao", []canon.StarID{canon.StarThienPhu, canon.StarTieuHao}, []Requirement{FocusStarRequirement(canon.StarThienPhu)}, nil, RelationOpposition, RelationTriad, RelationConjunction)),
+	focusAnchored(sourceStarDefinition(ID("thien_phu_song_hao_dai_hao"), "Thiên phủ song hao", []canon.StarID{canon.StarThienPhu, canon.StarDaiHao}, []Requirement{FocusStarRequirement(canon.StarThienPhu)}, nil, RelationConjunction, RelationTriad, RelationOpposition)),
 	vcdExaltedDefinition(ID("vcd_dia_kiep_dac_dia_hop_hanh_voi_menh"), "VCD Địa kiếp Đắc Địa hợp hành với mệnh", canon.StarDiaKiep),
 	vcdExaltedDefinition(ID("vcd_kinh_duong_dac_dia_hop_hanh_voi_menh"), "VCD Kình dương Đắc Địa hợp hành với mệnh", canon.StarKinhDuong),
 	vcdExaltedDefinition(ID("vcd_da_la_dac_dia_hop_hanh_voi_menh"), "VCD Đà la Đắc Địa hợp hành với mệnh", canon.StarDaLa),
 	vcdExaltedDefinition(ID("vcd_linh_tinh_dac_dia_hop_hanh_voi_menh"), "VCD Linh tinh Đắc Địa hợp hành với mệnh", canon.StarLinhTinh),
 	vcdExaltedDefinition(ID("vcd_hoa_tinh_dac_dia_hop_hanh_voi_menh"), "VCD Hỏa tinh Đắc Địa hợp hành với mệnh", canon.StarHoaTinh),
-	sourceDefinition(ID("vcd_dac_nhi_khong_tuan_dia_khong"), "VCD Đắc Nhị Không", []Requirement{EmptyMajorPalaceRequirement(), MarkerRequirement(canon.MarkerTuan), StarRequirement(canon.StarDiaKhong)}, nil, nil, RelationConjunction, RelationTriad),
-	sourceDefinition(ID("vcd_dac_nhi_khong_thien_khong_dia_khong"), "VCD Đắc Nhị Không", []Requirement{EmptyMajorPalaceRequirement(), StarRequirement(canon.StarThienKhong), StarRequirement(canon.StarDiaKhong)}, nil, nil, RelationConjunction, RelationTriad),
-	sourceDefinition(ID("vcd_dac_nhi_khong_thien_khong_tuan"), "VCD Đắc Nhị Không", []Requirement{EmptyMajorPalaceRequirement(), StarRequirement(canon.StarThienKhong), MarkerRequirement(canon.MarkerTuan)}, nil, nil, RelationConjunction, RelationTriad),
+	vcdDefinition(ID("vcd_dac_nhi_khong_tuan_dia_khong"), "VCD Đắc Nhị Không", []Requirement{EmptyMajorPalaceRequirement(), MarkerRequirement(canon.MarkerTuan), StarRequirement(canon.StarDiaKhong)}, RelationConjunction, RelationTriad),
+	vcdDefinition(ID("vcd_dac_nhi_khong_thien_khong_dia_khong"), "VCD Đắc Nhị Không", []Requirement{EmptyMajorPalaceRequirement(), StarRequirement(canon.StarThienKhong), StarRequirement(canon.StarDiaKhong)}, RelationConjunction, RelationTriad),
+	vcdDefinition(ID("vcd_dac_nhi_khong_thien_khong_tuan"), "VCD Đắc Nhị Không", []Requirement{EmptyMajorPalaceRequirement(), StarRequirement(canon.StarThienKhong), MarkerRequirement(canon.MarkerTuan)}, RelationConjunction, RelationTriad),
 
 	sourceStarDefinition(ID("tang_mon_ngo_hoa"), "Tang Môn Ngộ Hỏa", []canon.StarID{canon.StarTangMon, canon.StarHoaTinh}, []Requirement{FocusStarRequirement(canon.StarTangMon)}, nil, RelationTriad),
 	sourceStarDefinition(ID("dao_hoa_ngo_thien_khong"), "Đào Hoa Ngộ Thiên Không", []canon.StarID{canon.StarDaoHoa, canon.StarThienKhong}, nil, nil, RelationConjunction),
@@ -36,14 +36,14 @@ var defaultDefinitions = []Definition{
 	sourceStarDefinition(ID("khong_kiep"), "Không Kiếp", []canon.StarID{canon.StarDiaKhong, canon.StarDiaKiep}, nil, nil, RelationConjunction, RelationTriad),
 	sourceDefinition(ID("menh_khong_than_kiep"), "Mệnh Không Thân Kiếp", []Requirement{FocusRoleRequirement(canon.RoleSelf), RoleStarRequirement(canon.RoleSelf, canon.StarDiaKhong), BodySeatStarRequirement(canon.StarDiaKiep)}, nil, nil, RelationConjunction),
 
-	sourceDefinition(ID("vcd_dac_tam_khong"), "VCD Đắc Tam Không", []Requirement{EmptyMajorPalaceRequirement(), StarRequirement(canon.StarThienKhong), StarRequirement(canon.StarDiaKhong), MarkerRequirement(canon.MarkerTuan)}, nil, nil, RelationConjunction, RelationTriad),
+	vcdDefinition(ID("vcd_dac_tam_khong"), "VCD Đắc Tam Không", []Requirement{EmptyMajorPalaceRequirement(), StarRequirement(canon.StarThienKhong), StarRequirement(canon.StarDiaKhong), MarkerRequirement(canon.MarkerTuan)}, RelationConjunction, RelationTriad),
 	sourceStarDefinition(ID("hoa_linh_hinh_viet"), "Hỏa Linh Hình Việt", []canon.StarID{canon.StarHoaTinh, canon.StarLinhTinh, canon.StarThienHinh, canon.StarThienViet}, nil, nil, RelationConjunction, RelationTriad),
 	sourceStarDefinition(ID("tu_duc"), "Tứ Đức", []canon.StarID{canon.StarPhucDuc, canon.StarThienDuc, canon.StarNguyetDuc}, nil, nil, RelationTriad),
 	sourceStarDefinition(ID("binh_hinh_tuong_an"), "Binh Hình Tướng Ấn", []canon.StarID{canon.StarPhucBinh, canon.StarThienHinh, canon.StarTuongQuan, canon.StarQuocAn}, nil, nil, RelationConjunction, RelationTriad),
 
 	sourceStarDefinition(ID("pha_khong_kiep"), "Phá Không Kiếp", []canon.StarID{canon.StarPhaQuan, canon.StarDiaKhong, canon.StarDiaKiep}, []Requirement{FocusStarRequirement(canon.StarPhaQuan)}, nil, RelationConjunction, RelationTriad),
-	sourceStarDefinition(ID("tham_linh_tinh"), "Tham Linh Hỏa", []canon.StarID{canon.StarThamLang, canon.StarLinhTinh}, []Requirement{FocusStarRequirement(canon.StarThamLang)}, nil, RelationConjunction, RelationTriad),
-	sourceStarDefinition(ID("tham_hoa_tinh"), "Tham Linh Hỏa", []canon.StarID{canon.StarThamLang, canon.StarHoaTinh}, []Requirement{FocusStarRequirement(canon.StarThamLang)}, nil, RelationConjunction, RelationTriad),
+	focusAnchored(sourceStarDefinition(ID("tham_linh_tinh"), "Tham Linh Hỏa", []canon.StarID{canon.StarThamLang, canon.StarLinhTinh}, []Requirement{FocusStarRequirement(canon.StarThamLang)}, nil, RelationConjunction, RelationTriad)),
+	focusAnchored(sourceStarDefinition(ID("tham_hoa_tinh"), "Tham Linh Hỏa", []canon.StarID{canon.StarThamLang, canon.StarHoaTinh}, []Requirement{FocusStarRequirement(canon.StarThamLang)}, nil, RelationConjunction, RelationTriad)),
 
 	sourceStarDefinition(ID("tham_da"), "Tham Đà", []canon.StarID{canon.StarThamLang, canon.StarDaLa}, nil, nil, RelationConjunction),
 	sourceDefinition(ID("khuc_xuong_ngo_ky_van_khuc"), "Khúc Xương Ngộ Kỵ", []Requirement{StarRequirement(canon.StarVanKhuc), TransformRequirement(canon.TransformKy)}, nil, nil, RelationConjunction),
@@ -127,12 +127,21 @@ func sourceDefinition(id ID, name string, reqs, focus, focusExcluded []Requireme
 	}
 }
 
+func focusAnchored(def Definition) Definition {
+	def.Anchor = AnchorFocus
+	return def
+}
+
+func vcdDefinition(id ID, name string, reqs []Requirement, relations ...RelationMode) Definition {
+	return focusAnchored(sourceDefinition(id, name, reqs, nil, nil, relations...))
+}
+
 func vcdExaltedDefinition(id ID, name string, star canon.StarID) Definition {
-	return sourceDefinition(id, name, []Requirement{
+	return vcdDefinition(id, name, []Requirement{
 		EmptyMajorPalaceRequirement(),
 		FocusStarRequirement(star),
 		ExaltedSelfElementRequirement(star),
-	}, nil, nil, RelationConjunction)
+	}, RelationConjunction)
 }
 
 func starIDsFromRequirements(reqs []Requirement) []canon.StarID {

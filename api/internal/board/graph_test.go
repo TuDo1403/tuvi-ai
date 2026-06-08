@@ -9,6 +9,7 @@ import (
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/convention"
 	coregraph "tuvi/internal/core/graph"
+	"tuvi/internal/core/pattern"
 	"tuvi/internal/core/project"
 )
 
@@ -67,6 +68,21 @@ func TestBuildGraphLocalizesNodesAndEdges(t *testing.T) {
 	require.Contains(t, patternNode.PatternExplanation[0].Text, patternNode.PatternExplanation[0].Branches[0].Name)
 }
 
+func TestBuildGraphMarksFocusAnchoredPatterns(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(14, 3, 2000, 15, 30, true), conv)
+	require.NoError(t, err)
+	view, err := project.NatalView(nc, conv)
+	require.NoError(t, err)
+
+	dto := BuildGraph(view, conv)
+
+	anchoredPattern := findPatternNodeByID(t, dto, string(pattern.ID("an_quang_thien_quy")))
+	regularPattern := findPatternNodeByID(t, dto, string(pattern.ID("ta_phu_huu_bat")))
+	require.True(t, anchoredPattern.PatternFocusAnchor)
+	require.False(t, regularPattern.PatternFocusAnchor)
+}
+
 func requireGraphNode(t *testing.T, dto GraphDTO, id string) GraphNodeDTO {
 	t.Helper()
 	for _, node := range dto.Nodes {
@@ -97,5 +113,16 @@ func requireFirstPatternNode(t *testing.T, dto GraphDTO) GraphNodeDTO {
 		}
 	}
 	t.Fatalf("pattern node not found")
+	return GraphNodeDTO{}
+}
+
+func findPatternNodeByID(t *testing.T, dto GraphDTO, patternID string) GraphNodeDTO {
+	t.Helper()
+	for _, node := range dto.Nodes {
+		if node.Kind == "pattern" && node.PatternID == patternID {
+			return node
+		}
+	}
+	t.Fatalf("pattern node %q not found", patternID)
 	return GraphNodeDTO{}
 }

@@ -2074,46 +2074,41 @@ function patternEvidence(pattern: GraphNodeDTO): string[] {
 }
 
 function patternMatchesForStar(nodes: GraphNodeDTO[], edges: { from: string; to: string; kind: string }[], star: StarDTO, cell: CellDTO): GraphNodeDTO[] {
-  const placements = nodes.filter((node) => {
-    if (node.kind !== "placement" || node.star_id !== star.star_id) return false;
-    if (node.branch && node.branch !== cell.branch) return false;
-    if (star.prefix && node.prefix !== star.prefix) return false;
-    if (!star.prefix && node.prefix) return false;
-    return true;
-  });
-  const placementIDs = new Set(placements.map((node) => node.id));
-  const patternIDs = new Set<string>();
-  for (const edge of edges) {
-    if (edge.kind === "forms_pattern" && placementIDs.has(edge.to)) patternIDs.add(edge.from);
-  }
-  return nodes
-    .filter((node) => node.kind === "pattern" && patternIDs.has(node.id))
-    .slice(0, 8);
+	const placements = nodes.filter((node) => {
+		if (node.kind !== "placement" || node.star_id !== star.star_id) return false;
+		if (node.branch && node.branch !== cell.branch) return false;
+		if (star.prefix && node.prefix !== star.prefix) return false;
+		if (!star.prefix && node.prefix) return false;
+		return true;
+	});
+	const placementIDs = new Set(placements.map((node) => node.id));
+	const patternIDs = new Set<string>();
+	for (const edge of edges) {
+		if (edge.kind === "supports_pattern" && placementIDs.has(edge.to)) patternIDs.add(edge.from);
+	}
+	return nodes
+		.filter((node) => node.kind === "pattern" && patternIDs.has(node.id) && patternInFocusContext(node, cell.branch_id))
+		.slice(0, 8);
 }
 
 function patternMatchesForCell(nodes: GraphNodeDTO[], edges: { from: string; to: string; kind: string }[], cell: CellDTO): GraphNodeDTO[] {
-  const placementIDs = new Set(nodes
-    .filter((node) => node.kind === "placement" && node.branch === cell.branch)
-    .map((node) => node.id));
-  const patternIDs = new Set<string>();
-  for (const edge of edges) {
-    if (edge.kind === "forms_pattern" && placementIDs.has(edge.to)) patternIDs.add(edge.from);
-  }
-  for (const node of nodes) {
-    if (node.kind !== "pattern") continue;
-    const focusedHere = node.pattern_focus === cell.branch;
-    const explainsHere = node.pattern_explanation?.some((e) => e.branches?.some((b) => b.id === cell.branch_id));
-    if (focusedHere || explainsHere) patternIDs.add(node.id);
-  }
-  return nodes
-    .filter((node) => node.kind === "pattern" && patternIDs.has(node.id) && patternBelongsToCell(node, cell))
-    .slice(0, 12);
+	const palaceIDs = new Set(nodes
+		.filter((node) => node.kind === "palace" && node.branch_id === cell.branch_id)
+		.map((node) => node.id));
+	const patternIDs = new Set<string>();
+	for (const edge of edges) {
+		if (edge.kind === "forms_pattern" && palaceIDs.has(edge.to)) patternIDs.add(edge.from);
+	}
+	return nodes
+		.filter((node) => node.kind === "pattern" && patternIDs.has(node.id) && patternInFocusContext(node, cell.branch_id))
+		.slice(0, 12);
 }
 
-function patternBelongsToCell(pattern: GraphNodeDTO, cell: CellDTO): boolean {
-  // Focused patterns such as VCD are only child-patterns of their focus palace.
-  if (pattern.pattern_focus_id !== undefined) return pattern.pattern_focus_id === cell.branch_id;
-  return pattern.pattern_explanation?.some((e) => e.branches?.some((b) => b.id === cell.branch_id)) ?? false;
+function patternInFocusContext(pattern: GraphNodeDTO, branchID: number): boolean {
+	if (!pattern.pattern_focus_anchored) {
+		return true;
+	}
+	return pattern.pattern_focus_id === branchID;
 }
 
 function patternEntityID(pattern: GraphNodeDTO): string {

@@ -73,6 +73,41 @@ func TestDetectsVCDDaLaByBirthYearElementOnDefaultMaleChart(t *testing.T) {
 	require.ElementsMatch(t, []canon.StarID{canon.StarDaLa}, match.Stars)
 }
 
+func TestDetectsAssistPairsOnDefaultSolarChart(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(14, 3, 2000, 15, 30, true), conv)
+	require.NoError(t, err)
+	view, err := project.NatalView(nc, conv)
+	require.NoError(t, err)
+	matches := Detect(view)
+
+	taHuu := requirePattern(t, matches, ID("ta_phu_huu_bat"))
+	require.ElementsMatch(t, []canon.Branch{canon.BranchSuu, canon.BranchTi, canon.BranchDau}, taHuu.Branches)
+	require.ElementsMatch(t, []canon.StarID{canon.StarTaPhu, canon.StarHuuBat}, taHuu.Stars)
+
+	anQuy := requirePattern(t, matches, ID("an_quang_thien_quy"))
+	require.ElementsMatch(t, []canon.Branch{canon.BranchSuu, canon.BranchTi, canon.BranchDau}, anQuy.Branches)
+	require.ElementsMatch(t, []canon.StarID{canon.StarAnQuang, canon.StarThienQuy}, anQuy.Stars)
+}
+
+func TestAnQuangThienQuyPatternIsFocusAnchored(t *testing.T) {
+	def := requireDefinition(t, DefaultDefinitions(), ID("an_quang_thien_quy"))
+	require.Equal(t, AnchorFocus, def.Anchor)
+	require.True(t, IsFocusAnchored(ID("an_quang_thien_quy")))
+	require.False(t, IsFocusAnchored(ID("ta_phu_huu_bat")))
+}
+
+func TestThienPhuSongHaoPatternsAreFocusAnchored(t *testing.T) {
+	for _, id := range []ID{
+		ID("thien_phu_song_hao_tieu_hao"),
+		ID("thien_phu_song_hao_dai_hao"),
+	} {
+		def := requireDefinition(t, DefaultDefinitions(), id)
+		require.Equal(t, AnchorFocus, def.Anchor, "definition %s anchor", id)
+		require.True(t, IsFocusAnchored(id), "definition %s should be focus anchored", id)
+	}
+}
+
 func TestDefaultDefinitionsExposeSatPhaThamRule(t *testing.T) {
 	def := requireDefinition(t, DefaultDefinitions(), PatternSatPhaTham)
 

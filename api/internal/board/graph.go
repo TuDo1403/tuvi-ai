@@ -40,6 +40,7 @@ type GraphNodeDTO struct {
 	PatternRelation    string                       `json:"pattern_relation,omitempty"`
 	PatternFocusID     *uint8                       `json:"pattern_focus_id,omitempty"`
 	PatternFocus       string                       `json:"pattern_focus,omitempty"`
+	PatternFocusAnchor bool                         `json:"pattern_focus_anchored,omitempty"`
 	PatternNarrative   string                       `json:"pattern_narrative,omitempty"`
 	PatternExplanation []GraphPatternExplanationDTO `json:"pattern_explanation,omitempty"`
 }
@@ -147,6 +148,7 @@ func graphNodeDTO(node coregraph.Node, conv convention.Convention) GraphNodeDTO 
 		dto.PatternRelation = patternRelationLabel(node.PatternRelation)
 		dto.PatternFocusID = uint8Ptr(uint8(node.PatternFocus))
 		dto.PatternFocus = lex.Branch(node.PatternFocus)
+		dto.PatternFocusAnchor = pattern.IsFocusAnchored(node.Pattern)
 		dto.PatternExplanation = graphPatternExplanationDTO(node.PatternExplanation, conv, lex)
 		dto.PatternNarrative = patternNarrativeDTO(dto)
 	}
@@ -367,6 +369,8 @@ func relationKind(kind canon.RelationKind) string {
 		return "affected_by_marker"
 	case canon.EdgeFormsPattern:
 		return "forms_pattern"
+	case canon.EdgeSupportsPattern:
+		return "supports_pattern"
 	default:
 		return ""
 	}
@@ -396,6 +400,8 @@ func relationLabel(kind canon.RelationKind) string {
 		return "ảnh hưởng"
 	case canon.EdgeFormsPattern:
 		return "lập cách"
+	case canon.EdgeSupportsPattern:
+		return "chứng cách"
 	default:
 		return ""
 	}

@@ -48,7 +48,44 @@ func TestToGraphBuildsFixedBranchAndProjectionEdges(t *testing.T) {
 	require.Equal(t, spt.Relation, patternNode.PatternRelation)
 	require.NotEmpty(t, patternNode.PatternExplanation)
 	require.Equal(t, spt.Explanation[0].Kind, patternNode.PatternExplanation[0].Kind)
-	require.True(t, g.HasEdge(sptNodeID, PlacementNodeID(spt.Placements[0]), canon.EdgeFormsPattern))
+	require.True(t, g.HasEdge(sptNodeID, PlacementNodeID(spt.Placements[0]), canon.EdgeSupportsPattern))
+}
+
+func TestFocusedPatternAttachesOnlyToFocusPalace(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(14, 3, 2000, 15, 30, true), conv)
+	require.NoError(t, err)
+	view, err := project.Project(nc, project.TimeCoord{Year: 2026}, conv)
+	require.NoError(t, err)
+	matches := pattern.Detect(view)
+	thamHoa := requireGraphPattern(t, matches, pattern.ID("tham_hoa_tinh"))
+	require.Equal(t, canon.BranchDan, thamHoa.Focus)
+	require.Equal(t, []canon.Branch{canon.BranchDan}, thamHoa.Anchors)
+
+	g := ToGraphWithPatterns(view, matches)
+	patternID := PatternMatchNodeID(thamHoa)
+	require.True(t, g.HasEdge(patternID, PalaceNodeID(canon.BranchDan), canon.EdgeFormsPattern))
+	require.False(t, g.HasEdge(patternID, PalaceNodeID(canon.BranchTuat), canon.EdgeFormsPattern))
+	for _, placement := range thamHoa.Placements {
+		require.True(t, g.HasEdge(patternID, PlacementNodeID(placement), canon.EdgeSupportsPattern))
+	}
+}
+
+func TestVCDPatternAttachesOnlyToEmptyFocusPalace(t *testing.T) {
+	conv := convention.CohocVNReference()
+	nc, err := ansao.Build(ansao.SubjectFromSolar(14, 3, 2000, 15, 30, true), conv)
+	require.NoError(t, err)
+	view, err := project.Project(nc, project.TimeCoord{Year: 2026}, conv)
+	require.NoError(t, err)
+	matches := pattern.Detect(view)
+	vcd := requireGraphPattern(t, matches, pattern.ID("vcd_dac_nhi_khong_thien_khong_tuan"))
+	require.Equal(t, canon.BranchDau, vcd.Focus)
+	require.Equal(t, []canon.Branch{canon.BranchDau}, vcd.Anchors)
+
+	g := ToGraphWithPatterns(view, matches)
+	patternID := PatternMatchNodeID(vcd)
+	require.True(t, g.HasEdge(patternID, PalaceNodeID(canon.BranchDau), canon.EdgeFormsPattern))
+	require.False(t, g.HasEdge(patternID, PalaceNodeID(canon.BranchTi), canon.EdgeFormsPattern))
 }
 
 func TestToGraphBuildsDistinctNodesForRepeatedPatternID(t *testing.T) {
@@ -95,8 +132,8 @@ func TestToGraphBuildsDistinctNodesForRepeatedPatternID(t *testing.T) {
 	require.NotEqual(t, firstID, secondID)
 	require.NotNil(t, g.Node(firstID))
 	require.NotNil(t, g.Node(secondID))
-	require.True(t, g.HasEdge(firstID, PlacementNodeID(0), canon.EdgeFormsPattern))
-	require.True(t, g.HasEdge(secondID, PlacementNodeID(1), canon.EdgeFormsPattern))
+	require.True(t, g.HasEdge(firstID, PlacementNodeID(0), canon.EdgeSupportsPattern))
+	require.True(t, g.HasEdge(secondID, PlacementNodeID(1), canon.EdgeSupportsPattern))
 	require.Len(t, patternNodes(g, pattern.ID("repeat")), 2)
 }
 

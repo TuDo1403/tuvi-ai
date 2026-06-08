@@ -140,15 +140,16 @@ export interface GraphNodeDTO {
   layer?: string;
   prefix?: string;
   transform?: string;
-  pattern_id?: string;
-  pattern?: string;
-  pattern_match_id?: string;
-  pattern_relation_id?: number;
-  pattern_relation?: string;
-  pattern_focus_id?: number;
-  pattern_focus?: string;
-  pattern_narrative?: string;
-  pattern_explanation?: GraphPatternExplanationDTO[];
+	pattern_id?: string;
+	pattern?: string;
+	pattern_match_id?: string;
+	pattern_relation_id?: number;
+	pattern_relation?: string;
+	pattern_focus_id?: number;
+	pattern_focus?: string;
+	pattern_focus_anchored?: boolean;
+	pattern_narrative?: string;
+	pattern_explanation?: GraphPatternExplanationDTO[];
 }
 
 export interface GraphEdgeDTO {
