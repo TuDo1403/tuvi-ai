@@ -220,6 +220,8 @@ export interface AnalysisRunDTO {
   status: AnalysisRunStatus;
   error: string;
   final_signature: string;
+  conversation_id: string;
+  assistant_message_id: string;
   created_at: string;
   updated_at: string;
   completed_at?: string;
@@ -234,12 +236,74 @@ export interface CreateAnalysisRunInput {
   entity: string;
   question?: string;
   topic?: string;
+  conversation_id?: string;
+  assistant_message_id?: string;
   time?: {
     year?: number;
     month?: number;
     day?: number;
     hour?: number;
   };
+}
+
+export interface AnalysisConversationDTO {
+  id: string;
+  chart_id: string;
+  entity_addr: string;
+  target: string;
+  title: string;
+  subtitle: string;
+  status: "active" | "archived";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnalysisMessageDTO {
+  id: string;
+  conversation_id: string;
+  run_id: string;
+  role: "user" | "assistant";
+  title: string;
+  markdown: string;
+  status: "pending" | "final" | "error";
+  seq: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnalysisConversationsResponse {
+  conversations: AnalysisConversationDTO[];
+}
+
+export interface AnalysisConversationResponse {
+  conversation: AnalysisConversationDTO;
+  messages?: AnalysisMessageDTO[];
+}
+
+export interface AnalysisMessagesResponse {
+  messages: AnalysisMessageDTO[];
+}
+
+export interface AnalysisMessageResponse {
+  message: AnalysisMessageDTO;
+}
+
+export interface CreateAnalysisConversationInput {
+  id?: string;
+  entity_addr?: string;
+  target?: string;
+  title?: string;
+  subtitle?: string;
+  status?: "active" | "archived";
+}
+
+export interface CreateAnalysisMessageInput {
+  id?: string;
+  run_id?: string;
+  role: "user" | "assistant";
+  title?: string;
+  markdown?: string;
+  status?: "pending" | "final" | "error";
 }
 
 // SSE analysis event shape (api/internal/analysis/analysis.go)

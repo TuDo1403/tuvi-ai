@@ -23,9 +23,11 @@ INSERT INTO analysis_runs (
     question,
     topic,
     request_key,
-    status
+    status,
+    conversation_id,
+    assistant_message_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 RETURNING
     id,
     chart_id,
@@ -41,6 +43,8 @@ RETURNING
     status,
     error,
     final_signature,
+    conversation_id,
+    assistant_message_id,
     created_at,
     updated_at,
     completed_at`
@@ -61,6 +65,8 @@ SELECT
     status,
     error,
     final_signature,
+    conversation_id,
+    assistant_message_id,
     created_at,
     updated_at,
     completed_at
@@ -83,6 +89,8 @@ SELECT
     status,
     error,
     final_signature,
+    conversation_id,
+    assistant_message_id,
     created_at,
     updated_at,
     completed_at
@@ -116,6 +124,8 @@ RETURNING
     status,
     error,
     final_signature,
+    conversation_id,
+    assistant_message_id,
     created_at,
     updated_at,
     completed_at`
@@ -155,6 +165,8 @@ SELECT
     status,
     error,
     final_signature,
+    conversation_id,
+    assistant_message_id,
     created_at,
     updated_at,
     completed_at
@@ -197,6 +209,8 @@ func (r *PostgresAnalysisRunRepository) CreateAnalysisRun(ctx context.Context, i
 		normalized.Topic,
 		normalized.RequestKey,
 		normalized.Status,
+		normalized.ConversationID,
+		normalized.AssistantMessageID,
 	))
 }
 
@@ -333,6 +347,8 @@ func scanAnalysisRun(row analysisRunRow) (AnalysisRun, error) {
 		&run.Status,
 		&run.Error,
 		&run.FinalSignature,
+		&run.ConversationID,
+		&run.AssistantMessageID,
 		&run.CreatedAt,
 		&run.UpdatedAt,
 		&run.CompletedAt,

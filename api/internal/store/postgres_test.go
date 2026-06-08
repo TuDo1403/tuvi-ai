@@ -73,6 +73,27 @@ func TestAnalysisRunMigrationAndQueriesDefineDurableStreamStore(t *testing.T) {
 	require.Contains(t, queries, "-- name: ListAnalysisRunsForChart :many")
 }
 
+func TestAnalysisConversationMigrationAndQueriesDefineChatStore(t *testing.T) {
+	up := readDBFile(t, "migrations/0004_analysis_conversations.up.sql")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS analysis_conversations")
+	require.Contains(t, up, "next_message_seq BIGINT NOT NULL DEFAULT 1")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS analysis_messages")
+	require.Contains(t, up, "UNIQUE (conversation_id, seq)")
+	require.Contains(t, up, "ALTER TABLE analysis_runs ADD COLUMN IF NOT EXISTS conversation_id")
+	require.Contains(t, up, "ALTER TABLE analysis_runs ADD COLUMN IF NOT EXISTS assistant_message_id")
+
+	down := readDBFile(t, "migrations/0004_analysis_conversations.down.sql")
+	require.Contains(t, down, "DROP TABLE IF EXISTS analysis_messages")
+	require.Contains(t, down, "DROP TABLE IF EXISTS analysis_conversations")
+
+	queries := readDBFile(t, "queries/analysis_conversations.sql")
+	require.Contains(t, queries, "-- name: CreateAnalysisConversation :one")
+	require.Contains(t, queries, "-- name: ListAnalysisConversationsForChart :many")
+	require.Contains(t, queries, "-- name: CreateAnalysisMessage :one")
+	require.Contains(t, queries, "-- name: UpdateAnalysisMessage :one")
+	require.Contains(t, queries, "-- name: ListAnalysisMessages :many")
+}
+
 func TestSqlcConfigTargetsPGXV5(t *testing.T) {
 	cfg := readRootFile(t, "sqlc.yaml")
 	require.Contains(t, cfg, "version: \"2\"")
@@ -82,6 +103,10 @@ func TestSqlcConfigTargetsPGXV5(t *testing.T) {
 
 func TestPostgresChartRepositorySatisfiesContract(t *testing.T) {
 	var _ ChartRepository = (*PostgresChartRepository)(nil)
+}
+
+func TestPostgresAnalysisConversationRepositorySatisfiesContract(t *testing.T) {
+	var _ AnalysisConversationRepository = (*PostgresAnalysisConversationRepository)(nil)
 }
 
 func readDBFile(t *testing.T, path string) string {

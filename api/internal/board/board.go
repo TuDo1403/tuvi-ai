@@ -259,10 +259,12 @@ func starDTO(rp resolve.ResolvedPlacement, reg registry.StarRegistry, lex lexico
 		}
 	}
 
-	// Collect interpretation-layer modifier labels in encounter order.
+	// Collect interpretation-layer modifier labels in encounter order. Projected
+	// marker modifiers must retain their layer so tools don't confuse L. Triệt
+	// with natal Triệt.
 	modifiers := []string{}
 	for _, m := range rp.Strength.Modifiers {
-		if label := lex.Modifier(m.Kind); label != "" {
+		if label := modifierLabel(m, lex); label != "" {
 			modifiers = append(modifiers, label)
 		}
 	}
@@ -282,6 +284,17 @@ func starDTO(rp resolve.ResolvedPlacement, reg registry.StarRegistry, lex lexico
 		Transforms: transforms,
 		Modifiers:  modifiers,
 	}
+}
+
+func modifierLabel(m resolve.StrengthModifier, lex lexicon.Lexicon) string {
+	label := lex.Modifier(m.Kind)
+	if label == "" {
+		return ""
+	}
+	if prefix := lex.SourcePrefix(m.Source.Layer); prefix != "" {
+		return prefix + " " + label
+	}
+	return label
 }
 
 func markersForBranch(spans []chart.MarkerSpan, b canon.Branch, lex lexicon.Lexicon) []MarkerDTO {

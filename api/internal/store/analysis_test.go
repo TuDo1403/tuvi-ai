@@ -173,10 +173,64 @@ func TestMemoryAnalysisRunRepositoryAppendsReplayableEvents(t *testing.T) {
 	require.False(t, ok)
 }
 
+func TestMemoryAnalysisConversationRepositoryOrdersMessages(t *testing.T) {
+	ctx := context.Background()
+	repo := NewMemoryAnalysisConversationRepository()
+	conversation, err := repo.CreateConversation(ctx, AnalysisConversationInput{
+		ID:         "conv-a",
+		ChartID:    "chart-a",
+		EntityAddr: "palace:self",
+		Target:     "palace",
+		Title:      "Luận cung Mệnh",
+	})
+	require.NoError(t, err)
+	require.Equal(t, AnalysisConversationActive, conversation.Status)
+
+	user, err := repo.CreateMessage(ctx, AnalysisMessageInput{
+		ID:             "msg-user",
+		ConversationID: conversation.ID,
+		Role:           AnalysisMessageRoleUser,
+		Markdown:       "Nói kỹ hơn",
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), user.Seq)
+	require.Equal(t, AnalysisMessageFinal, user.Status)
+
+	assistant, err := repo.CreateMessage(ctx, AnalysisMessageInput{
+		ID:             "msg-assistant",
+		ConversationID: conversation.ID,
+		Role:           AnalysisMessageRoleAssistant,
+		Title:          "Nói kỹ hơn",
+		Status:         AnalysisMessagePending,
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(2), assistant.Seq)
+
+	updated, err := repo.UpdateMessage(ctx, AnalysisMessageUpdateInput{
+		ID:       assistant.ID,
+		RunID:    "run-a",
+		Markdown: "Phần trả lời đã xong.",
+		Status:   AnalysisMessageFinal,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "run-a", updated.RunID)
+	require.Equal(t, "Phần trả lời đã xong.", updated.Markdown)
+
+	messages, err := repo.ListMessages(ctx, AnalysisMessagesQuery{ConversationID: conversation.ID})
+	require.NoError(t, err)
+	require.Len(t, messages, 2)
+	require.Equal(t, "msg-user", messages[0].ID)
+	require.Equal(t, "msg-assistant", messages[1].ID)
+}
+
 func TestPostgresAnalysisRepositorySatisfiesContract(t *testing.T) {
 	var _ AnalysisRepository = (*PostgresAnalysisRepository)(nil)
 }
 
 func TestPostgresAnalysisRunRepositorySatisfiesContract(t *testing.T) {
 	var _ AnalysisRunRepository = (*PostgresAnalysisRunRepository)(nil)
+}
+
+func TestMemoryAnalysisConversationRepositorySatisfiesContract(t *testing.T) {
+	var _ AnalysisConversationRepository = (*MemoryAnalysisConversationRepository)(nil)
 }

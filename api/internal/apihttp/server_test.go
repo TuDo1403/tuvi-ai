@@ -80,6 +80,65 @@ func TestOptionsAllowsFrontendNoCacheHeaders(t *testing.T) {
 	require.Contains(t, allowed, "pragma")
 }
 
+func TestAnalysisConversationMessageEndpoints(t *testing.T) {
+	srv := NewServer(convention.CohocVNReference())
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	chartBody := []byte(`{"calendar":"lunar","day":15,"month":6,"year":1990,"hour":12,"minute":0,"male":true}`)
+	chartRes, err := http.Post(ts.URL+"/v1/charts", "application/json", bytes.NewReader(chartBody))
+	require.NoError(t, err)
+	defer chartRes.Body.Close()
+	require.Equal(t, http.StatusCreated, chartRes.StatusCode)
+	var chart ChartResponse
+	require.NoError(t, json.NewDecoder(chartRes.Body).Decode(&chart))
+
+	conversationBody := []byte(`{"title":"Thread Mệnh","entity_addr":"palace:self","target":"palace"}`)
+	conversationRes, err := http.Post(ts.URL+"/v1/charts/"+chart.ID+"/analysis-conversations", "application/json", bytes.NewReader(conversationBody))
+	require.NoError(t, err)
+	defer conversationRes.Body.Close()
+	require.Equal(t, http.StatusCreated, conversationRes.StatusCode)
+	var conversationPayload analysisConversationResponse
+	require.NoError(t, json.NewDecoder(conversationRes.Body).Decode(&conversationPayload))
+	require.NotEmpty(t, conversationPayload.Conversation.ID)
+	require.Equal(t, "palace:self", conversationPayload.Conversation.EntityAddr)
+
+	userBody := []byte(`{"role":"user","markdown":"Nói kỹ hơn","status":"final"}`)
+	userRes, err := http.Post(ts.URL+"/v1/analysis-conversations/"+conversationPayload.Conversation.ID+"/messages", "application/json", bytes.NewReader(userBody))
+	require.NoError(t, err)
+	defer userRes.Body.Close()
+	require.Equal(t, http.StatusCreated, userRes.StatusCode)
+
+	assistantBody := []byte(`{"role":"assistant","title":"Nói kỹ hơn","status":"pending"}`)
+	assistantRes, err := http.Post(ts.URL+"/v1/analysis-conversations/"+conversationPayload.Conversation.ID+"/messages", "application/json", bytes.NewReader(assistantBody))
+	require.NoError(t, err)
+	defer assistantRes.Body.Close()
+	require.Equal(t, http.StatusCreated, assistantRes.StatusCode)
+	var assistantPayload analysisMessageResponse
+	require.NoError(t, json.NewDecoder(assistantRes.Body).Decode(&assistantPayload))
+	require.Equal(t, int64(2), assistantPayload.Message.Seq)
+
+	patchBody := []byte(`{"run_id":"run-a","markdown":"Đã trả lời","status":"final"}`)
+	patchReq, err := http.NewRequest(http.MethodPatch, ts.URL+"/v1/analysis-conversations/"+conversationPayload.Conversation.ID+"/messages/"+assistantPayload.Message.ID, bytes.NewReader(patchBody))
+	require.NoError(t, err)
+	patchReq.Header.Set("Content-Type", "application/json")
+	patchRes, err := http.DefaultClient.Do(patchReq)
+	require.NoError(t, err)
+	defer patchRes.Body.Close()
+	require.Equal(t, http.StatusOK, patchRes.StatusCode)
+
+	messagesRes, err := http.Get(ts.URL + "/v1/analysis-conversations/" + conversationPayload.Conversation.ID + "/messages")
+	require.NoError(t, err)
+	defer messagesRes.Body.Close()
+	require.Equal(t, http.StatusOK, messagesRes.StatusCode)
+	var messagesPayload analysisMessagesResponse
+	require.NoError(t, json.NewDecoder(messagesRes.Body).Decode(&messagesPayload))
+	require.Len(t, messagesPayload.Messages, 2)
+	require.Equal(t, "user", messagesPayload.Messages[0].Role)
+	require.Equal(t, "assistant", messagesPayload.Messages[1].Role)
+	require.Equal(t, "Đã trả lời", messagesPayload.Messages[1].Markdown)
+}
+
 func TestHandlerRequiresInternalTokenWhenConfigured(t *testing.T) {
 	t.Setenv("TUVI_INTERNAL_API_TOKEN", "secret-token")
 	srv := NewServer(convention.CohocVNReference())
@@ -141,6 +200,58 @@ func TestExplicitPalaceTimingStillUsesTimedMode(t *testing.T) {
 	require.Equal(t, project.TimeCoord{Year: 2026, Month: 4}, req.Time)
 	require.Equal(t, "timed_reading", analysisMode(req))
 	require.True(t, questionRequestsTime(req.Question))
+}
+
+func TestFollowUpTranscriptDoesNotForceTimedMode(t *testing.T) {
+	req := analyzeQueryFromRunRequest(analysisRunRequest{
+		Scope:  "reading",
+		Entity: "palace:health",
+		Question: "[follow_up]\n\nHội thoại gần nhất:\nAssistant: Trong năm 2026, Lưu niên kích hoạt cung Tật Ách.\n\n" +
+			"Câu hỏi mới của người dùng: nói kỹ hơn ý này",
+		Topic: "health",
+		Time: struct {
+			Year  int `json:"year"`
+			Month int `json:"month"`
+			Day   int `json:"day"`
+			Hour  int `json:"hour"`
+		}{Year: 2026, Month: 4},
+	})
+
+	require.Equal(t, project.TimeCoord{}, req.Time)
+	require.Equal(t, "nói kỹ hơn ý này", analysisRoutingQuestion(req.Question))
+	require.Equal(t, "follow_up", analysisMode(req))
+}
+
+func TestRunRequestStripsLegacyClientEvidenceContext(t *testing.T) {
+	req := analyzeQueryFromRunRequest(analysisRunRequest{
+		Scope:  "reading",
+		Entity: "pattern:test",
+		Question: "Luận giải cách cục này theo nguyên cục.\n\n" +
+			"Bối cảnh deterministic từ giao diện:\n" +
+			"- Cung Tử Tức tại Thìn có Tử vi, L. Đà la và marker Triệt.\n\n" +
+			"Bằng chứng rút gọn: Tử vi · Thìn; Triệt · Thìn.",
+		Topic: "custom",
+	})
+
+	require.Equal(t, "Luận giải cách cục này theo nguyên cục.", req.Question)
+	require.NotContains(t, req.Question, "Tử Tức")
+	require.NotContains(t, req.Question, "Bối cảnh deterministic")
+}
+
+func TestRunRequestStripsLegacyClientEvidenceWithoutLosingFollowUpQuestion(t *testing.T) {
+	req := analyzeQueryFromRunRequest(analysisRunRequest{
+		Scope:  "reading",
+		Entity: "palace:children",
+		Question: "[follow_up]\n\nHội thoại gần nhất:\nUser: Luận cung Tử Tức.\n\n" +
+			"Bối cảnh deterministic từ giao diện:\n" +
+			"- FE nói Tử Tức Thìn bị Triệt.\n\n" +
+			"Câu hỏi mới của người dùng: vậy core engine xác nhận điều gì?",
+		Topic: "children",
+	})
+
+	require.NotContains(t, req.Question, "FE nói")
+	require.Equal(t, "vậy core engine xác nhận điều gì?", analysisRoutingQuestion(req.Question))
+	require.Equal(t, "follow_up", analysisMode(req))
 }
 
 func TestPatternMarkdownUsesPrintableRelationKey(t *testing.T) {

@@ -36,6 +36,16 @@ type AnalysisRunRepository interface {
 	ListAnalysisRuns(context.Context, AnalysisRunsQuery) ([]AnalysisRun, error)
 }
 
+// AnalysisConversationRepository stores persisted chat-style analysis threads.
+type AnalysisConversationRepository interface {
+	CreateConversation(context.Context, AnalysisConversationInput) (AnalysisConversation, error)
+	GetConversation(context.Context, string) (AnalysisConversation, bool, error)
+	ListConversations(context.Context, AnalysisConversationsQuery) ([]AnalysisConversation, error)
+	CreateMessage(context.Context, AnalysisMessageInput) (AnalysisMessage, error)
+	UpdateMessage(context.Context, AnalysisMessageUpdateInput) (AnalysisMessage, error)
+	ListMessages(context.Context, AnalysisMessagesQuery) ([]AnalysisMessage, error)
+}
+
 // AnalysisRef points a generated section back to chart, graph, rule, or knowledge evidence.
 type AnalysisRef struct {
 	Kind string `json:"kind"`
@@ -85,35 +95,122 @@ const (
 	AnalysisRunInterrupted = "interrupted"
 )
 
+const (
+	AnalysisConversationActive   = "active"
+	AnalysisConversationArchived = "archived"
+
+	AnalysisMessageRoleUser      = "user"
+	AnalysisMessageRoleAssistant = "assistant"
+
+	AnalysisMessagePending = "pending"
+	AnalysisMessageFinal   = "final"
+	AnalysisMessageError   = "error"
+)
+
+// AnalysisConversation is one persisted workspace thread for a chart.
+type AnalysisConversation struct {
+	ID         string    `json:"id"`
+	ChartID    string    `json:"chart_id"`
+	EntityAddr string    `json:"entity_addr"`
+	Target     string    `json:"target"`
+	Title      string    `json:"title"`
+	Subtitle   string    `json:"subtitle"`
+	Status     string    `json:"status"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// AnalysisConversationInput is the write shape for a persisted conversation.
+type AnalysisConversationInput struct {
+	ID         string
+	ChartID    string
+	EntityAddr string
+	Target     string
+	Title      string
+	Subtitle   string
+	Status     string
+}
+
+// AnalysisConversationsQuery returns recent conversations for a chart.
+type AnalysisConversationsQuery struct {
+	ChartID string
+	Status  string
+	Limit   int
+}
+
+// AnalysisMessage is one ordered turn in a persisted conversation.
+type AnalysisMessage struct {
+	ID             string    `json:"id"`
+	ConversationID string    `json:"conversation_id"`
+	RunID          string    `json:"run_id"`
+	Role           string    `json:"role"`
+	Title          string    `json:"title"`
+	Markdown       string    `json:"markdown"`
+	Status         string    `json:"status"`
+	Seq            int64     `json:"seq"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+// AnalysisMessageInput is the write shape for a new conversation message.
+type AnalysisMessageInput struct {
+	ID             string
+	ConversationID string
+	RunID          string
+	Role           string
+	Title          string
+	Markdown       string
+	Status         string
+}
+
+// AnalysisMessageUpdateInput updates mutable fields for one message.
+type AnalysisMessageUpdateInput struct {
+	ID       string
+	RunID    string
+	Title    string
+	Markdown string
+	Status   string
+}
+
+// AnalysisMessagesQuery returns ordered messages for a conversation.
+type AnalysisMessagesQuery struct {
+	ConversationID string
+	Limit          int
+}
+
 // AnalysisRun is one durable agent job decoupled from any browser connection.
 type AnalysisRun struct {
-	ID             string            `json:"id"`
-	ChartID        string            `json:"chart_id"`
-	EntityAddr     string            `json:"entity_addr"`
-	Scope          string            `json:"scope"`
-	Time           project.TimeCoord `json:"time"`
-	Question       string            `json:"question"`
-	Topic          string            `json:"topic"`
-	RequestKey     string            `json:"request_key"`
-	Status         string            `json:"status"`
-	Error          string            `json:"error"`
-	FinalSignature string            `json:"final_signature"`
-	CreatedAt      time.Time         `json:"created_at"`
-	UpdatedAt      time.Time         `json:"updated_at"`
-	CompletedAt    *time.Time        `json:"completed_at,omitempty"`
+	ID                 string            `json:"id"`
+	ChartID            string            `json:"chart_id"`
+	EntityAddr         string            `json:"entity_addr"`
+	Scope              string            `json:"scope"`
+	Time               project.TimeCoord `json:"time"`
+	Question           string            `json:"question"`
+	Topic              string            `json:"topic"`
+	RequestKey         string            `json:"request_key"`
+	Status             string            `json:"status"`
+	Error              string            `json:"error"`
+	FinalSignature     string            `json:"final_signature"`
+	ConversationID     string            `json:"conversation_id"`
+	AssistantMessageID string            `json:"assistant_message_id"`
+	CreatedAt          time.Time         `json:"created_at"`
+	UpdatedAt          time.Time         `json:"updated_at"`
+	CompletedAt        *time.Time        `json:"completed_at,omitempty"`
 }
 
 // AnalysisRunInput is the write shape for a new durable run.
 type AnalysisRunInput struct {
-	ID         string
-	ChartID    string
-	EntityAddr string
-	Scope      string
-	Time       project.TimeCoord
-	Question   string
-	Topic      string
-	RequestKey string
-	Status     string
+	ID                 string
+	ChartID            string
+	EntityAddr         string
+	Scope              string
+	Time               project.TimeCoord
+	Question           string
+	Topic              string
+	RequestKey         string
+	Status             string
+	ConversationID     string
+	AssistantMessageID string
 }
 
 // AnalysisRunStatusInput updates terminal or active run status.
@@ -242,6 +339,8 @@ func normalizeAnalysisRunInput(input AnalysisRunInput) (AnalysisRunInput, error)
 	input.Topic = strings.TrimSpace(sanitizeAnalysisString(input.Topic))
 	input.RequestKey = strings.TrimSpace(sanitizeAnalysisString(input.RequestKey))
 	input.Status = strings.TrimSpace(sanitizeAnalysisString(input.Status))
+	input.ConversationID = strings.TrimSpace(sanitizeAnalysisString(input.ConversationID))
+	input.AssistantMessageID = strings.TrimSpace(sanitizeAnalysisString(input.AssistantMessageID))
 	if input.ID == "" {
 		return AnalysisRunInput{}, fmt.Errorf("store: run id is required")
 	}
@@ -265,6 +364,79 @@ func normalizeAnalysisRunInput(input AnalysisRunInput) (AnalysisRunInput, error)
 	}
 	if !validAnalysisRunStatus(input.Status) {
 		return AnalysisRunInput{}, fmt.Errorf("store: unsupported analysis run status %q", input.Status)
+	}
+	return input, nil
+}
+
+func normalizeAnalysisConversationInput(input AnalysisConversationInput) (AnalysisConversationInput, error) {
+	input.ID = strings.TrimSpace(sanitizeAnalysisString(input.ID))
+	input.ChartID = strings.TrimSpace(sanitizeAnalysisString(input.ChartID))
+	input.EntityAddr = strings.TrimSpace(sanitizeAnalysisString(input.EntityAddr))
+	input.Target = strings.TrimSpace(sanitizeAnalysisString(input.Target))
+	input.Title = strings.TrimSpace(sanitizeAnalysisString(input.Title))
+	input.Subtitle = strings.TrimSpace(sanitizeAnalysisString(input.Subtitle))
+	input.Status = strings.TrimSpace(sanitizeAnalysisString(input.Status))
+	if input.ID == "" {
+		return AnalysisConversationInput{}, fmt.Errorf("store: conversation id is required")
+	}
+	if input.ChartID == "" {
+		return AnalysisConversationInput{}, fmt.Errorf("store: chart_id is required")
+	}
+	if input.EntityAddr == "" {
+		input.EntityAddr = "chart"
+	}
+	if input.Target == "" {
+		input.Target = "chart"
+	}
+	if input.Status == "" {
+		input.Status = AnalysisConversationActive
+	}
+	if input.Status != AnalysisConversationActive && input.Status != AnalysisConversationArchived {
+		return AnalysisConversationInput{}, fmt.Errorf("store: unsupported conversation status %q", input.Status)
+	}
+	return input, nil
+}
+
+func normalizeAnalysisMessageInput(input AnalysisMessageInput) (AnalysisMessageInput, error) {
+	input.ID = strings.TrimSpace(sanitizeAnalysisString(input.ID))
+	input.ConversationID = strings.TrimSpace(sanitizeAnalysisString(input.ConversationID))
+	input.RunID = strings.TrimSpace(sanitizeAnalysisString(input.RunID))
+	input.Role = strings.TrimSpace(sanitizeAnalysisString(input.Role))
+	input.Title = strings.TrimSpace(sanitizeAnalysisString(input.Title))
+	input.Markdown = sanitizeAnalysisString(input.Markdown)
+	input.Status = strings.TrimSpace(sanitizeAnalysisString(input.Status))
+	if input.ID == "" {
+		return AnalysisMessageInput{}, fmt.Errorf("store: message id is required")
+	}
+	if input.ConversationID == "" {
+		return AnalysisMessageInput{}, fmt.Errorf("store: conversation id is required")
+	}
+	if input.Role != AnalysisMessageRoleUser && input.Role != AnalysisMessageRoleAssistant {
+		return AnalysisMessageInput{}, fmt.Errorf("store: unsupported message role %q", input.Role)
+	}
+	if input.Status == "" {
+		input.Status = AnalysisMessageFinal
+	}
+	if !validAnalysisMessageStatus(input.Status) {
+		return AnalysisMessageInput{}, fmt.Errorf("store: unsupported message status %q", input.Status)
+	}
+	return input, nil
+}
+
+func normalizeAnalysisMessageUpdateInput(input AnalysisMessageUpdateInput) (AnalysisMessageUpdateInput, error) {
+	input.ID = strings.TrimSpace(sanitizeAnalysisString(input.ID))
+	input.RunID = strings.TrimSpace(sanitizeAnalysisString(input.RunID))
+	input.Title = strings.TrimSpace(sanitizeAnalysisString(input.Title))
+	input.Markdown = sanitizeAnalysisString(input.Markdown)
+	input.Status = strings.TrimSpace(sanitizeAnalysisString(input.Status))
+	if input.ID == "" {
+		return AnalysisMessageUpdateInput{}, fmt.Errorf("store: message id is required")
+	}
+	if input.Status == "" {
+		input.Status = AnalysisMessageFinal
+	}
+	if !validAnalysisMessageStatus(input.Status) {
+		return AnalysisMessageUpdateInput{}, fmt.Errorf("store: unsupported message status %q", input.Status)
 	}
 	return input, nil
 }
@@ -304,6 +476,15 @@ func normalizeAnalysisRunEventInput(input AnalysisRunEventInput) (AnalysisRunEve
 func validAnalysisRunStatus(status string) bool {
 	switch status {
 	case AnalysisRunQueued, AnalysisRunRunning, AnalysisRunDone, AnalysisRunError, AnalysisRunCancelled, AnalysisRunInterrupted:
+		return true
+	default:
+		return false
+	}
+}
+
+func validAnalysisMessageStatus(status string) bool {
+	switch status {
+	case AnalysisMessagePending, AnalysisMessageFinal, AnalysisMessageError:
 		return true
 	default:
 		return false

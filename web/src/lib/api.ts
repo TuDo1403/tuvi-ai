@@ -1,4 +1,4 @@
-import type { AnalysisResponse, AnalysisRunResponse, BirthInput, ChartResponse, CreateAnalysisRunInput, GraphResponse, PalaceResponse } from "./types";
+import type { AnalysisConversationResponse, AnalysisConversationsResponse, AnalysisMessageResponse, AnalysisMessagesResponse, AnalysisResponse, AnalysisRunResponse, BirthInput, ChartResponse, CreateAnalysisConversationInput, CreateAnalysisMessageInput, CreateAnalysisRunInput, GraphResponse, PalaceResponse } from "./types";
 
 const API_BASE =
   (process.env.NEXT_PUBLIC_API_BASE ?? "/api/backend").replace(/\/$/, "");
@@ -112,6 +112,60 @@ export async function createAnalysisRun(
     body: JSON.stringify(input),
   });
   return readJSON<AnalysisRunResponse>(res, "createAnalysisRun");
+}
+
+// GET /v1/charts/{id}/analysis-conversations — list durable chat threads.
+export async function getAnalysisConversations(
+  id: string,
+  limit = 50,
+): Promise<AnalysisConversationsResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  const res = await fetch(`${API_BASE}/v1/charts/${id}/analysis-conversations?${params}`, {
+    headers: JSON_HEADERS,
+    cache: "no-store",
+  });
+  return readJSON<AnalysisConversationsResponse>(res, "getAnalysisConversations");
+}
+
+// POST /v1/charts/{id}/analysis-conversations — create a durable chat thread.
+export async function createAnalysisConversation(
+  id: string,
+  input: CreateAnalysisConversationInput,
+): Promise<AnalysisConversationResponse> {
+  const res = await fetch(`${API_BASE}/v1/charts/${id}/analysis-conversations`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    cache: "no-store",
+    body: JSON.stringify(input),
+  });
+  return readJSON<AnalysisConversationResponse>(res, "createAnalysisConversation");
+}
+
+// GET /v1/analysis-conversations/{id}/messages — list durable turns.
+export async function getAnalysisMessages(
+  conversationId: string,
+  limit = 200,
+): Promise<AnalysisMessagesResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  const res = await fetch(`${API_BASE}/v1/analysis-conversations/${conversationId}/messages?${params}`, {
+    headers: JSON_HEADERS,
+    cache: "no-store",
+  });
+  return readJSON<AnalysisMessagesResponse>(res, "getAnalysisMessages");
+}
+
+// POST /v1/analysis-conversations/{id}/messages — append a durable turn.
+export async function createAnalysisMessage(
+  conversationId: string,
+  input: CreateAnalysisMessageInput,
+): Promise<AnalysisMessageResponse> {
+  const res = await fetch(`${API_BASE}/v1/analysis-conversations/${conversationId}/messages`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    cache: "no-store",
+    body: JSON.stringify(input),
+  });
+  return readJSON<AnalysisMessageResponse>(res, "createAnalysisMessage");
 }
 
 // GET /v1/analysis-runs/{run_id} — fetch durable run status.

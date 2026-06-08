@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata"
 	"unicode"
 
 	"tuvi/internal/analysis"
@@ -2922,7 +2923,11 @@ func (s *Server) callCalendarResolve(args map[string]any) (CallResult, error) {
 	lunar := calendar.LunarDate{Day: parsed.Day, Month: parsed.Month, Year: parsed.Year, Leap: parsed.LeapMonth}
 	source := mode
 	relative := normalizeSearch(parsed.Relative)
-	if mode == "relative" && (relative == "" || relative == "today" || relative == "hom nay" || relative == "now" || relative == "bay gio" || relative == "current") {
+	relativeGranularity := ""
+	if mode == "relative" {
+		relativeGranularity = calendarRelativeGranularity(relative)
+	}
+	if mode == "relative" && relativeGranularity != "" {
 		mode = "current"
 	}
 
@@ -2970,6 +2975,23 @@ func (s *Server) callCalendarResolve(args map[string]any) (CallResult, error) {
 		Minute:    minute,
 		LeapMonth: lunar.Leap,
 	}
+	if relativeGranularity == "year" {
+		projection.Month = 0
+		projection.Day = 0
+		projection.Hour = 0
+		projection.Minute = 0
+	} else if relativeGranularity == "month" {
+		projection.Day = 0
+		projection.Hour = 0
+		projection.Minute = 0
+	} else if relativeGranularity == "day" {
+		projection.Hour = 0
+		projection.Minute = 0
+	}
+	granularity := calendarGranularity(parsed, mode)
+	if relativeGranularity != "" {
+		granularity = relativeGranularity
+	}
 	payload := CalendarResolvePayload{
 		Solar: CalendarDateDTO{
 			Year:     solarYear,
@@ -2996,7 +3018,7 @@ func (s *Server) callCalendarResolve(args map[string]any) (CallResult, error) {
 			HourBranchID: branchID(hourBranch),
 		},
 		ProjectionTime: projection,
-		Granularity:    calendarGranularity(parsed, mode),
+		Granularity:    granularity,
 		Source:         source,
 	}
 	return jsonResult(payload)
@@ -3029,6 +3051,21 @@ func calendarGranularity(t timeArgs, mode string) string {
 		return "year"
 	}
 	return "none"
+}
+
+func calendarRelativeGranularity(relative string) string {
+	switch relative {
+	case "", "today", "hom nay", "current":
+		return "day"
+	case "now", "bay gio", "gio nay", "this hour", "hour":
+		return "hour"
+	case "this month", "thang nay", "current month", "month":
+		return "month"
+	case "this year", "nam nay", "current year", "year":
+		return "year"
+	default:
+		return ""
+	}
 }
 
 func (s *Server) callAnalysisGet(ctx context.Context, args map[string]any) (CallResult, error) {

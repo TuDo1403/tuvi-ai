@@ -449,6 +449,29 @@ func TestCalendarResolveConvertsSolarDateToProjectionTime(t *testing.T) {
 	require.NotEmpty(t, payload.CanChi.YearStemID)
 }
 
+func TestCalendarResolveThisMonthOmitsDailyProjection(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+
+	result, err := srv.CallTool(context.Background(), "calendar.resolve", map[string]any{
+		"mode":     "relative",
+		"relative": "this month",
+		"timezone": "Asia/Ho_Chi_Minh",
+	})
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+
+	var payload CalendarResolvePayload
+	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
+	require.Equal(t, "month", payload.Granularity)
+	require.Equal(t, "engine_coord", payload.ProjectionTime.Calendar)
+	require.Greater(t, payload.ProjectionTime.Year, 0)
+	require.Greater(t, payload.ProjectionTime.Month, 0)
+	require.Zero(t, payload.ProjectionTime.Day)
+	require.Zero(t, payload.ProjectionTime.Hour)
+	require.Zero(t, payload.ProjectionTime.Minute)
+	require.Greater(t, payload.Lunar.Day, 0)
+}
+
 func TestTimelineSearchReturnsRankedTransformEvidence(t *testing.T) {
 	srv := New(convention.CohocVNReference())
 	hit := firstMCPAnnualTransformHit(t, canon.TransformKy, 2020, 2045)

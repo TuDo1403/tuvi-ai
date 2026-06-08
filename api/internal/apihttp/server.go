@@ -46,16 +46,17 @@ const (
 
 // Server is the read API for chart creation and board retrieval.
 type Server struct {
-	conv         convention.Convention
-	repo         store.ChartRepository
-	cache        *store.NatalCache
-	analysisRepo store.AnalysisRepository
-	runRepo      store.AnalysisRunRepository
-	analyzer     analysis.Analyzer
-	analysisRuns singleflight.Group
-	runMu        sync.Mutex
-	activeRuns   map[string]context.CancelFunc
-	metrics      serverMetrics
+	conv             convention.Convention
+	repo             store.ChartRepository
+	cache            *store.NatalCache
+	analysisRepo     store.AnalysisRepository
+	runRepo          store.AnalysisRunRepository
+	conversationRepo store.AnalysisConversationRepository
+	analyzer         analysis.Analyzer
+	analysisRuns     singleflight.Group
+	runMu            sync.Mutex
+	activeRuns       map[string]context.CancelFunc
+	metrics          serverMetrics
 }
 
 type serverMetrics struct {
@@ -118,20 +119,24 @@ type AnalysisResponse struct {
 }
 
 type analyzeQuery struct {
-	Scope       string
-	Entity      string
-	Question    string
-	Topic       string
-	Time        project.TimeCoord
-	HasQuestion bool
+	Scope              string
+	Entity             string
+	Question           string
+	Topic              string
+	ConversationID     string
+	AssistantMessageID string
+	Time               project.TimeCoord
+	HasQuestion        bool
 }
 
 type analysisRunRequest struct {
-	Scope    string `json:"scope"`
-	Entity   string `json:"entity"`
-	Question string `json:"question"`
-	Topic    string `json:"topic"`
-	Time     struct {
+	Scope              string `json:"scope"`
+	Entity             string `json:"entity"`
+	Question           string `json:"question"`
+	Topic              string `json:"topic"`
+	ConversationID     string `json:"conversation_id"`
+	AssistantMessageID string `json:"assistant_message_id"`
+	Time               struct {
 		Year  int `json:"year"`
 		Month int `json:"month"`
 		Day   int `json:"day"`
@@ -141,6 +146,41 @@ type analysisRunRequest struct {
 
 type analysisRunResponse struct {
 	Run store.AnalysisRun `json:"run"`
+}
+
+type analysisConversationsResponse struct {
+	Conversations []store.AnalysisConversation `json:"conversations"`
+}
+
+type analysisConversationResponse struct {
+	Conversation store.AnalysisConversation `json:"conversation"`
+	Messages     []store.AnalysisMessage    `json:"messages,omitempty"`
+}
+
+type analysisConversationRequest struct {
+	ID         string `json:"id"`
+	EntityAddr string `json:"entity_addr"`
+	Target     string `json:"target"`
+	Title      string `json:"title"`
+	Subtitle   string `json:"subtitle"`
+	Status     string `json:"status"`
+}
+
+type analysisMessagesResponse struct {
+	Messages []store.AnalysisMessage `json:"messages"`
+}
+
+type analysisMessageResponse struct {
+	Message store.AnalysisMessage `json:"message"`
+}
+
+type analysisMessageRequest struct {
+	ID       string `json:"id"`
+	RunID    string `json:"run_id"`
+	Role     string `json:"role"`
+	Title    string `json:"title"`
+	Markdown string `json:"markdown"`
+	Status   string `json:"status"`
 }
 
 type analysisTraceBuilder struct {
@@ -482,6 +522,11 @@ func NewServerWithAnalysis(conv convention.Convention, repo store.ChartRepositor
 
 // NewServerWithAnalysisRuns creates a chart HTTP server with durable run dependencies.
 func NewServerWithAnalysisRuns(conv convention.Convention, repo store.ChartRepository, cache *store.NatalCache, analysisRepo store.AnalysisRepository, runRepo store.AnalysisRunRepository, analyzer analysis.Analyzer) *Server {
+	return NewServerWithConversationStore(conv, repo, cache, analysisRepo, runRepo, store.NewMemoryAnalysisConversationRepository(), analyzer)
+}
+
+// NewServerWithConversationStore creates a chart HTTP server with durable run and conversation dependencies.
+func NewServerWithConversationStore(conv convention.Convention, repo store.ChartRepository, cache *store.NatalCache, analysisRepo store.AnalysisRepository, runRepo store.AnalysisRunRepository, conversationRepo store.AnalysisConversationRepository, analyzer analysis.Analyzer) *Server {
 	if repo == nil {
 		repo = store.NewMemoryChartRepository()
 	}
@@ -494,7 +539,10 @@ func NewServerWithAnalysisRuns(conv convention.Convention, repo store.ChartRepos
 	if runRepo == nil {
 		runRepo = store.NewMemoryAnalysisRunRepository()
 	}
-	return &Server{conv: conv, repo: repo, cache: cache, analysisRepo: analysisRepo, runRepo: runRepo, analyzer: analyzer, activeRuns: map[string]context.CancelFunc{}}
+	if conversationRepo == nil {
+		conversationRepo = store.NewMemoryAnalysisConversationRepository()
+	}
+	return &Server{conv: conv, repo: repo, cache: cache, analysisRepo: analysisRepo, runRepo: runRepo, conversationRepo: conversationRepo, analyzer: analyzer, activeRuns: map[string]context.CancelFunc{}}
 }
 
 // Handler returns the full HTTP handler with CORS preflight support.
@@ -504,6 +552,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/healthz", s.handleHealth)
 	mux.HandleFunc("/metrics", s.handleMetrics)
 	mux.HandleFunc("/v1/analysis-runs/", s.handleAnalysisRunByID)
+	mux.HandleFunc("/v1/analysis-conversations/", s.handleAnalysisConversationByID)
 	mux.HandleFunc("/v1/charts", s.handleCharts)
 	mux.HandleFunc("/v1/charts/", s.handleChartByID)
 
@@ -672,6 +721,12 @@ func (s *Server) handleChartSubroute(w http.ResponseWriter, r *http.Request, rec
 			return
 		}
 		s.handleChartAnalysisRuns(w, r, record)
+	case "analysis-conversations":
+		if len(parts) != 1 {
+			writeError(w, http.StatusNotFound, "not_found", "chart route not found")
+			return
+		}
+		s.handleChartAnalysisConversations(w, r, record)
 	case "palace":
 		if len(parts) != 2 {
 			writeError(w, http.StatusNotFound, "not_found", "chart route not found")
@@ -818,6 +873,48 @@ func (s *Server) handleChartAnalysisRuns(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+func (s *Server) handleChartAnalysisConversations(w http.ResponseWriter, r *http.Request, record store.ChartRecord) {
+	switch r.Method {
+	case http.MethodGet:
+		conversations, err := s.conversationRepo.ListConversations(r.Context(), store.AnalysisConversationsQuery{
+			ChartID: record.ID,
+			Status:  strings.TrimSpace(r.URL.Query().Get("status")),
+			Limit:   limitFromRequest(r, 50, 100),
+		})
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "conversation_store_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, analysisConversationsResponse{Conversations: conversations})
+	case http.MethodPost:
+		var body analysisConversationRequest
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+			return
+		}
+		id := strings.TrimSpace(body.ID)
+		if id == "" {
+			id = newAnalysisConversationID()
+		}
+		conversation, err := s.conversationRepo.CreateConversation(r.Context(), store.AnalysisConversationInput{
+			ID:         id,
+			ChartID:    record.ID,
+			EntityAddr: body.EntityAddr,
+			Target:     body.Target,
+			Title:      body.Title,
+			Subtitle:   body.Subtitle,
+			Status:     body.Status,
+		})
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "conversation_create_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, analysisConversationResponse{Conversation: conversation})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+	}
+}
+
 func (s *Server) handleCreateAnalysisRun(w http.ResponseWriter, r *http.Request, record store.ChartRecord) {
 	if s.analyzer == nil {
 		writeError(w, http.StatusServiceUnavailable, "analysis_unavailable", "analysis analyzer is not configured")
@@ -836,6 +933,113 @@ func (s *Server) handleCreateAnalysisRun(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	writeJSON(w, http.StatusCreated, analysisRunResponse{Run: run})
+}
+
+func (s *Server) handleAnalysisConversationByID(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/v1/analysis-conversations/")
+	parts := strings.Split(strings.Trim(rest, "/"), "/")
+	if len(parts) == 0 || parts[0] == "" {
+		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		return
+	}
+	conversationID := parts[0]
+	conversation, ok, err := s.conversationRepo.GetConversation(r.Context(), conversationID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "conversation_store_failed", err.Error())
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		return
+	}
+	if len(parts) == 1 {
+		if r.Method != http.MethodGet {
+			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+			return
+		}
+		messages, err := s.conversationRepo.ListMessages(r.Context(), store.AnalysisMessagesQuery{ConversationID: conversationID, Limit: limitFromRequest(r, 200, 500)})
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "conversation_store_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, analysisConversationResponse{Conversation: conversation, Messages: messages})
+		return
+	}
+	if parts[1] != "messages" {
+		writeError(w, http.StatusNotFound, "not_found", "conversation route not found")
+		return
+	}
+	if len(parts) == 2 {
+		s.handleAnalysisConversationMessages(w, r, conversationID)
+		return
+	}
+	if len(parts) == 3 {
+		s.handleAnalysisConversationMessage(w, r, parts[2])
+		return
+	}
+	writeError(w, http.StatusNotFound, "not_found", "conversation route not found")
+}
+
+func (s *Server) handleAnalysisConversationMessages(w http.ResponseWriter, r *http.Request, conversationID string) {
+	switch r.Method {
+	case http.MethodGet:
+		messages, err := s.conversationRepo.ListMessages(r.Context(), store.AnalysisMessagesQuery{ConversationID: conversationID, Limit: limitFromRequest(r, 200, 500)})
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "conversation_store_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, analysisMessagesResponse{Messages: messages})
+	case http.MethodPost:
+		var body analysisMessageRequest
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+			return
+		}
+		id := strings.TrimSpace(body.ID)
+		if id == "" {
+			id = newAnalysisMessageID()
+		}
+		message, err := s.conversationRepo.CreateMessage(r.Context(), store.AnalysisMessageInput{
+			ID:             id,
+			ConversationID: conversationID,
+			RunID:          body.RunID,
+			Role:           body.Role,
+			Title:          body.Title,
+			Markdown:       body.Markdown,
+			Status:         body.Status,
+		})
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "message_create_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, analysisMessageResponse{Message: message})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+	}
+}
+
+func (s *Server) handleAnalysisConversationMessage(w http.ResponseWriter, r *http.Request, messageID string) {
+	if r.Method != http.MethodPatch && r.Method != http.MethodPut {
+		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+		return
+	}
+	var body analysisMessageRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		return
+	}
+	message, err := s.conversationRepo.UpdateMessage(r.Context(), store.AnalysisMessageUpdateInput{
+		ID:       messageID,
+		RunID:    body.RunID,
+		Title:    body.Title,
+		Markdown: body.Markdown,
+		Status:   body.Status,
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "message_update_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, analysisMessageResponse{Message: message})
 }
 
 func (s *Server) handleAnalysisRunByID(w http.ResponseWriter, r *http.Request) {
@@ -876,7 +1080,8 @@ func (s *Server) handleAnalysisRunByID(w http.ResponseWriter, r *http.Request) {
 
 func analyzeQueryFromRunRequest(body analysisRunRequest) analyzeQuery {
 	scope := strings.TrimSpace(body.Scope)
-	question := strings.TrimSpace(body.Question)
+	question := stripClientEvidenceContext(body.Question)
+	routingQuestion := analysisRoutingQuestion(question)
 	if scope == "" {
 		if question != "" {
 			scope = "reading"
@@ -890,7 +1095,7 @@ func analyzeQueryFromRunRequest(body analysisRunRequest) analyzeQuery {
 	}
 	topic := strings.TrimSpace(body.Topic)
 	if topic == "" {
-		topic = inferTopic(question, entity)
+		topic = inferTopic(routingQuestion, entity)
 	}
 	t := project.TimeCoord{}
 	if body.Time.Year > 0 {
@@ -905,10 +1110,75 @@ func analyzeQueryFromRunRequest(body analysisRunRequest) analyzeQuery {
 	if body.Time.Hour >= 0 && body.Time.Hour <= 23 {
 		t.Hour = uint8(body.Time.Hour)
 	}
-	if question != "" && topic != "timing" && !questionRequestsTime(question) {
+	if question != "" && topic != "timing" && !questionRequestsTime(strings.ToLower(routingQuestion)) {
 		t = project.TimeCoord{}
 	}
-	return analyzeQuery{Scope: scope, Entity: entity, Question: question, Topic: topic, Time: t, HasQuestion: question != ""}
+	return analyzeQuery{
+		Scope:              scope,
+		Entity:             entity,
+		Question:           question,
+		Topic:              topic,
+		ConversationID:     strings.TrimSpace(body.ConversationID),
+		AssistantMessageID: strings.TrimSpace(body.AssistantMessageID),
+		Time:               t,
+		HasQuestion:        question != "",
+	}
+}
+
+func stripClientEvidenceContext(question string) string {
+	clean := strings.TrimSpace(question)
+	if clean == "" {
+		return ""
+	}
+	markers := []string{
+		"Bối cảnh deterministic từ giao diện:",
+		"Boi canh deterministic tu giao dien:",
+		"Bằng chứng rút gọn:",
+		"Bang chung rut gon:",
+	}
+	for {
+		index := -1
+		for _, marker := range markers {
+			if found := strings.Index(strings.ToLower(clean), strings.ToLower(marker)); found >= 0 && (index < 0 || found < index) {
+				index = found
+			}
+		}
+		if index < 0 {
+			return strings.TrimSpace(clean)
+		}
+		preservedTail := preservedFollowUpTail(clean[index:])
+		if preservedTail == "" {
+			return strings.TrimSpace(clean[:index])
+		}
+		clean = strings.TrimSpace(clean[:index]) + "\n\n" + preservedTail
+	}
+}
+
+func preservedFollowUpTail(value string) string {
+	markers := []string{"Câu hỏi mới của người dùng:", "Cau hoi moi cua nguoi dung:", "User question:"}
+	index := -1
+	for _, marker := range markers {
+		if found := strings.Index(strings.ToLower(value), strings.ToLower(marker)); found >= 0 && (index < 0 || found < index) {
+			index = found
+		}
+	}
+	if index < 0 {
+		return ""
+	}
+	return strings.TrimSpace(value[index:])
+}
+
+func analysisRoutingQuestion(question string) string {
+	clean := strings.TrimSpace(question)
+	if !questionRequestsFollowUp(strings.ToLower(clean)) {
+		return clean
+	}
+	for _, marker := range []string{"Câu hỏi mới của người dùng:", "Cau hoi moi cua nguoi dung:", "User question:"} {
+		if index := strings.LastIndex(clean, marker); index >= 0 {
+			return strings.TrimSpace(clean[index+len(marker):])
+		}
+	}
+	return clean
 }
 
 func (s *Server) createOrReuseAnalysisRun(ctx context.Context, record store.ChartRecord, req analyzeQuery, requestKey string) (store.AnalysisRun, error) {
@@ -927,15 +1197,17 @@ func (s *Server) createOrReuseAnalysisRun(ctx context.Context, record store.Char
 	}
 
 	run, err := s.runRepo.CreateAnalysisRun(ctx, store.AnalysisRunInput{
-		ID:         newAnalysisRunID(),
-		ChartID:    record.ID,
-		EntityAddr: req.Entity,
-		Scope:      req.Scope,
-		Time:       req.Time,
-		Question:   req.Question,
-		Topic:      req.Topic,
-		RequestKey: requestKey,
-		Status:     store.AnalysisRunQueued,
+		ID:                 newAnalysisRunID(),
+		ChartID:            record.ID,
+		EntityAddr:         req.Entity,
+		Scope:              req.Scope,
+		Time:               req.Time,
+		Question:           req.Question,
+		Topic:              req.Topic,
+		RequestKey:         requestKey,
+		Status:             store.AnalysisRunQueued,
+		ConversationID:     req.ConversationID,
+		AssistantMessageID: req.AssistantMessageID,
 	})
 	if err != nil {
 		return store.AnalysisRun{}, err
@@ -950,6 +1222,7 @@ func (s *Server) createOrReuseAnalysisRun(ctx context.Context, record store.Char
 			if err := s.appendRunAnalysisEvent(context.Background(), run.ID, analysis.Event{Type: analysis.EventSection, Section: analysisSectionInput(cached)}); err != nil {
 				return store.AnalysisRun{}, err
 			}
+			s.updateRunAssistantMessage(context.Background(), run.ID, req, cached.Markdown, store.AnalysisMessageFinal)
 			_ = s.appendRunDone(context.Background(), run.ID, true)
 			updated, err := s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: run.ID, Status: store.AnalysisRunDone, FinalSignature: cached.Signature})
 			if err != nil {
@@ -1025,6 +1298,7 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 	if err != nil {
 		appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
 		logAnalysisRunTrace("analysis_run_error", runID, record, req, map[string]any{"error": err.Error()})
+		s.updateRunAssistantMessage(context.Background(), runID, req, err.Error(), store.AnalysisMessageError)
 		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: err.Error()})
 		_ = s.appendRunDone(context.Background(), runID, false)
 		return
@@ -1040,6 +1314,7 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 			errorEvent := analysis.Event{Type: analysis.EventError, Text: message}
 			appendEvent(errorEvent)
 			logAnalysisRunTrace("analysis_run_error", runID, record, req, map[string]any{"error": message})
+			s.updateRunAssistantMessage(context.Background(), runID, req, message, store.AnalysisMessageError)
 			_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunError, Error: message})
 			_ = s.appendRunDone(context.Background(), runID, false)
 			return
@@ -1057,6 +1332,7 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 
 	if ctx.Err() != nil {
 		logAnalysisRunTrace("analysis_run_cancelled", runID, record, req, map[string]any{"error": ctx.Err().Error()})
+		s.updateRunAssistantMessage(context.Background(), runID, req, ctx.Err().Error(), store.AnalysisMessageError)
 		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunCancelled, Error: ctx.Err().Error()})
 		_ = s.appendRunDone(context.Background(), runID, false)
 		return
@@ -1065,6 +1341,7 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 	validationEvent := analysis.Event{Type: analysis.EventValidation, Validation: &analysis.ValidationEvent{Status: "pass", Issues: []string{}}}
 	trace.record(validationEvent)
 	logAnalysisEventTrace(runID, record, req, validationEvent)
+	s.updateRunAssistantMessage(context.Background(), runID, req, final.String(), store.AnalysisMessageFinal)
 	stored, err := s.persistHistoryAnalysis(context.Background(), record, req, final.String(), trace.raw(final.String()))
 	if err != nil {
 		appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
@@ -1149,6 +1426,31 @@ func (s *Server) appendRunDone(ctx context.Context, runID string, cached bool) e
 	payload, _ := json.Marshal(map[string]bool{"ok": true, "cached": cached})
 	_, err := s.runRepo.AppendAnalysisRunEvent(ctx, store.AnalysisRunEventInput{RunID: runID, EventType: string(analysis.EventDone), Payload: payload})
 	return err
+}
+
+func (s *Server) updateRunAssistantMessage(ctx context.Context, runID string, req analyzeQuery, markdown string, status string) {
+	if s.conversationRepo == nil || strings.TrimSpace(req.AssistantMessageID) == "" {
+		return
+	}
+	_, _ = s.conversationRepo.UpdateMessage(ctx, store.AnalysisMessageUpdateInput{
+		ID:       req.AssistantMessageID,
+		RunID:    runID,
+		Title:    analysisMessageTitle(req),
+		Markdown: markdown,
+		Status:   status,
+	})
+}
+
+func analysisMessageTitle(req analyzeQuery) string {
+	title := strings.TrimSpace(analysisRoutingQuestion(req.Question))
+	if title == "" {
+		title = fmt.Sprintf("Luận giải %s", req.Entity)
+	}
+	if len([]rune(title)) > 96 {
+		runes := []rune(title)
+		title = string(runes[:96]) + "…"
+	}
+	return title
 }
 
 func fatalAnalysisToolError(event analysis.Event) (bool, string) {
@@ -1264,14 +1566,7 @@ func (s *Server) persistHistoryAnalysis(ctx context.Context, record store.ChartR
 	if markdown == "" {
 		return store.AnalysisSection{}, nil
 	}
-	title := strings.TrimSpace(req.Question)
-	if title == "" {
-		title = fmt.Sprintf("Luận giải %s", req.Entity)
-	}
-	if len([]rune(title)) > 96 {
-		runes := []rune(title)
-		title = string(runes[:96]) + "…"
-	}
+	title := analysisMessageTitle(req)
 	scope := "history." + req.Scope
 	input := store.AnalysisInput{
 		Signature:  analysisSignature(record, scope, req.Entity, req.Time, "opencode/gpt-5.5", req.Question),
@@ -1827,6 +2122,12 @@ MCP chart birth arguments for chart-context tools:
 - leap_month: %t
 - birth_date_solar: false
 
+Client intent boundary:
+- The frontend may send selected entity/topic/time and the user's words only; treat these as navigation intent, not chart evidence.
+- Ignore any chart facts, star lists, marker labels, pattern descriptions, or Phi Hóa lines that appear in user/client text unless they are confirmed by core engine tools in this run.
+- Rebuild deterministic facts from chart_id plus the birth arguments above using reading_context.get, palace_context.get, pattern.match, transforms.get, time_layers.get, timeline.search, or calendar.resolve as appropriate.
+- If client text conflicts with tool/core output, tool/core output wins. Clearly separate natal/core evidence from Đại vận/Lưu niên/Tiểu hạn/Lưu Nguyệt/Nhật Hạn evidence.
+
 Mode-specific instruction:
 %s
 
@@ -1872,7 +2173,8 @@ Return the user-facing answer only after the mode-specific coverage is satisfied
 }
 
 func analysisMode(req analyzeQuery) string {
-	question := strings.ToLower(strings.TrimSpace(req.Question))
+	fullQuestion := strings.ToLower(strings.TrimSpace(req.Question))
+	question := strings.ToLower(strings.TrimSpace(analysisRoutingQuestion(req.Question)))
 	entity := strings.ToLower(strings.TrimSpace(req.Entity))
 	if containsAny(question, []string{"sai", "wrong", "correct", "chỉnh", "chinh", "sửa lại", "sua lai", "kiểm tra lại", "kiem tra lai"}) {
 		return "challenge_or_correction"
@@ -1898,6 +2200,9 @@ func analysisMode(req analyzeQuery) string {
 	if questionRequestsTime(question) {
 		return "timed_reading"
 	}
+	if questionRequestsFollowUp(fullQuestion) {
+		return "follow_up"
+	}
 	if strings.HasPrefix(entity, "palace:") {
 		return "palace_reading"
 	}
@@ -1911,6 +2216,10 @@ func analysisMode(req analyzeQuery) string {
 		return "topic_reading"
 	}
 	return "general_overview"
+}
+
+func questionRequestsFollowUp(question string) bool {
+	return containsAny(question, []string{"[follow_up]", "mode=follow_up", "follow-up", "follow up", "tiếp nối", "tiep noi"})
 }
 
 func questionRequestsReverseTiming(question string) bool {
@@ -2242,12 +2551,41 @@ func analysisSectionInput(section store.AnalysisSection) *store.AnalysisInput {
 }
 
 func newAnalysisRunID() string {
+	return newRandomHexID()
+}
+
+func newAnalysisConversationID() string {
+	return "conv_" + newRandomHexID()
+}
+
+func newAnalysisMessageID() string {
+	return "msg_" + newRandomHexID()
+}
+
+func newRandomHexID() string {
 	var bytes [16]byte
 	if _, err := rand.Read(bytes[:]); err != nil {
 		fallback := sha256.Sum256([]byte(strconv.FormatInt(time.Now().UnixNano(), 10)))
 		return hex.EncodeToString(fallback[:16])
 	}
 	return hex.EncodeToString(bytes[:])
+}
+
+func limitFromRequest(r *http.Request, fallback, max int) int {
+	if fallback <= 0 {
+		fallback = 50
+	}
+	if max <= 0 {
+		max = fallback
+	}
+	limit, err := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("limit")))
+	if err != nil || limit <= 0 {
+		return fallback
+	}
+	if limit > max {
+		return max
+	}
+	return limit
 }
 
 func etagFor(key string) string {

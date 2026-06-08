@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { createAnalysisRun, getAnalysis, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
+import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysis, getAnalysisConversations, getAnalysisMessages, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
 import { useGraph } from "@/lib/hooks";
 import { elementColor, transformClass, transformShortLabel } from "@/lib/elements";
-import type { AnalysisEvent, AnalysisRunStatus, AnalysisSectionDTO, BoardDTO, CellDTO, CreateAnalysisRunInput, GraphEdgeDTO, GraphNodeDTO, PhiHoaDTO, StarDTO } from "@/lib/types";
+import type { AnalysisConversationDTO, AnalysisEvent, AnalysisMessageDTO, AnalysisRunStatus, AnalysisSectionDTO, BoardDTO, CellDTO, CreateAnalysisRunInput, GraphNodeDTO, PhiHoaDTO, StarDTO } from "@/lib/types";
 
 export interface SelectedStarContext {
   star: StarDTO;
@@ -27,6 +27,9 @@ interface FocusDrawerProps {
 interface AnalysisSection {
   title: string;
   markdown: string;
+  role?: "assistant" | "user";
+  messageId?: string;
+  status?: "pending" | "final" | "error";
 }
 
 interface ArticleHeading {
@@ -50,6 +53,7 @@ interface AgentThread {
   id: string;
   runId?: string;
   lastSeq?: number;
+  conversationID?: string;
   title: string;
   subtitle: string;
   target: AnalysisTarget;
@@ -68,6 +72,7 @@ interface AgentThread {
 interface CreateThreadInput {
   runId?: string;
   lastSeq?: number;
+  conversationID?: string;
   title: string;
   subtitle: string;
   target: AnalysisTarget;
@@ -91,6 +96,7 @@ interface StoredAgentWorkspace {
 
 const AGENT_WORKSPACE_STORAGE_PREFIX = "tuvi.agent.workspace";
 const MAX_STORED_AGENT_THREADS = 12;
+const MAX_HYDRATED_MESSAGES = 80;
 const STREAM_DELTA_FLUSH_MS = 80;
 const INTERRUPTED_STEP = "Phiên live bị ngắt do refresh. Nếu agent đã kịp lưu kết quả, tab này sẽ tự đồng bộ từ lịch sử.";
 const RECONNECT_STEP = "Đang nối lại phiên agent đã lưu sau refresh.";
@@ -119,7 +125,8 @@ function readStoredWorkspace(chartId: string): StoredAgentWorkspace | null {
       .slice(0, MAX_STORED_AGENT_THREADS)
       .map((thread) => {
         if ((thread.status === "running" || thread.status === "interrupted") && thread.runId) return reconnectingThread(thread);
-        return thread.status === "running" ? interruptedThread(thread) : thread;
+        if (thread.status === "running") return interruptedThread(thread);
+        return { ...thread, sections: normalizeThreadSections(thread.sections) };
       });
     const activeThreadID = threads.some((thread) => thread.id === parsed.activeThreadID)
       ? parsed.activeThreadID ?? null
@@ -174,6 +181,148 @@ function isStoredAgentThread(value: unknown): value is AgentThread {
     && (thread.source === "live" || thread.source === "history");
 }
 
+function normalizeThreadSections(sections: AnalysisSection[]): AnalysisSection[] {
+  return sections.map((section) => ({
+    ...section,
+    role: section.role === "user" ? "user" : "assistant",
+    status: section.status === "pending" || section.status === "error" ? section.status : "final",
+  }));
+}
+
+function assistantSection(title: string, markdown = "", messageId?: string, status: AnalysisSection["status"] = "final"): AnalysisSection {
+  return { title, markdown, role: "assistant", messageId, status };
+}
+
+function userSection(markdown: string, messageId?: string): AnalysisSection {
+  return { title: "Bạn hỏi", markdown, role: "user", messageId, status: "final" };
+}
+
+function threadFromConversation(conversation: AnalysisConversationDTO, messages: AnalysisMessageDTO[], board: BoardDTO): AgentThread {
+  const entityAddr = conversation.entity_addr || "chart";
+  const target = isAnalysisTarget(conversation.target) ? conversation.target : targetFromEntity(entityAddr);
+  const sections = messages.map((message) => sectionFromMessage(message, conversation.title)).filter(Boolean) as AnalysisSection[];
+  const runId = latestRunID(messages);
+  const status = statusFromMessages(messages);
+  const progressSteps = status === "running" ? [RECONNECT_STEP] : [];
+  return {
+    id: conversationThreadID(conversation.id),
+    runId: runId || undefined,
+    conversationID: conversation.id,
+    title: conversation.title || titleFromMessages(messages) || "Agent conversation",
+    subtitle: conversation.subtitle || entityLabel(entityAddr),
+    target,
+    pattern: null,
+    focusCell: target === "palace" || target === "phi_hoa" ? cellForEntity(board, entityAddr) : null,
+    sections: normalizeThreadSections(sections.length > 0 ? sections : [assistantSection(conversation.title || "Agent conversation")]),
+    progressSteps,
+    memoryProgress: { reused: 0, updated: 0, error: 0 },
+    progressOpen: status === "running",
+    status,
+    source: "live",
+    entityAddr,
+    updatedAt: latestMessageTime(messages) || conversation.updated_at || new Date().toISOString(),
+  };
+}
+
+function sectionFromMessage(message: AnalysisMessageDTO, fallbackTitle: string): AnalysisSection | null {
+  const markdown = (message.markdown || message.title || "").trim();
+  if (message.role === "user") return userSection(markdown, message.id);
+  if (message.role !== "assistant") return null;
+  return assistantSection(message.title || fallbackTitle || "Agent", message.markdown, message.id, messageStatus(message.status));
+}
+
+function mergeHydratedThreads(localThreads: AgentThread[], hydratedThreads: AgentThread[]): AgentThread[] {
+  const usedLocal = new Set<string>();
+  const localByConversation = new Map<string, AgentThread>();
+  for (const thread of localThreads) {
+    if (thread.conversationID) localByConversation.set(thread.conversationID, thread);
+  }
+
+  const merged = hydratedThreads.map((hydrated) => {
+    const local = hydrated.conversationID ? localByConversation.get(hydrated.conversationID) : undefined;
+    if (!local) return hydrated;
+    usedLocal.add(local.id);
+    return mergeHydratedThread(local, hydrated);
+  });
+
+  for (const local of localThreads) {
+    if (!usedLocal.has(local.id)) merged.push(local);
+  }
+  return merged.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, MAX_STORED_AGENT_THREADS);
+}
+
+function mergeHydratedThread(local: AgentThread, hydrated: AgentThread): AgentThread {
+  const status = local.status === "running" && hydrated.status === "running" ? "running" : hydrated.status;
+  const progressSteps = status === "running"
+    ? (local.progressSteps.length > 0 ? local.progressSteps : hydrated.progressSteps)
+    : local.status === "running" || local.status === "interrupted"
+      ? [...local.progressSteps, "Đã đồng bộ hội thoại đã lưu."].slice(-80)
+      : local.progressSteps;
+  return {
+    ...hydrated,
+    id: local.id,
+    runId: hydrated.runId || local.runId,
+    lastSeq: local.lastSeq,
+    progressSteps,
+    memoryProgress: local.memoryProgress,
+    progressOpen: status === "running" ? true : local.progressOpen && progressSteps.length > 0,
+    status,
+  };
+}
+
+function statusFromMessages(messages: AnalysisMessageDTO[]): AgentThreadStatus {
+  if (messages.some((message) => message.role === "assistant" && message.status === "pending" && message.run_id)) return "running";
+  if (messages.some((message) => message.role === "assistant" && message.status === "error")) return "error";
+  return "done";
+}
+
+function messageStatus(status: AnalysisMessageDTO["status"]): AnalysisSection["status"] {
+  if (status === "pending" || status === "error") return status;
+  return "final";
+}
+
+function latestRunID(messages: AnalysisMessageDTO[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const runID = messages[index].run_id?.trim();
+    if (runID) return runID;
+  }
+  return "";
+}
+
+function latestMessageTime(messages: AnalysisMessageDTO[]): string {
+  let latest = "";
+  let latestMs = 0;
+  for (const message of messages) {
+    const ms = Date.parse(message.updated_at);
+    if (!Number.isNaN(ms) && ms >= latestMs) {
+      latestMs = ms;
+      latest = message.updated_at;
+    }
+  }
+  return latest;
+}
+
+function titleFromMessages(messages: AnalysisMessageDTO[]): string {
+  const firstUser = messages.find((message) => message.role === "user");
+  return truncateForPrompt(firstUser?.markdown || firstUser?.title || "", 80);
+}
+
+function conversationThreadID(id: string): string {
+  return `conversation:${id}`;
+}
+
+function isAnalysisTarget(value: string): value is AnalysisTarget {
+  return value === "chart" || value === "palace" || value === "pattern" || value === "phi_hoa";
+}
+
+function entityLabel(entityAddr: string): string {
+  if (entityAddr === "chart") return "Toàn lá số";
+  if (entityAddr.startsWith("pattern:")) return entityAddr.replace(/^pattern:/, "Cách cục ");
+  if (entityAddr.startsWith("phi_hoa:")) return entityAddr.replace(/^phi_hoa:/, "Phi hóa ");
+  if (entityAddr.startsWith("palace:")) return entityAddr.replace(/^palace:/, "Cung ");
+  return entityAddr;
+}
+
 function interruptedThread(thread: AgentThread): AgentThread {
   const progressSteps = thread.progressSteps.includes(INTERRUPTED_STEP)
     ? thread.progressSteps
@@ -182,6 +331,7 @@ function interruptedThread(thread: AgentThread): AgentThread {
     ...thread,
     status: "interrupted",
     progressSteps,
+    sections: normalizeThreadSections(thread.sections),
     progressOpen: true,
     updatedAt: new Date().toISOString(),
   };
@@ -195,6 +345,7 @@ function reconnectingThread(thread: AgentThread): AgentThread {
     ...thread,
     status: "running",
     progressSteps,
+    sections: normalizeThreadSections(thread.sections),
     progressOpen: true,
     updatedAt: new Date().toISOString(),
   };
@@ -209,6 +360,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [streamThreadID, setStreamThreadID] = useState<string | null>(null);
+  const [askFocusToken, setAskFocusToken] = useState(0);
   const esRef = useRef<EventSource | null>(null);
   const streamThreadRef = useRef<string | null>(null);
   const threadSeqRef = useRef(0);
@@ -217,7 +369,9 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
   const articleRef = useRef<HTMLDivElement>(null);
   const autoFollowArticleRef = useRef(true);
   const workspaceHydratedRef = useRef<string | null>(null);
+  const conversationHydratedRef = useRef<string | null>(null);
   const deltaBuffersRef = useRef<Map<string, StreamDeltaBuffer>>(new Map());
+  const threadDraftsRef = useRef<Map<string, AgentThread>>(new Map());
 
   // Restore analysis workspace only when the chart changes. Navigating
   // palaces/stars should not wipe the current agent conversation.
@@ -229,6 +383,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     }
     deltaBuffersRef.current.clear();
     workspaceHydratedRef.current = null;
+    conversationHydratedRef.current = null;
     const id = setTimeout(() => {
       const restored = chartId && chartId !== "sample" ? readStoredWorkspace(chartId) : null;
       setThreads(restored?.threads ?? []);
@@ -247,7 +402,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     if (!chartId || chartId === "sample" || workspaceHydratedRef.current !== chartId) return;
     const id = setTimeout(() => {
       writeStoredWorkspace(chartId, {
-        activeThreadID,
+        activeThreadID: activeThreadID && threads.some((thread) => thread.id === activeThreadID) ? activeThreadID : threads[0]?.id ?? null,
         activeTab,
         workspaceOpen,
         askInput,
@@ -257,11 +412,34 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     return () => clearTimeout(id);
   }, [chartId, threads, activeThreadID, activeTab, workspaceOpen, askInput]);
 
+  useEffect(() => {
+    if (!chartId || chartId === "sample" || !board) return;
+    if (workspaceHydratedRef.current !== chartId || conversationHydratedRef.current === chartId) return;
+    let cancelled = false;
+    conversationHydratedRef.current = chartId;
+    void (async () => {
+      const conversations = await getAnalysisConversations(chartId, MAX_STORED_AGENT_THREADS);
+      const hydrated = await Promise.all(conversations.conversations.map(async (conversation) => {
+        const messages = await getAnalysisMessages(conversation.id, MAX_HYDRATED_MESSAGES);
+        return threadFromConversation(conversation, messages.messages, board);
+      }));
+      if (cancelled) return;
+      setThreads((prev) => {
+        return mergeHydratedThreads(prev, hydrated);
+      });
+    })().catch(() => {
+      if (!cancelled) conversationHydratedRef.current = null;
+    });
+    return () => { cancelled = true; };
+  }, [board, chartId]);
+
   const activeCell = selectedStar?.cell ?? cell;
-  const activeThread = threads.find((thread) => thread.id === activeThreadID) ?? null;
+  const effectiveActiveThreadID = activeThreadID && threads.some((thread) => thread.id === activeThreadID)
+    ? activeThreadID
+    : threads[0]?.id ?? null;
+  const activeThread = threads.find((thread) => thread.id === effectiveActiveThreadID) ?? null;
   const isAnalyzing = threads.some((thread) => thread.status === "running");
   const agentBusy = isAnalyzing || streamThreadID !== null;
-  const graphQuery = useGraph(chartId, viewYear, viewMonth > 0 ? viewMonth : undefined);
   const hasPersistedChartSummary = chartId === "sample" || (!!chartId && historySections.some(isPersistedChartSummary));
   const summaryGateMessage = historyLoading
     ? "Đang kiểm tra tổng luận đã lưu…"
@@ -269,6 +447,11 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
   const detailAnalysisDisabled = agentBusy || !hasPersistedChartSummary;
   const detailAnalysisDisabledReason = agentBusy ? "Agent đang chạy" : summaryGateMessage;
   const askDisabled = agentBusy || !hasPersistedChartSummary;
+  const openAskComposer = useCallback(() => {
+    setWorkspaceOpen(true);
+    setActiveTab("current");
+    setAskFocusToken((token) => token + 1);
+  }, []);
 
   const refreshHistory = useCallback(async () => {
     if (!chartId || chartId === "sample") {
@@ -329,7 +512,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
           ...thread,
           title: section.title || thread.title,
           subtitle: historyMeta(section),
-          sections: [{ title: section.title || thread.title, markdown: section.markdown }],
+          sections: [assistantSection(section.title || thread.title, section.markdown)],
           progressSteps: [...thread.progressSteps, "Đã đồng bộ với bản luận giải đã lưu sau refresh."].slice(-80),
           progressOpen: false,
           status: "saved",
@@ -349,12 +532,13 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       id,
       runId: input.runId,
       lastSeq: input.lastSeq,
+      conversationID: input.conversationID,
       title: input.title,
       subtitle: input.subtitle,
       target: input.target,
       pattern: input.pattern ?? null,
       focusCell: input.focusCell ?? null,
-      sections: input.sections ?? [{ title: input.title, markdown: "" }],
+      sections: normalizeThreadSections(input.sections ?? [assistantSection(input.title)]),
       progressSteps: status === "running" ? ["Đang mở phiên phân tích live…"] : [],
       memoryProgress: { reused: 0, updated: 0, error: 0 },
       progressOpen: false,
@@ -363,6 +547,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       entityAddr: input.entityAddr,
       updatedAt: new Date().toISOString(),
     };
+    threadDraftsRef.current.set(id, thread);
     setThreads((prev) => [thread, ...prev]);
     setActiveThreadID(id);
     setActiveTab("current");
@@ -384,6 +569,58 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       return { ...thread, progressSteps: [...thread.progressSteps, clean].slice(-80) };
     });
   }, [updateThread]);
+
+  const appendFollowUpTurn = useCallback((threadID: string, question: string, assistantMarkdown = "", status: AgentThreadStatus = "running") => {
+    autoFollowArticleRef.current = true;
+    updateThread(threadID, (thread) => ({
+      ...thread,
+      source: "live",
+      status,
+      progressOpen: false,
+      progressSteps: [...thread.progressSteps, `Bạn hỏi: ${question}`].slice(-80),
+      sections: [
+        ...normalizeThreadSections(thread.sections),
+        userSection(question),
+        assistantSection(question, assistantMarkdown),
+      ],
+    }));
+  }, [updateThread]);
+
+  const ensureDurableRunInput = useCallback(async (threadID: string, input: CreateAnalysisRunInput): Promise<CreateAnalysisRunInput> => {
+    if (!chartId || chartId === "sample" || input.conversation_id || input.assistant_message_id) return input;
+    const thread = threads.find((item) => item.id === threadID) ?? threadDraftsRef.current.get(threadID);
+    const conversationID = thread?.conversationID || (await createAnalysisConversation(chartId, {
+      entity_addr: input.entity,
+      target: thread?.target ?? targetFromEntity(input.entity),
+      title: thread?.title ?? visibleQuestionForRun(input.question) ?? "Agent conversation",
+      subtitle: thread?.subtitle ?? "",
+      status: "active",
+    })).conversation.id;
+
+    if (!thread?.conversationID) {
+      updateThread(threadID, (item) => ({ ...item, conversationID }));
+    }
+
+    const visibleQuestion = visibleQuestionForRun(input.question) || thread?.title || "Yêu cầu luận giải";
+    await createAnalysisMessage(conversationID, {
+      role: "user",
+      title: "Bạn hỏi",
+      markdown: visibleQuestion,
+      status: "final",
+    });
+    const assistant = await createAnalysisMessage(conversationID, {
+      role: "assistant",
+      title: visibleQuestion,
+      markdown: "",
+      status: "pending",
+    });
+    updateThread(threadID, (item) => attachAssistantMessage(item, assistant.message.id));
+    return {
+      ...input,
+      conversation_id: conversationID,
+      assistant_message_id: assistant.message.id,
+    };
+  }, [chartId, threads, updateThread]);
 
   const recordEventSeq = useCallback((threadID: string, event: MessageEvent, data?: { seq?: number }) => {
     const seq = sequenceFromEvent(event, data);
@@ -452,14 +689,17 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     deltaBuffersRef.current.delete(threadID);
     if (!entry.text && entry.seq <= 0) return;
     updateThread(threadID, (thread) => {
-      const sections = thread.sections.length === 0 ? [{ title: "", markdown: "" }] : thread.sections;
+      const sections = normalizeThreadSections(thread.sections.length === 0 ? [assistantSection("")] : thread.sections);
       const last = sections[sections.length - 1];
+      const nextSections = last.role === "user"
+        ? [...sections, assistantSection(thread.title, entry.text)]
+        : entry.text
+          ? [...sections.slice(0, -1), { ...last, markdown: last.markdown + entry.text, role: "assistant" as const }]
+          : sections;
       return {
         ...thread,
         lastSeq: Math.max(thread.lastSeq ?? 0, entry.seq),
-        sections: entry.text
-          ? [...sections.slice(0, -1), { ...last, markdown: last.markdown + entry.text }]
-          : sections,
+        sections: nextSections,
       };
     });
     if (entry.text) scrollArticleToBottom();
@@ -530,7 +770,15 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       flushStreamDelta(threadID);
       recordEventSeq(threadID, e, data ?? undefined);
       if (!data) return;
-      updateThread(threadID, (thread) => ({ ...thread, sections: [...thread.sections, data] }));
+      updateThread(threadID, (thread) => {
+        const sections = normalizeThreadSections(thread.sections);
+        const last = sections[sections.length - 1];
+        const incoming = assistantSection(data.title, data.markdown);
+        if (last?.role === "assistant" && !last.markdown.trim()) {
+          return { ...thread, sections: [...sections.slice(0, -1), incoming] };
+        }
+        return { ...thread, sections: [...sections, incoming] };
+      });
       scrollArticleToBottom();
     });
 
@@ -543,7 +791,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       const data = parseSSE<Sequenced<{ ok?: boolean; cached?: boolean }>>(e);
       flushStreamDelta(threadID);
       recordEventSeq(threadID, e, data ?? undefined);
-      updateThread(threadID, (thread) => ({ ...thread, status: "done" }));
+      updateThread(threadID, (thread) => ({ ...thread, status: "done", sections: markLastAssistantStatus(thread.sections, "final") }));
       clearLiveStream(threadID, es);
       void refreshHistory();
     });
@@ -559,7 +807,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       recordEventSeq(threadID, e, data ?? undefined);
       const message = data?.error ?? data?.text ?? "Analysis stream error";
       appendProgress(threadID, message);
-      updateThread(threadID, (thread) => ({ ...thread, status: "error" }));
+      updateThread(threadID, (thread) => ({ ...thread, status: "error", sections: markLastAssistantStatus(thread.sections, "error") }));
       clearLiveStream(threadID, es);
       if (isRecoverableChartError(message) && onRecoverChart) {
         void onRecoverChart()
@@ -576,7 +824,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     updateThread(threadID, (thread) => ({
       ...thread,
       runId: runID,
-      lastSeq: Math.max(thread.lastSeq ?? 0, afterSeq),
+      lastSeq: thread.runId === runID ? Math.max(thread.lastSeq ?? 0, afterSeq) : afterSeq,
       status: "running",
     }));
     const es = openAnalysisRunStream(runID, afterSeq);
@@ -589,10 +837,15 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     streamThreadRef.current = threadID;
     setStreamThreadID(threadID);
     appendProgress(threadID, "Đang tạo phiên agent bền vững…");
-    void createAnalysisRun(chartId, input)
+    void ensureDurableRunInput(threadID, input)
+      .then((durableInput) => createAnalysisRun(chartId, durableInput))
       .then((res) => {
         if (streamThreadRef.current !== threadID) return;
         appendProgress(threadID, res.run.status === "done" ? "Đang phát lại kết quả đã lưu…" : "Đã tạo phiên agent; đang mở stream…");
+        updateThread(threadID, (thread) => ({
+          ...attachAssistantMessage(thread, res.run.assistant_message_id),
+          conversationID: res.run.conversation_id || thread.conversationID,
+        }));
         openRunStreamForThread(threadID, res.run.id, 0);
       })
       .catch((err) => {
@@ -602,7 +855,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
         appendProgress(threadID, message);
         updateThread(threadID, (thread) => ({ ...thread, status: "error", progressOpen: true }));
       });
-  }, [appendProgress, chartId, clearLiveStream, openRunStreamForThread, updateThread]);
+  }, [appendProgress, chartId, clearLiveStream, ensureDurableRunInput, openRunStreamForThread, updateThread]);
 
   useEffect(() => {
     if (!chartId || chartId === "sample" || workspaceHydratedRef.current !== chartId || streamThreadRef.current) return;
@@ -634,7 +887,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
         subtitle,
         target,
         focusCell: activeCell ?? null,
-        sections: [{ title, markdown: `*${summaryGateMessage}*` }],
+        sections: [assistantSection(title, `*${summaryGateMessage}*`)],
         status: "done",
         source: "live",
         entityAddr: entity,
@@ -659,12 +912,12 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
         updateThread(threadID, (thread) => ({
           ...thread,
           status: "done",
-          sections: [{
+          sections: [assistantSection(
             title,
-            markdown: isPalace
+            isPalace
             ? `**${activeCell?.stars.filter((s) => s.class === "major" || s.order < 100).map((s) => s.name).join(", ") || "Vô chính diệu"}** tọa cung ${activeCell?.role}. Đây là chế độ xem mẫu — kết nối API để xem luận giải đầy đủ.`
             : "Đây là chế độ xem mẫu — kết nối API/OpenCode để xem luận giải toàn lá số trực tiếp.",
-          }],
+          )],
         }));
       }, 2000);
       return;
@@ -692,19 +945,13 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     const title = `Luận giải cách cục ${pattern.pattern ?? pattern.label}`;
     const focusCell = activeCell ?? cellForPatternFocus(board, pattern);
     const focus = focusCell ? ` trong cung ${focusCell.role}` : "";
-    const evidence = patternEvidence(pattern).join("; ");
     const patternIsTimed = isTimeLayerPattern(pattern);
     const analysisYear = patternIsTimed ? viewYear : undefined;
     const analysisMonth = analysisYear && viewMonth > 0 ? viewMonth : undefined;
     const subtitle = analysisSubtitle(focusCell ? focusCell.role : "Cách cục", analysisYear, analysisMonth);
-    const context = [
-      patternContext(pattern),
-      focusCell ? palaceContext(focusCell, board) : "Cung trọng tâm: chưa xác định được từ FE; dùng pattern_focus/evidence từ graph.",
-      focusCell ? relatedPatternsContext(graphQuery.data?.graph.nodes ?? [], graphQuery.data?.graph.edges ?? [], focusCell, pattern.id) : "",
-    ].filter(Boolean).join("\n");
     const question = patternIsTimed
-      ? `Luận giải cách cục ${pattern.pattern ?? pattern.label}${focus} được kích hoạt trong năm ${viewYear}. Đây là yêu cầu phân tích cách cục lưu/thời gian, không phải tổng luận dài. Hãy dùng bối cảnh deterministic cụ thể bên dưới, giải thích điều kiện lập cách/phá cách, cung trọng tâm, sao/cung liên quan, Tứ Hóa nếu có liên hệ, lưu tinh/lưu cách năm ${viewYear}, và kết luận thực tế.\n\nBối cảnh deterministic từ giao diện:\n${context}\n\nBằng chứng rút gọn: ${evidence || "chưa có evidence rút gọn trên FE"}.`
-      : `Luận giải cách cục ${pattern.pattern ?? pattern.label}${focus} theo nguyên cục. Đây là yêu cầu phân tích cách cục gốc, không phải tổng luận dài. Hãy dùng bối cảnh deterministic cụ thể bên dưới, giải thích điều kiện lập cách/phá cách, cung trọng tâm, sao/cung liên quan, Tứ Hóa nguyên cục nếu có liên hệ, và kết luận thực tế. Không luận Đại vận, Tiểu hạn, Lưu niên hoặc lưu tinh nếu bằng chứng/câu hỏi không nêu thời gian.\n\nBối cảnh deterministic từ giao diện:\n${context}\n\nBằng chứng rút gọn: ${evidence || "chưa có evidence rút gọn trên FE"}.`;
+      ? `Luận giải cách cục ${pattern.pattern ?? pattern.label}${focus} được kích hoạt trong năm ${viewYear}. Hãy truy vấn lại core engine để xác định điều kiện lập cách/phá cách, cung trọng tâm, sao/cung liên quan, Tứ Hóa nếu có, lưu tinh/lưu cách năm ${viewYear}, rồi kết luận thực tế.`
+      : `Luận giải cách cục ${pattern.pattern ?? pattern.label}${focus} theo nguyên cục. Hãy truy vấn lại core engine để xác định điều kiện lập cách/phá cách, cung trọng tâm, sao/cung liên quan, Tứ Hóa nguyên cục nếu có, rồi kết luận thực tế. Không luận Đại vận, Tiểu hạn, Lưu niên hoặc lưu tinh nếu câu hỏi không nêu thời gian.`;
 
     if (!hasPersistedChartSummary) {
       createThread({
@@ -713,7 +960,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
         target: "pattern",
         pattern,
         focusCell: focusCell ?? null,
-        sections: [{ title, markdown: `*${summaryGateMessage}*` }],
+        sections: [assistantSection(title, `*${summaryGateMessage}*`)],
         status: "done",
         source: "live",
         entityAddr: `pattern:${patternEntityID(pattern)}`,
@@ -728,7 +975,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
         target: "pattern",
         pattern,
         focusCell: focusCell ?? null,
-        sections: [{ title, markdown: "*(Luận giải agent cho cách cục cần API/OpenCode đang chạy.)*" }],
+        sections: [assistantSection(title, "*(Luận giải agent cho cách cục cần API/OpenCode đang chạy.)*")],
         status: "done",
         source: "live",
         entityAddr: `pattern:${patternEntityID(pattern)}`,
@@ -752,7 +999,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       question,
       topic: "custom",
     });
-  }, [isAnalyzing, activeCell, board, graphQuery.data?.graph.edges, graphQuery.data?.graph.nodes, viewYear, hasPersistedChartSummary, chartId, viewMonth, createThread, summaryGateMessage, startDurableAnalysis]);
+  }, [isAnalyzing, activeCell, board, viewYear, hasPersistedChartSummary, chartId, viewMonth, createThread, summaryGateMessage, startDurableAnalysis]);
 
   const startPhiHoaAnalysis = useCallback((flights: PhiHoaDTO[], sourceCell: CellDTO) => {
     if (isAnalyzing || streamThreadRef.current || flights.length === 0) return;
@@ -760,13 +1007,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     const title = `Luận giải Phi Hóa cung ${sourceCell.role}`;
     const subtitle = `${flights.length} tuyến · Nguyên cục`;
     const focusCell = sourceCell;
-    const evidence = flights.map(phiHoaEvidence).join("; ");
-    const context = [
-      palaceContext(sourceCell, board),
-      phiHoaGroupContext(flights),
-      relatedPatternsContext(graphQuery.data?.graph.nodes ?? [], graphQuery.data?.graph.edges ?? [], sourceCell),
-    ].filter(Boolean).join("\n");
-    const question = `Luận giải nhóm Phi Hóa nguyên cục xuất phát từ cung ${sourceCell.role} (${sourceCell.branch}, can ${sourceCell.stem}). Đây là yêu cầu phân tích nhóm Phi Hóa cung, không phải tổng luận dài. Hãy dùng đầy đủ thông tin cung bên dưới, phân tích ${flights.length} tuyến Phi Hóa xuất từ can cung này, cung nhập, sao nhận hóa, tam phương tứ chính liên quan, cách cục nguyên cục liên quan, điểm mạnh/yếu và khuyến nghị thực tế. Không luận Đại vận, Tiểu hạn, Lưu niên hoặc lưu tinh nếu câu hỏi không nêu thời gian.\n\nBối cảnh deterministic từ giao diện:\n${context}\n\nBằng chứng rút gọn: ${evidence}.`;
+    const question = `Luận giải nhóm Phi Hóa nguyên cục xuất phát từ cung ${sourceCell.role}. Hãy truy vấn lại core engine để lấy đầy đủ tuyến Phi Hóa từ can cung này, cung nhập, sao nhận hóa, tam phương tứ chính, cách cục nguyên cục liên quan, rồi đánh giá điểm mạnh/yếu và khuyến nghị thực tế. Không luận Đại vận, Tiểu hạn, Lưu niên hoặc lưu tinh nếu câu hỏi không nêu thời gian.`;
 
     if (!hasPersistedChartSummary) {
       createThread({
@@ -774,7 +1015,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
         subtitle,
         target: "phi_hoa",
         focusCell,
-        sections: [{ title, markdown: `*${summaryGateMessage}*` }],
+        sections: [assistantSection(title, `*${summaryGateMessage}*`)],
         status: "done",
         source: "live",
         entityAddr: entity,
@@ -788,7 +1029,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
         subtitle,
         target: "phi_hoa",
         focusCell,
-        sections: [{ title, markdown: "*(Luận giải agent cho Phi Hóa cần API/OpenCode đang chạy.)*" }],
+        sections: [assistantSection(title, "*(Luận giải agent cho Phi Hóa cần API/OpenCode đang chạy.)*")],
         status: "done",
         source: "live",
         entityAddr: entity,
@@ -810,40 +1051,51 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       question,
       topic: "custom",
     });
-  }, [isAnalyzing, board, graphQuery.data?.graph.edges, graphQuery.data?.graph.nodes, hasPersistedChartSummary, chartId, createThread, summaryGateMessage, startDurableAnalysis]);
+  }, [isAnalyzing, hasPersistedChartSummary, chartId, createThread, summaryGateMessage, startDurableAnalysis]);
 
   const handleAsk = useCallback(() => {
     if (isAnalyzing || streamThreadRef.current || !hasPersistedChartSummary) return;
     const question = askInput.trim();
     if (!question) return;
+    setActiveTab("current");
     const target: AnalysisTarget = activeThread?.target ?? "chart";
     const entity = activeThread?.entityAddr ?? "chart";
     const focusCell = (target === "palace" || target === "phi_hoa" || target === "pattern") ? activeThread?.focusCell ?? null : null;
     const analysisYear = yearForQuestion(question, viewYear);
     const analysisMonth = analysisYear && viewMonth > 0 ? viewMonth : undefined;
     const subtitle = analysisSubtitle(focusCell ? focusCell.role : "Toàn lá số", analysisYear, analysisMonth);
+    const continueThreadID = activeThread?.id ?? null;
     if (!chartId || chartId === "sample") {
-      createThread({
-        title: question,
-        subtitle,
-        target,
-        focusCell,
-        sections: [{ title: question, markdown: "*(Chức năng hỏi đáp cần API/OpenCode đang chạy.)*" }],
-        status: "done",
-        source: "live",
-        entityAddr: entity,
-      });
+      if (continueThreadID) {
+        appendFollowUpTurn(continueThreadID, question, "*(Chức năng hỏi đáp cần API/OpenCode đang chạy.)*", "done");
+      } else {
+        createThread({
+          title: question,
+          subtitle,
+          target,
+          focusCell,
+          sections: [userSection(question), assistantSection(question, "*(Chức năng hỏi đáp cần API/OpenCode đang chạy.)*")],
+          status: "done",
+          source: "live",
+          entityAddr: entity,
+        });
+      }
       setAskInput("");
       return;
     }
 
-    const threadID = createThread({
+    const threadID = continueThreadID ?? createThread({
       title: question,
       subtitle,
       target,
       focusCell,
+      sections: [userSection(question), assistantSection(question)],
       entityAddr: entity,
     });
+    const runQuestion = continueThreadID && activeThread
+      ? followUpRunQuestion(activeThread, question)
+      : question;
+    if (continueThreadID) appendFollowUpTurn(continueThreadID, question);
     setAskInput("");
 
     const topic = topicForCell(focusCell, question);
@@ -851,10 +1103,10 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       scope: "reading",
       entity,
       time: analysisRunTime(analysisYear, analysisMonth),
-      question,
+      question: runQuestion,
       topic,
     });
-  }, [isAnalyzing, hasPersistedChartSummary, askInput, chartId, activeThread, viewYear, viewMonth, createThread, startDurableAnalysis]);
+  }, [isAnalyzing, hasPersistedChartSummary, askInput, chartId, activeThread, viewYear, viewMonth, createThread, appendFollowUpTurn, startDurableAnalysis]);
 
   const openHistoryThread = useCallback((section: AnalysisSectionDTO) => {
     const id = historyThreadID(section);
@@ -868,7 +1120,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       target,
       pattern: null,
       focusCell,
-      sections: [{ title, markdown: section.markdown }],
+      sections: [assistantSection(title, section.markdown)],
       progressSteps: [],
       memoryProgress: { reused: 0, updated: 0, error: 0 },
       progressOpen: false,
@@ -902,9 +1154,10 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     <AgentWorkspace
       activeTab={activeTab}
       activeThread={activeThread}
-      activeThreadID={activeThreadID}
+      activeThreadID={effectiveActiveThreadID}
       articleRef={articleRef}
       askDisabled={askDisabled}
+      askFocusToken={askFocusToken}
       askInput={askInput}
       hasPersistedChartSummary={hasPersistedChartSummary}
       historyError={historyError}
@@ -928,6 +1181,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       threads={threads}
     />
   );
+  const mainAskButton = !workspaceOpen && <MainAskButton busy={agentBusy} count={threads.length} onOpen={openAskComposer} />;
 
   if (!activeCell) {
     return (
@@ -952,6 +1206,7 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
             </div>
           </div>
         </aside>
+        {mainAskButton}
         {agentWorkspace}
       </>
     );
@@ -1033,8 +1288,23 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
         </div>
       </div>
       </aside>
+      {mainAskButton}
       {agentWorkspace}
     </>
+  );
+}
+
+function MainAskButton({ busy, count, onOpen }: {
+  busy: boolean;
+  count: number;
+  onOpen: () => void;
+}) {
+  return (
+    <button className="main-agent-ask" type="button" onClick={onOpen} aria-label="Hỏi agent trong workspace">
+      <span className={`main-agent-ask-dot${busy ? " on" : ""}`}>?</span>
+      <span className="main-agent-ask-copy">Hỏi agent</span>
+      {count > 0 && <span className="main-agent-ask-count">{count}</span>}
+    </button>
   );
 }
 
@@ -1044,6 +1314,7 @@ function AgentWorkspace({
   activeThreadID,
   articleRef,
   askDisabled,
+  askFocusToken,
   askInput,
   hasPersistedChartSummary,
   historyError,
@@ -1068,6 +1339,7 @@ function AgentWorkspace({
   activeThreadID: string | null;
   articleRef: RefObject<HTMLDivElement | null>;
   askDisabled: boolean;
+  askFocusToken: number;
   askInput: string;
   hasPersistedChartSummary: boolean;
   historyError: string | null;
@@ -1087,14 +1359,27 @@ function AgentWorkspace({
   targetCell: CellDTO | null;
   threads: AgentThread[];
 }) {
+  const askInputRef = useRef<HTMLInputElement>(null);
   const running = activeThread?.status === "running";
   const title = activeThread?.title ?? "Agent Workspace";
   const subtitle = activeThread?.subtitle ?? (targetCell ? `${targetCell.role} · Nguyên cục` : "Toàn lá số · Nguyên cục");
   const articleHeadings = activeTab === "current" && activeThread ? extractArticleHeadings(activeThread) : [];
 
+  useEffect(() => {
+    if (activeTab !== "current") return;
+    const frame = requestAnimationFrame(() => askInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [activeTab, askFocusToken]);
+
   const scrollToHeading = (id: string) => {
     const target = articleRef.current?.querySelector<HTMLElement>(`[data-heading-id="${id}"]`);
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleAskSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (askDisabled || !askInput.trim()) return;
+    onAsk();
   };
 
   return (
@@ -1122,11 +1407,6 @@ function AgentWorkspace({
             ) : activeThread ? (
               <div className="agent-reading-shell">
                 <AgentThreadTabs threads={threads} activeThreadID={activeThreadID} onSelect={onSelectThread} onClose={onCloseThread} />
-                <div className="thread-headline agent-thread-headline">
-                  <span>{activeThread.source === "history" ? "Tab lịch sử" : "Tab live agent"}</span>
-                  <b>{activeThread.title}</b>
-                  <small>{activeThread.subtitle}</small>
-                </div>
                 <AgentProgress
                   status={activeThread.status}
                   steps={activeThread.progressSteps}
@@ -1149,8 +1429,9 @@ function AgentWorkspace({
           </main>
         </div>
 
-        <form className="agent-ask" onSubmit={(event) => { event.preventDefault(); onAsk(); }}>
+        <form className="agent-ask" onSubmit={handleAskSubmit}>
           <input
+            ref={askInputRef}
             placeholder={hasPersistedChartSummary ? "Hỏi tiếp về lá số, cung, vận hoặc cách cục…" : "Chạy tổng luận toàn lá số trước…"}
             value={askInput}
             disabled={askDisabled}
@@ -1197,8 +1478,20 @@ function AgentMarkdown({ section, sectionIndex, running, onRefClick }: {
   running: boolean;
   onRefClick?: (roleName: string) => void;
 }) {
+  const role = section.role === "user" ? "user" : "assistant";
   const markdown = section.markdown || (running ? "_Đang nhận dữ liệu từ agent…_" : section.title);
-  return <MarkdownView markdown={markdown} headingPrefix={articleHeadingPrefix(sectionIndex)} onRefClick={onRefClick} />;
+  return (
+    <section className={`agent-message ${role}`}>
+      <div className="agent-message-label">{role === "user" ? "Bạn" : "Agent"}</div>
+      <div className="agent-message-body">
+        <MarkdownView
+          markdown={markdown}
+          headingPrefix={role === "assistant" ? articleHeadingPrefix(sectionIndex) : undefined}
+          onRefClick={onRefClick}
+        />
+      </div>
+    </section>
+  );
 }
 
 function MarkdownView({ markdown, headingPrefix, onRefClick }: {
@@ -1261,6 +1554,7 @@ function headingIDForNode(idsByLine: Map<number, string> | null, node: unknown):
 function extractArticleHeadings(thread: AgentThread): ArticleHeading[] {
   const headings: ArticleHeading[] = [];
   thread.sections.forEach((section, sectionIndex) => {
+    if (section.role === "user") return;
     let headingIndex = 0;
     for (const line of section.markdown.split(/\r?\n/)) {
       const match = /^(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line.trim());
@@ -1338,9 +1632,10 @@ function AgentProgress({ status, steps, memory, open, onToggle }: {
   onToggle: () => void;
 }) {
   const isAnalyzing = status === "running";
-  const latest = steps[steps.length - 1] ?? statusLabel(status).detail;
+  const stepLines = progressDisplayLines(steps);
+  const latest = stepLines[stepLines.length - 1] ?? statusLabel(status).detail;
   const memoryTotal = memory.reused + memory.updated + memory.error;
-  const visibleSteps = steps.slice(-40);
+  const visibleSteps = stepLines.slice(-40);
   const label = statusLabel(status).title;
 
   return (
@@ -1374,6 +1669,78 @@ function AgentProgress({ status, steps, memory, open, onToggle }: {
       )}
     </div>
   );
+}
+
+function progressDisplayLines(steps: string[]): string[] {
+  return steps.flatMap((step) => step
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean));
+}
+
+function attachAssistantMessage(thread: AgentThread, messageId: string): AgentThread {
+  if (!messageId) return thread;
+  const sections = normalizeThreadSections(thread.sections);
+  for (let index = sections.length - 1; index >= 0; index -= 1) {
+    if (sections[index].role !== "assistant") continue;
+    const next = [...sections];
+    next[index] = { ...next[index], messageId, status: "pending" };
+    return { ...thread, sections: next };
+  }
+  return { ...thread, sections: [...sections, assistantSection(thread.title, "", messageId, "pending")] };
+}
+
+function markLastAssistantStatus(sections: AnalysisSection[], status: AnalysisSection["status"]): AnalysisSection[] {
+  const normalized = normalizeThreadSections(sections);
+  for (let index = normalized.length - 1; index >= 0; index -= 1) {
+    if (normalized[index].role !== "assistant") continue;
+    const next = [...normalized];
+    next[index] = { ...next[index], status };
+    return next;
+  }
+  return normalized;
+}
+
+function visibleQuestionForRun(question?: string): string {
+  const clean = (question ?? "").trim();
+  if (!clean) return "";
+  const followUpMarker = "Câu hỏi mới của người dùng:";
+  const followUpIndex = clean.lastIndexOf(followUpMarker);
+  if (followUpIndex >= 0) return clean.slice(followUpIndex + followUpMarker.length).trim();
+  const contextIndex = clean.search(/\n\s*Bối cảnh deterministic từ giao diện:/i);
+  const evidenceIndex = clean.search(/\n\s*Bằng chứng rút gọn:/i);
+  const cutAt = [contextIndex, evidenceIndex].filter((index) => index >= 0).sort((a, b) => a - b)[0];
+  const visible = (cutAt >= 0 ? clean.slice(0, cutAt) : clean).trim();
+  if (visible.length <= 420) return visible;
+  return `${visible.slice(0, 420).trim()}…`;
+}
+
+function followUpRunQuestion(thread: AgentThread, question: string): string {
+  const transcript = compactTranscript(thread.sections);
+  return [
+    "[follow_up]",
+    "Yêu cầu tiếp nối trong cùng một thread. Không mở bài luận mới nếu không cần; trả lời trực tiếp câu hỏi mới, dùng bối cảnh hội thoại gần nhất bên dưới.",
+    transcript ? `Hội thoại gần nhất:\n${transcript}` : "Hội thoại gần nhất: chưa có nội dung lưu trong client.",
+    `Câu hỏi mới của người dùng: ${question}`,
+  ].join("\n\n");
+}
+
+function compactTranscript(sections: AnalysisSection[]): string {
+  return normalizeThreadSections(sections)
+    .slice(-6)
+    .map((section) => {
+      const role = section.role === "user" ? "User" : "Assistant";
+      const body = truncateForPrompt(section.markdown || section.title, 900);
+      return body ? `${role}: ${body}` : "";
+    })
+    .filter(Boolean)
+    .join("\n---\n");
+}
+
+function truncateForPrompt(value: string, maxChars: number): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, maxChars).trim()}…`;
 }
 
 function statusLabel(status: AgentThreadStatus): { title: string; detail: string } {
@@ -1694,88 +2061,6 @@ function cellForPatternFocus(board: BoardDTO | null, pattern: GraphNodeDTO): Cel
   return board?.cells.find((cell) => cell.branch_id === pattern.pattern_focus_id) ?? null;
 }
 
-function patternContext(pattern: GraphNodeDTO): string {
-  const explanations = (pattern.pattern_explanation ?? [])
-    .map((e) => e.text || patternExplanationSummary(e))
-    .filter(Boolean)
-    .slice(0, 8)
-    .map((text) => `  - ${text}`)
-    .join("\n");
-  return [
-    `Cách cục: ${pattern.pattern ?? pattern.label}`,
-    pattern.pattern_id ? `Mã cách cục: ${pattern.pattern_id}` : "",
-    pattern.pattern_focus ? `Cung trọng tâm: ${pattern.pattern_focus}` : "",
-    pattern.pattern_relation ? `Quan hệ lập cách: ${pattern.pattern_relation}` : "",
-    pattern.pattern_narrative ? `Diễn giải deterministic: ${pattern.pattern_narrative}` : "",
-    explanations ? `Điều kiện/evidence:\n${explanations}` : "",
-  ].filter(Boolean).join("\n");
-}
-
-function patternExplanationSummary(e: NonNullable<GraphNodeDTO["pattern_explanation"]>[number]): string {
-  const subject = e.star ?? e.transform ?? e.marker ?? e.life_stage ?? e.stars?.map((star) => star.name).join("/") ?? e.kind;
-  const branches = e.branches?.map((branch) => branch.name).join("/");
-  return [e.kind, subject, branches].filter(Boolean).join(" · ");
-}
-
-function palaceContext(cell: CellDTO, board: BoardDTO | null): string {
-  const stars = [...cell.stars]
-    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "vi"))
-    .map(starContext)
-    .join(", ") || "không có sao";
-  const markers = cell.markers.map((m) => `${m.prefix}${m.kind}`).join(", ") || "không có";
-  const cycles = cell.cycles.map((c) => `${c.kind}: ${c.label} tại ${c.palace}/${c.branch}`).join("; ") || "không có lớp vận tại cung";
-  const outgoing = (board?.phi_hoa ?? [])
-    .filter((flight) => flight.from_branch_id === cell.branch_id)
-    .sort((a, b) => a.transform_id - b.transform_id)
-    .map(phiHoaEvidence)
-    .join("; ") || "không có tuyến xuất";
-  const incoming = (board?.phi_hoa ?? [])
-    .filter((flight) => flight.to_branch_id === cell.branch_id)
-    .sort((a, b) => a.from_role_id - b.from_role_id || a.transform_id - b.transform_id)
-    .map(phiHoaEvidence)
-    .join("; ") || "không có tuyến nhập";
-  const center = board?.center
-    ? `Năm xem trên bàn: ${board.center.year_stem} ${board.center.year_branch}; cục: ${board.center.bureau}; ${board.center.gender}`
-    : "";
-  return [
-    "Thông tin đầy đủ cung đang xét:",
-    center,
-    `- Cung: ${cell.role} tại ${cell.branch}, can ${cell.stem}, hành cung ${cell.element}, đại vận khởi ${cell.major_age}, Tràng Sinh ${cell.life_stage}${cell.is_body_seat ? ", Thân cư tại đây" : ""}.`,
-    `- Sao trong cung: ${stars}.`,
-    `- Tuần/Triệt/marker: ${markers}.`,
-    `- Lớp vận/cycle tại cung: ${cycles}.`,
-    `- Phi Hóa xuất từ cung: ${outgoing}.`,
-    `- Phi Hóa nhập cung: ${incoming}.`,
-  ].filter(Boolean).join("\n");
-}
-
-function starContext(star: StarDTO): string {
-  const parts = [
-    `${star.prefix}${star.name}`,
-    star.brightness ? `sáng ${star.brightness}` : "",
-    star.element ? `hành ${star.element}` : "",
-    star.class ? `loại ${star.class}` : "",
-    star.transforms?.length ? `hóa ${star.transforms.map(transformShortLabel).join("/")}` : "",
-  ].filter(Boolean);
-  return parts.join(" ");
-}
-
-function phiHoaGroupContext(flights: PhiHoaDTO[]): string {
-  const lines = [...flights]
-    .sort((a, b) => a.transform_id - b.transform_id)
-    .map((flight) => `  - ${phiHoaEvidence(flight)}`)
-    .join("\n");
-  return lines ? `Nhóm Phi Hóa được bấm phân tích:\n${lines}` : "";
-}
-
-function relatedPatternsContext(nodes: GraphNodeDTO[], edges: GraphEdgeDTO[], cell: CellDTO, currentPatternID?: string): string {
-  const patterns = patternMatchesForCell(nodes, edges, cell)
-    .filter((pattern) => pattern.id !== currentPatternID)
-    .slice(0, 5)
-    .map((pattern) => `${pattern.pattern ?? pattern.label}${pattern.pattern_focus ? ` tại ${pattern.pattern_focus}` : ""}${pattern.pattern_relation ? ` (${pattern.pattern_relation})` : ""}`);
-  return patterns.length > 0 ? `Cách cục khác cùng cung để đối chiếu: ${patterns.join("; ")}.` : "";
-}
-
 function patternEvidence(pattern: GraphNodeDTO): string[] {
   const out: string[] = [];
   for (const e of pattern.pattern_explanation ?? []) {
@@ -1833,10 +2118,6 @@ function patternBelongsToCell(pattern: GraphNodeDTO, cell: CellDTO): boolean {
 
 function patternEntityID(pattern: GraphNodeDTO): string {
   return slugify(pattern.pattern_id ?? pattern.pattern ?? pattern.label ?? pattern.id);
-}
-
-function phiHoaEvidence(flight: PhiHoaDTO): string {
-  return `${flight.from_role} ${flight.from_stem} (${flight.from_branch}) phi ${flight.transform} qua ${flight.star} nhập ${flight.to_role} (${flight.to_branch})`;
 }
 
 function slugify(value: string): string {

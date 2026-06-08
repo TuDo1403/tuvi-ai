@@ -32,17 +32,19 @@ func (r *MemoryAnalysisRunRepository) CreateAnalysisRun(_ context.Context, input
 	}
 	now := time.Now().UTC()
 	run := AnalysisRun{
-		ID:         normalized.ID,
-		ChartID:    normalized.ChartID,
-		EntityAddr: normalized.EntityAddr,
-		Scope:      normalized.Scope,
-		Time:       normalized.Time,
-		Question:   normalized.Question,
-		Topic:      normalized.Topic,
-		RequestKey: normalized.RequestKey,
-		Status:     normalized.Status,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		ID:                 normalized.ID,
+		ChartID:            normalized.ChartID,
+		EntityAddr:         normalized.EntityAddr,
+		Scope:              normalized.Scope,
+		Time:               normalized.Time,
+		Question:           normalized.Question,
+		Topic:              normalized.Topic,
+		RequestKey:         normalized.RequestKey,
+		Status:             normalized.Status,
+		ConversationID:     normalized.ConversationID,
+		AssistantMessageID: normalized.AssistantMessageID,
+		CreatedAt:          now,
+		UpdatedAt:          now,
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

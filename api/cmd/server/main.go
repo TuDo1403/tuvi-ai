@@ -32,6 +32,7 @@ func main() {
 	chartRepo := store.ChartRepository(store.NewMemoryChartRepository())
 	analysisRepo := store.AnalysisRepository(store.NewMemoryAnalysisRepository())
 	runRepo := store.AnalysisRunRepository(store.NewMemoryAnalysisRunRepository())
+	conversationRepo := store.AnalysisConversationRepository(store.NewMemoryAnalysisConversationRepository())
 	var analyzer analysis.Analyzer
 	if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -54,6 +55,7 @@ func main() {
 		chartRepo = store.NewPostgresChartRepository(pool)
 		analysisRepo = store.NewPostgresAnalysisRepository(pool)
 		runRepo = store.NewPostgresAnalysisRunRepository(pool)
+		conversationRepo = store.NewPostgresAnalysisConversationRepository(pool)
 		log.Print("tuvi-ai api using postgres stores")
 	}
 	opencodeProcess := startOpencodeIfRequested()
@@ -73,7 +75,7 @@ func main() {
 		})
 		log.Printf("tuvi-ai api analysis connected to opencode at %s", baseURL)
 	}
-	apiServer := apihttp.NewServerWithAnalysisRuns(conv, chartRepo, nil, analysisRepo, runRepo, analyzer)
+	apiServer := apihttp.NewServerWithConversationStore(conv, chartRepo, nil, analysisRepo, runRepo, conversationRepo, analyzer)
 	api := apiServer.Handler()
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", api)

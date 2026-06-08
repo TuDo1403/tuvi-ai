@@ -11,6 +11,7 @@ import (
 	"tuvi/internal/core/convention"
 	"tuvi/internal/core/lexicon"
 	"tuvi/internal/core/project"
+	"tuvi/internal/core/resolve"
 )
 
 func TestBuildDTOExposesSquareCellsAndStars(t *testing.T) {
@@ -176,6 +177,25 @@ func TestBuildViewLabelsProjectedTransformsWithLayerPrefix(t *testing.T) {
 	star := requireStar(t, dto, targetStar)
 	expected := lexicon.Vietnamese.SourcePrefix(canon.LayerAnnual) + " " + lexicon.Vietnamese.Transform(transform)
 	require.Contains(t, star.Transforms, expected)
+}
+
+func TestStarDTOLabelsProjectedModifiersWithLayerPrefix(t *testing.T) {
+	conv := convention.CohocVNReference()
+	rp := resolve.ResolvedPlacement{
+		Placement: chart.Placement{ID: canon.StarTuVi, At: canon.BranchThin, Source: chart.SourceRef{Layer: canon.LayerNatal}},
+		Strength: resolve.EffectiveStrength{
+			Modifiers: []resolve.StrengthModifier{
+				{
+					Kind:   canon.ModifierTriet,
+					Source: chart.SourceRef{Layer: canon.LayerAnnual, Year: 2026},
+				},
+			},
+		},
+	}
+
+	star := starDTO(rp, conv.Registry, lexicon.Vietnamese)
+
+	require.Equal(t, []string{"L. Triệt"}, star.Modifiers)
 }
 
 func TestPalaceByRoleReturnsRequestedCell(t *testing.T) {
