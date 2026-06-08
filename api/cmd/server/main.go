@@ -15,6 +15,7 @@ import (
 	"tuvi/internal/analysis"
 	"tuvi/internal/apihttp"
 	"tuvi/internal/core/convention"
+	"tuvi/internal/knowledge"
 	"tuvi/internal/store"
 )
 
@@ -50,6 +51,16 @@ func main() {
 				log.Fatalf("migrate postgres: %v", err)
 			}
 			log.Printf("tuvi-ai api applied postgres migrations from %s", migrationsDir)
+		}
+		if !knowledgeIndexOnStartDisabled() {
+			knowledgeRoot := postgresKnowledgeRoot()
+			indexCtx, indexCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer indexCancel()
+			indexed, err := knowledge.NewPostgresIndex(pool, knowledge.LocalEmbedder{}).IndexDirectory(indexCtx, knowledgeRoot)
+			if err != nil {
+				log.Fatalf("index knowledge vectors: %v", err)
+			}
+			log.Printf("tuvi-ai api indexed %d knowledge chunks from %s", indexed, knowledgeRoot)
 		}
 		defer pool.Close()
 		chartRepo = store.NewPostgresChartRepository(pool)
@@ -149,6 +160,27 @@ func postgresMigrationsDir() string {
 		return dir
 	}
 	return "db/migrations"
+}
+
+func postgresKnowledgeRoot() string {
+	if root := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_ROOT")); root != "" {
+		return root
+	}
+	for _, candidate := range []string{
+		"/app/data/preprocessed/1",
+		"../data/preprocessed/1",
+		"data/preprocessed/1",
+	} {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	return "../data/preprocessed/1"
+}
+
+func knowledgeIndexOnStartDisabled() bool {
+	value := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_INDEX_ON_START"))
+	return value == "0" || strings.EqualFold(value, "false")
 }
 
 func opencodeConfigDir() string {

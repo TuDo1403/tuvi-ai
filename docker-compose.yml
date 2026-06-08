@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${TUVI_POSTGRES_DB:-tuvi}
@@ -29,9 +29,11 @@ services:
       DATABASE_URL: ${TUVI_DOCKER_DATABASE_URL:-postgres://tuvi:tuvi@postgres:5432/tuvi?sslmode=disable}
       TUVI_MIGRATIONS_DIR: /app/db/migrations
       TUVI_AUTO_MIGRATE: ${TUVI_AUTO_MIGRATE:-true}
+      TUVI_KNOWLEDGE_ROOT: ${TUVI_KNOWLEDGE_ROOT:-/app/data/preprocessed/1}
       TUVI_OPENCODE_AUTOSTART: "false"
       TUVI_INTERNAL_API_TOKEN: ${TUVI_INTERNAL_API_TOKEN:-tuvi-internal-dev}
       TUVI_MCP_ANALYSIS_WRITES: "1"
+      TUVI_KNOWLEDGE_INDEX_ON_START: ${TUVI_KNOWLEDGE_INDEX_ON_START:-true}
       TUVI_TRACE_LOGS: ${TUVI_TRACE_LOGS:-1}
       TUVI_TRACE_LOG_TARGET: ${TUVI_TRACE_LOG_TARGET:-docker}
       TUVI_TRACE_LOG_DELTAS: ${TUVI_TRACE_LOG_DELTAS:-0}
@@ -41,6 +43,8 @@ services:
       OPENCODE_MODEL_ID: ${OPENCODE_MODEL_ID:-}
       OPENCODE_SERVER_USERNAME: ${OPENCODE_SERVER_USERNAME:-}
       OPENCODE_SERVER_PASSWORD: ${OPENCODE_SERVER_PASSWORD:-}
+    volumes:
+      - ./data/preprocessed:/app/data/preprocessed:ro
     expose:
       - "8081"
     extra_hosts:

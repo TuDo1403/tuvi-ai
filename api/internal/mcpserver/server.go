@@ -28,6 +28,7 @@ import (
 	"tuvi/internal/core/pattern"
 	"tuvi/internal/core/project"
 	"tuvi/internal/core/timeline"
+	"tuvi/internal/knowledge"
 	"tuvi/internal/store"
 	"tuvi/internal/tracelog"
 )
@@ -39,6 +40,7 @@ type Server struct {
 	analysisRepo          store.AnalysisRepository
 	analysisWritesEnabled bool
 	knowledgeRoot         string
+	knowledgeSearcher     knowledge.Searcher
 	cache                 *store.NatalCache
 }
 
@@ -48,6 +50,7 @@ type Options struct {
 	AnalysisRepository    store.AnalysisRepository
 	AnalysisWritesEnabled bool
 	KnowledgeRoot         string
+	KnowledgeSearcher     knowledge.Searcher
 	Cache                 *store.NatalCache
 }
 
@@ -171,8 +174,11 @@ type KnowledgeSearchPayload struct {
 
 // KnowledgeResult is one deterministic local knowledge hit.
 type KnowledgeResult struct {
-	Source  string `json:"source"`
-	Snippet string `json:"snippet"`
+	Source   string         `json:"source"`
+	Title    string         `json:"title,omitempty"`
+	Snippet  string         `json:"snippet"`
+	Score    float64        `json:"score,omitempty"`
+	Metadata map[string]any `json:"metadata,omitempty"`
 }
 
 type PalaceRefDTO struct {
@@ -742,12 +748,12 @@ func NewWithOptions(conv convention.Convention, opts Options) *Server {
 	if cache == nil {
 		cache = store.NewNatalCache(64)
 	}
-	knowledgeRoot := opts.KnowledgeRoot
-	if knowledgeRoot == "" {
-		knowledgeRoot = os.Getenv("TUVI_KNOWLEDGE_ROOT")
-	}
-	if knowledgeRoot == "" {
-		knowledgeRoot = filepath.Join("..", "data", "preprocessed")
+	knowledgeRoot := resolveKnowledgeRoot(opts.KnowledgeRoot)
+	knowledgeSearcher := opts.KnowledgeSearcher
+	if knowledgeSearcher == nil {
+		if index, err := knowledge.NewDirectoryMemoryIndex(context.Background(), knowledgeRoot, knowledge.LocalEmbedder{}); err == nil {
+			knowledgeSearcher = index
+		}
 	}
 	writesEnabled := opts.AnalysisWritesEnabled || os.Getenv("TUVI_MCP_ANALYSIS_WRITES") == "1"
 	return &Server{
@@ -756,8 +762,49 @@ func NewWithOptions(conv convention.Convention, opts Options) *Server {
 		analysisRepo:          analysisRepo,
 		analysisWritesEnabled: writesEnabled,
 		knowledgeRoot:         knowledgeRoot,
+		knowledgeSearcher:     knowledgeSearcher,
 		cache:                 cache,
 	}
+}
+
+func resolveKnowledgeRoot(requested string) string {
+	requested = strings.TrimSpace(requested)
+	if requested != "" {
+		if candidate := normalizeKnowledgeRoot(requested); candidate != "" {
+			return candidate
+		}
+	}
+	if candidate := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_ROOT")); candidate != "" {
+		if existing := normalizeKnowledgeRoot(candidate); existing != "" {
+			return existing
+		}
+	}
+	for _, candidate := range []string{
+		filepath.Join("..", "data", "preprocessed", "1"),
+		filepath.Join("data", "preprocessed", "1"),
+		filepath.Join(".", "data", "preprocessed", "1"),
+		filepath.Join("..", "..", "data", "preprocessed", "1"),
+		filepath.Join(string(filepath.Separator), "data", "preprocessed", "1"),
+		filepath.Join("..", "data", "preprocessed"),
+		filepath.Join("data", "preprocessed"),
+		filepath.Join(".", "data", "preprocessed"),
+		filepath.Join("..", "..", "data", "preprocessed"),
+		filepath.Join(string(filepath.Separator), "data", "preprocessed"),
+	} {
+		if existing := normalizeKnowledgeRoot(candidate); existing != "" {
+			return existing
+		}
+	}
+	return filepath.Join("..", "data", "preprocessed", "1")
+}
+
+func normalizeKnowledgeRoot(raw string) string {
+	candidate := filepath.Clean(raw)
+	info, err := os.Stat(candidate)
+	if err != nil || !info.IsDir() {
+		return ""
+	}
+	return candidate
 }
 
 // Tools returns the chart tools exposed to MCP clients.
@@ -2856,45 +2903,31 @@ func (s *Server) callKnowledgeSearch(args map[string]any) (CallResult, error) {
 		return errorResult(err), nil
 	}
 	queryText := rawQueryString(parsed.Query)
-	query := normalizeSearch(queryText)
-	if query == "" {
+	if strings.TrimSpace(queryText) == "" {
 		return errorResult(fmt.Errorf("query is required")), nil
 	}
 	limit := parsed.Limit
 	if limit <= 0 {
 		limit = 5
 	}
-	results := []KnowledgeResult{}
-	err = filepath.WalkDir(s.knowledgeRoot, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if d.IsDir() || !strings.HasSuffix(d.Name(), ".txt") {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil
-		}
-		rel, err := filepath.Rel(s.knowledgeRoot, path)
-		if err != nil {
-			rel = d.Name()
-		}
-		haystack := normalizeSearch(rel + " " + string(data))
-		if !strings.Contains(haystack, query) {
-			return nil
-		}
-		results = append(results, KnowledgeResult{Source: filepath.ToSlash(rel), Snippet: snippet(string(data))})
-		return nil
-	})
+	if s.knowledgeSearcher == nil {
+		return jsonResult(KnowledgeSearchPayload{Query: queryText})
+	}
+	results, err := s.knowledgeSearcher.Search(context.Background(), queryText, limit)
 	if err != nil {
 		return errorResult(err), nil
 	}
-	sort.Slice(results, func(i, j int) bool { return results[i].Source < results[j].Source })
-	if len(results) > limit {
-		results = results[:limit]
+	out := make([]KnowledgeResult, 0, len(results))
+	for _, result := range results {
+		out = append(out, KnowledgeResult{
+			Source:   result.Source,
+			Title:    result.Title,
+			Snippet:  result.Snippet,
+			Score:    result.Score,
+			Metadata: result.Metadata,
+		})
 	}
-	return jsonResult(KnowledgeSearchPayload{Query: queryText, Results: results})
+	return jsonResult(KnowledgeSearchPayload{Query: queryText, Results: out})
 }
 
 func (s *Server) callCalendarResolve(args map[string]any) (CallResult, error) {

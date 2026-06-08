@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tuvi/internal/core/convention"
+	"tuvi/internal/knowledge"
 	"tuvi/internal/mcpserver"
 	"tuvi/internal/store"
 )
@@ -17,7 +18,8 @@ import (
 func main() {
 	log.SetOutput(os.Stderr)
 	conv := convention.CohocVNReference()
-	opts := mcpserver.Options{}
+	knowledgeRoot := postgresKnowledgeRoot()
+	opts := mcpserver.Options{KnowledgeRoot: knowledgeRoot}
 	if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -38,6 +40,15 @@ func main() {
 		defer pool.Close()
 		opts.ChartRepository = store.NewPostgresChartRepository(pool)
 		opts.AnalysisRepository = store.NewPostgresAnalysisRepository(pool)
+		knowledgeIndex := knowledge.NewPostgresIndex(pool, knowledge.LocalEmbedder{})
+		if !knowledgeIndexOnStartDisabled() {
+			indexed, err := knowledgeIndex.IndexDirectory(ctx, knowledgeRoot)
+			if err != nil {
+				log.Fatalf("index knowledge vectors: %v", err)
+			}
+			log.Printf("tuvi-ai mcp indexed %d knowledge chunks from %s", indexed, knowledgeRoot)
+		}
+		opts.KnowledgeSearcher = knowledgeIndex
 		log.Print("tuvi-ai mcp using postgres stores")
 	}
 	srv := mcpserver.NewWithOptions(conv, opts)
@@ -56,4 +67,25 @@ func postgresMigrationsDir() string {
 		return dir
 	}
 	return "db/migrations"
+}
+
+func postgresKnowledgeRoot() string {
+	if root := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_ROOT")); root != "" {
+		return root
+	}
+	for _, candidate := range []string{
+		"/app/data/preprocessed/1",
+		"../data/preprocessed/1",
+		"data/preprocessed/1",
+	} {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	return "../data/preprocessed/1"
+}
+
+func knowledgeIndexOnStartDisabled() bool {
+	value := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_INDEX_ON_START"))
+	return value == "0" || strings.EqualFold(value, "false")
 }
