@@ -11,6 +11,7 @@ import (
 
 	"tuvi/internal/board"
 	"tuvi/internal/core/ansao"
+	"tuvi/internal/core/calendar"
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/convention"
 	"tuvi/internal/core/project"
@@ -53,9 +54,11 @@ func TestToolsExposeStrictInputSchemas(t *testing.T) {
 	timelineProps := timelineSchema["properties"].(map[string]any)
 	require.Contains(t, timelineProps, "range")
 	require.Contains(t, timelineProps, "grain")
+	require.ElementsMatch(t, []string{"major_cycle", "year", "month", "day", "hour"}, timelineProps["grain"].(map[string]any)["enum"])
 	require.Contains(t, timelineProps, "topic")
 	require.Contains(t, timelineProps, "query")
 	require.Contains(t, timelineProps, "return")
+	require.Contains(t, toolsByName, "calendar.resolve")
 
 	canonicalRoles := []string{"self", "siblings", "spouse", "children", "wealth", "health", "travel", "friends", "career", "property", "fortune", "parents"}
 	canonicalBranches := []string{"ty", "suu", "dan", "mao", "thin", "ti", "ngo", "mui", "than", "dau", "tuat", "hoi"}
@@ -385,6 +388,11 @@ func TestTimeLayersGetReturnsCycleStack(t *testing.T) {
 			BranchID string        `json:"branch_id"`
 			Cell     board.CellDTO `json:"cell"`
 		} `json:"minor"`
+		Monthly struct {
+			Kind     string `json:"kind"`
+			RoleID   string `json:"role_id"`
+			BranchID string `json:"branch_id"`
+		} `json:"monthly"`
 		Evidence []EvidenceDTO `json:"evidence"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
@@ -402,7 +410,43 @@ func TestTimeLayersGetReturnsCycleStack(t *testing.T) {
 	require.NotNil(t, payload.Annual.FlowingStarsSummary)
 	require.Equal(t, "tieu_han", payload.Minor.Kind)
 	require.NotEmpty(t, payload.Minor.RoleID)
+	require.Equal(t, "nguyet_han", payload.Monthly.Kind)
+	require.NotEmpty(t, payload.Monthly.RoleID)
 	require.NotEmpty(t, payload.Evidence)
+}
+
+func TestCalendarResolveConvertsSolarDateToProjectionTime(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+
+	result, err := srv.CallTool(context.Background(), "calendar.resolve", map[string]any{
+		"mode":       "solar",
+		"timezone":   "Asia/Ho_Chi_Minh",
+		"year":       2000,
+		"month":      3,
+		"day":        14,
+		"hour":       15,
+		"minute":     30,
+		"leap_month": false,
+	})
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+
+	var payload CalendarResolvePayload
+	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
+	expected := calendar.SolarToLunar(14, 3, 2000)
+	require.Equal(t, 2000, payload.Solar.Year)
+	require.Equal(t, 3, payload.Solar.Month)
+	require.Equal(t, 14, payload.Solar.Day)
+	require.Equal(t, expected.Year, payload.Lunar.Year)
+	require.Equal(t, expected.Month, payload.Lunar.Month)
+	require.Equal(t, expected.Day, payload.Lunar.Day)
+	require.Equal(t, "engine_coord", payload.ProjectionTime.Calendar)
+	require.Equal(t, expected.Year, payload.ProjectionTime.Year)
+	require.Equal(t, expected.Month, payload.ProjectionTime.Month)
+	require.Equal(t, expected.Day, payload.ProjectionTime.Day)
+	require.Equal(t, 15, payload.ProjectionTime.Hour)
+	require.Equal(t, "day", payload.Granularity)
+	require.NotEmpty(t, payload.CanChi.YearStemID)
 }
 
 func TestTimelineSearchReturnsRankedTransformEvidence(t *testing.T) {
@@ -500,11 +544,48 @@ func TestTimelineSearchReturnsRankedTransformEvidence(t *testing.T) {
 	require.Equal(t, "focus", payload.Matches[0].Evidence[0].RelationToTopic)
 }
 
+func TestTimelineSearchSupportsMonthAndDayGrains(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+	args := birthArgs()
+	args["range"] = map[string]any{"mode": "year", "from_year": 2026, "to_year": 2026, "from_month": 4, "to_month": 4, "from_day": 10, "to_day": 10}
+	args["grain"] = "day"
+	args["topic"] = map[string]any{"role": "career"}
+	args["query"] = map[string]any{
+		"should": []any{
+			map[string]any{
+				"id":     "daily_cycle_anywhere",
+				"kind":   "cycle",
+				"cycle":  "daily",
+				"where":  map[string]any{"relations": []any{"any"}},
+				"weight": 5,
+			},
+		},
+		"minimum_should_match": 1,
+	}
+	args["return"] = map[string]any{"limit": 5, "include_evidence": true, "include_scores": true}
+
+	result, err := srv.CallTool(context.Background(), "timeline.search", args)
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+
+	var payload TimelineSearchPayload
+	require.NoError(t, json.Unmarshal([]byte(result.Content[0].Text), &payload))
+	require.Equal(t, "day", payload.Grain)
+	require.Equal(t, 4, payload.Range.FromMonth)
+	require.Equal(t, 10, payload.Range.FromDay)
+	require.Len(t, payload.Matches, 1)
+	require.Equal(t, "day", payload.Matches[0].Period.Kind)
+	require.Equal(t, 2026, payload.Matches[0].Period.Year)
+	require.Equal(t, 4, payload.Matches[0].Period.Month)
+	require.Equal(t, 10, payload.Matches[0].Period.Day)
+	require.Equal(t, "daily", payload.Matches[0].Evidence[0].Cycle)
+}
+
 func TestTimelineSearchRejectsUnsupportedGrain(t *testing.T) {
 	srv := New(convention.CohocVNReference())
 	args := birthArgs()
 	args["range"] = map[string]any{"mode": "age", "from_age": 20, "to_age": 30}
-	args["grain"] = "month"
+	args["grain"] = "minute"
 	args["query"] = map[string]any{
 		"should": []any{
 			map[string]any{
@@ -717,6 +798,9 @@ func TestReadingContextGetComposesContextAndReusesMemory(t *testing.T) {
 	require.NotContains(t, payload.Memory.MissingContext, "baseline.overview")
 	require.NotEmpty(t, payload.Overview)
 	require.NotEmpty(t, payload.RootContext)
+	require.Contains(t, payload.RootContext, "self_context")
+	require.Contains(t, payload.RootContext, "health_context")
+	require.Contains(t, payload.RootContext, "tat_ach")
 	require.NotEmpty(t, payload.TopicContext)
 	require.NotEmpty(t, payload.TimeContext)
 	require.NotEmpty(t, payload.PhiTinh)
@@ -749,6 +833,70 @@ func TestReadingContextGetReturnsFullChartBundleForFullMode(t *testing.T) {
 	}
 }
 
+func TestDefaultChartMeetsFeedbackAgentContract(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+	args := defaultSolarBirthArgs()
+	args["question"] = "Luận toàn bộ lá số"
+	args["topic"] = "general"
+	args["mode"] = "full_chart_reading"
+	args["method_profile"] = "tam_hop_80_phi_tinh_20"
+
+	contextResult, err := srv.CallTool(context.Background(), "reading_context.get", args)
+	require.NoError(t, err)
+	require.False(t, contextResult.IsError)
+
+	var contextPayload ReadingContextPayload
+	require.NoError(t, json.Unmarshal([]byte(contextResult.Content[0].Text), &contextPayload))
+	require.Equal(t, "full_chart_reading", contextPayload.Request.Mode)
+	require.Contains(t, contextPayload.RootContext, "self_context")
+	require.Contains(t, contextPayload.RootContext, "health_context")
+	require.Contains(t, contextPayload.RootContext, "tat_ach")
+	require.NotNil(t, contextPayload.FullChartContext)
+	require.Len(t, contextPayload.FullChartContext.Palaces, canon.RoleCount)
+	require.NotEmpty(t, contextPayload.Patterns)
+
+	timeArgs := defaultSolarBirthArgs()
+	timeArgs["time"] = map[string]any{"year": 2026, "month": 4, "day": 10}
+	timeResult, err := srv.CallTool(context.Background(), "time_layers.get", timeArgs)
+	require.NoError(t, err)
+	require.False(t, timeResult.IsError)
+
+	var timePayload TimeLayersPayload
+	require.NoError(t, json.Unmarshal([]byte(timeResult.Content[0].Text), &timePayload))
+	require.Equal(t, 2026, timePayload.Time.Year)
+	require.Equal(t, 4, timePayload.Time.Month)
+	require.Equal(t, 10, timePayload.Time.Day)
+	require.NotNil(t, timePayload.Monthly)
+	require.Equal(t, "nguyet_han", timePayload.Monthly.Kind)
+	require.NotNil(t, timePayload.Daily)
+	require.Equal(t, "nhat_han", timePayload.Daily.Kind)
+
+	validateResult, err := srv.CallTool(context.Background(), "analysis.validate", map[string]any{
+		"calendar":         "solar",
+		"birth_date_solar": true,
+		"day":              14,
+		"month":            3,
+		"year":             2000,
+		"hour":             15,
+		"minute":           30,
+		"male":             true,
+		"mode":             "timed_reading",
+		"question":         "Ngày 10/4/2026 công việc thế nào?",
+		"topic":            "career",
+		"time":             map[string]any{"year": 2026, "month": 4, "day": 10},
+		"draft":            "Nguyên cục có nền Mệnh/Thân/Phúc, Đại vận và Lưu niên kích hoạt công việc. Tiểu hạn và Lưu Nguyệt cho thấy nên thận trọng.",
+		"method_profile":   "tam_hop_80_phi_tinh_20",
+		"evidence_refs":    []string{"root.person_model", "topic.natal_promise", "time.major_cycle", "time.annual", "time.minor", "time.monthly"},
+	})
+	require.NoError(t, err)
+	require.False(t, validateResult.IsError)
+
+	var validatePayload AnalysisValidatePayload
+	require.NoError(t, json.Unmarshal([]byte(validateResult.Content[0].Text), &validatePayload))
+	require.Equal(t, "fail", validatePayload.Status)
+	require.Contains(t, validatePayload.MissingSections, "time.daily")
+}
+
 func TestAnalysisValidateFlagsMissingChecksLayerMixingAndOverclaims(t *testing.T) {
 	srv := New(convention.CohocVNReference())
 
@@ -777,6 +925,45 @@ func TestAnalysisValidateFlagsMissingChecksLayerMixingAndOverclaims(t *testing.T
 	require.NotEmpty(t, payload.LayerMixing)
 	require.NotEmpty(t, payload.Overclaims)
 	require.NotEmpty(t, payload.SuggestedCorrections)
+}
+
+func TestAnalysisValidateRequiresDailyTimingCoverage(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+
+	missingDaily, err := srv.CallTool(context.Background(), "analysis.validate", map[string]any{
+		"chart_id":       chartIDFromBirth(t, srv),
+		"mode":           "timed_reading",
+		"question":       "Ngày 10/4/2026 công việc thế nào?",
+		"topic":          "career",
+		"time":           map[string]any{"year": 2026, "month": 4, "day": 10},
+		"draft":          "Nguyên cục có nền Mệnh/Thân/Phúc, Đại vận và Lưu niên có kích hoạt công việc. Tiểu hạn có áp lực. Lưu Nguyệt cho thấy tháng này cần thận trọng. Khuyến nghị: nên giảm rủi ro.",
+		"method_profile": "tam_hop_80_phi_tinh_20",
+		"evidence_refs":  []string{"root.person_model", "topic.natal_promise", "time.major_cycle", "time.annual", "time.minor", "time.monthly", "time.phi_hoa"},
+	})
+	require.NoError(t, err)
+	require.False(t, missingDaily.IsError)
+
+	var missingPayload AnalysisValidatePayload
+	require.NoError(t, json.Unmarshal([]byte(missingDaily.Content[0].Text), &missingPayload))
+	require.Equal(t, "fail", missingPayload.Status)
+	require.Contains(t, missingPayload.MissingSections, "time.daily")
+
+	complete, err := srv.CallTool(context.Background(), "analysis.validate", map[string]any{
+		"chart_id":       chartIDFromBirth(t, srv),
+		"mode":           "timed_reading",
+		"question":       "Ngày 10/4/2026 công việc thế nào?",
+		"topic":          "career",
+		"time":           map[string]any{"year": 2026, "month": 4, "day": 10},
+		"draft":          "Nguyên cục có nền Mệnh/Thân/Phúc phù hợp để xét công việc. Đại vận là môi trường chính, Lưu niên kích hoạt năm, Tiểu hạn cho trọng tâm sự kiện, Lưu Nguyệt thu hẹp bối cảnh tháng và Nhật Hạn chỉ tinh chỉnh nhịp ngày. Khuyến nghị: nên chọn việc chắc, tránh quyết định nóng.",
+		"method_profile": "tam_hop_80_phi_tinh_20",
+		"evidence_refs":  []string{"root.person_model", "topic.natal_promise", "time.major_cycle", "time.annual", "time.minor", "time.monthly", "time.daily", "time.phi_hoa"},
+	})
+	require.NoError(t, err)
+	require.False(t, complete.IsError)
+
+	var completePayload AnalysisValidatePayload
+	require.NoError(t, json.Unmarshal([]byte(complete.Content[0].Text), &completePayload))
+	require.Equal(t, "pass", completePayload.Status)
 }
 
 func TestHandleJSONRPCToolsList(t *testing.T) {
@@ -900,5 +1087,19 @@ func birthArgs() map[string]any {
 		"hour":     12,
 		"minute":   0,
 		"male":     true,
+	}
+}
+
+func defaultSolarBirthArgs() map[string]any {
+	return map[string]any{
+		"calendar":         "solar",
+		"birth_date_solar": true,
+		"day":              14,
+		"month":            3,
+		"year":             2000,
+		"hour":             15,
+		"minute":           30,
+		"male":             true,
+		"leap_month":       false,
 	}
 }

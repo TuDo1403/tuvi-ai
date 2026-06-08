@@ -16,7 +16,7 @@ func Search(req SearchRequest) (SearchResult, error) {
 	if req.Grain == "" {
 		req.Grain = GrainYear
 	}
-	if req.Grain != GrainYear && req.Grain != GrainMajorCycle {
+	if req.Grain != GrainYear && req.Grain != GrainMajorCycle && req.Grain != GrainMonth && req.Grain != GrainDay && req.Grain != GrainHour {
 		return SearchResult{}, fmt.Errorf("timeline: unsupported grain %q", req.Grain)
 	}
 	if req.Return.Limit <= 0 {
@@ -404,6 +404,15 @@ func periodLess(a, b PeriodKey) bool {
 	}
 	if a.Year != b.Year {
 		return a.Year < b.Year
+	}
+	if a.Month != b.Month {
+		return a.Month < b.Month
+	}
+	if a.Day != b.Day {
+		return a.Day < b.Day
+	}
+	if a.Hour != b.Hour {
+		return a.Hour < b.Hour
 	}
 	return a.Age < b.Age
 }

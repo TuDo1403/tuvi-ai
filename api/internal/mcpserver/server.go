@@ -275,9 +275,15 @@ type LunarYearDTO struct {
 }
 
 type TimeInfoDTO struct {
-	Year      int          `json:"year"`
-	Age       int          `json:"age"`
-	LunarYear LunarYearDTO `json:"lunar_year"`
+	Year         int          `json:"year"`
+	Month        int          `json:"month,omitempty"`
+	Day          int          `json:"day,omitempty"`
+	Hour         int          `json:"hour,omitempty"`
+	Age          int          `json:"age"`
+	Calendar     string       `json:"calendar"`
+	Timezone     string       `json:"timezone,omitempty"`
+	LunarYear    LunarYearDTO `json:"lunar_year"`
+	HourlyStatus string       `json:"hourly_status,omitempty"`
 }
 
 type AgeRangeDTO struct {
@@ -312,7 +318,35 @@ type TimeLayersPayload struct {
 	Minor      CyclePalaceDTO  `json:"minor"`
 	Monthly    *CyclePalaceDTO `json:"monthly,omitempty"`
 	Daily      *CyclePalaceDTO `json:"daily,omitempty"`
+	Hourly     *CyclePalaceDTO `json:"hourly,omitempty"`
 	Evidence   []EvidenceDTO   `json:"evidence"`
+}
+
+type CalendarDateDTO struct {
+	Year      int    `json:"year"`
+	Month     int    `json:"month"`
+	Day       int    `json:"day"`
+	Hour      int    `json:"hour,omitempty"`
+	Minute    int    `json:"minute,omitempty"`
+	Timezone  string `json:"timezone,omitempty"`
+	LeapMonth bool   `json:"leap_month,omitempty"`
+}
+
+type CalendarCanChiDTO struct {
+	Year         string `json:"year"`
+	YearStemID   string `json:"year_stem_id"`
+	YearBranchID string `json:"year_branch_id"`
+	HourBranch   string `json:"hour_branch,omitempty"`
+	HourBranchID string `json:"hour_branch_id,omitempty"`
+}
+
+type CalendarResolvePayload struct {
+	Solar          CalendarDateDTO   `json:"solar"`
+	Lunar          CalendarDateDTO   `json:"lunar"`
+	CanChi         CalendarCanChiDTO `json:"can_chi"`
+	ProjectionTime timeArgs          `json:"projection_time"`
+	Granularity    string            `json:"granularity"`
+	Source         string            `json:"source"`
 }
 
 type TransformLineDTO struct {
@@ -349,11 +383,17 @@ type TransformsPayload struct {
 }
 
 type TimelineRangeDTO struct {
-	Mode     string `json:"mode"`
-	FromAge  int    `json:"from_age,omitempty"`
-	ToAge    int    `json:"to_age,omitempty"`
-	FromYear int    `json:"from_year,omitempty"`
-	ToYear   int    `json:"to_year,omitempty"`
+	Mode      string `json:"mode"`
+	FromAge   int    `json:"from_age,omitempty"`
+	ToAge     int    `json:"to_age,omitempty"`
+	FromYear  int    `json:"from_year,omitempty"`
+	ToYear    int    `json:"to_year,omitempty"`
+	FromMonth int    `json:"from_month,omitempty"`
+	ToMonth   int    `json:"to_month,omitempty"`
+	FromDay   int    `json:"from_day,omitempty"`
+	ToDay     int    `json:"to_day,omitempty"`
+	FromHour  int    `json:"from_hour,omitempty"`
+	ToHour    int    `json:"to_hour,omitempty"`
 }
 
 type TimelineMajorCycleDTO struct {
@@ -368,6 +408,9 @@ type TimelineMajorCycleDTO struct {
 type TimelinePeriodDTO struct {
 	Kind       string                `json:"kind"`
 	Year       int                   `json:"year,omitempty"`
+	Month      int                   `json:"month,omitempty"`
+	Day        int                   `json:"day,omitempty"`
+	Hour       int                   `json:"hour,omitempty"`
 	Age        int                   `json:"age,omitempty"`
 	MajorCycle TimelineMajorCycleDTO `json:"major_cycle"`
 }
@@ -480,6 +523,7 @@ type AnalysisValidatePayload struct {
 	UnsupportedClaims    []ValidationIssueDTO `json:"unsupported_claims"`
 	LayerMixing          []ValidationIssueDTO `json:"layer_mixing"`
 	Overclaims           []ValidationIssueDTO `json:"overclaims"`
+	MissingSections      []string             `json:"missing_sections"`
 	SuggestedCorrections []string             `json:"suggested_corrections"`
 }
 
@@ -586,10 +630,16 @@ type chartArgs struct {
 }
 
 type timeArgs struct {
-	Year  int `json:"year"`
-	Month int `json:"month"`
-	Day   int `json:"day"`
-	Hour  int `json:"hour"`
+	Mode      string `json:"mode,omitempty"`
+	Calendar  string `json:"calendar,omitempty"`
+	Timezone  string `json:"timezone,omitempty"`
+	Relative  string `json:"relative,omitempty"`
+	Year      int    `json:"year"`
+	Month     int    `json:"month"`
+	Day       int    `json:"day"`
+	Hour      int    `json:"hour"`
+	Minute    int    `json:"minute,omitempty"`
+	LeapMonth bool   `json:"leap_month,omitempty"`
 }
 
 type timelineSearchArgs struct {
@@ -606,6 +656,12 @@ type timelineRangeArgs struct {
 	ToAge      int    `json:"to_age"`
 	FromYear   int    `json:"from_year"`
 	ToYear     int    `json:"to_year"`
+	FromMonth  int    `json:"from_month"`
+	ToMonth    int    `json:"to_month"`
+	FromDay    int    `json:"from_day"`
+	ToDay      int    `json:"to_day"`
+	FromHour   int    `json:"from_hour"`
+	ToHour     int    `json:"to_hour"`
 	AnchorYear int    `json:"anchor_year"`
 	Direction  string `json:"direction"`
 	Years      int    `json:"years"`
@@ -730,10 +786,31 @@ func (s *Server) Tools() []Tool {
 	timeSchema := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"year":  map[string]any{"type": "integer"},
-			"month": map[string]any{"type": "integer"},
-			"day":   map[string]any{"type": "integer"},
-			"hour":  map[string]any{"type": "integer"},
+			"mode":       map[string]any{"type": "string", "enum": []string{"current", "solar", "lunar", "engine_coord", "relative"}},
+			"calendar":   map[string]any{"type": "string", "enum": []string{"solar", "lunar", "engine_coord"}},
+			"timezone":   map[string]any{"type": "string"},
+			"relative":   map[string]any{"type": "string"},
+			"year":       map[string]any{"type": "integer"},
+			"month":      map[string]any{"type": "integer"},
+			"day":        map[string]any{"type": "integer"},
+			"hour":       map[string]any{"type": "integer"},
+			"minute":     map[string]any{"type": "integer"},
+			"leap_month": map[string]any{"type": "boolean"},
+		},
+	}
+	calendarResolveSchema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"mode":       map[string]any{"type": "string", "enum": []string{"current", "solar", "lunar", "engine_coord", "relative"}},
+			"calendar":   map[string]any{"type": "string", "enum": []string{"solar", "lunar", "engine_coord"}},
+			"timezone":   map[string]any{"type": "string"},
+			"relative":   map[string]any{"type": "string"},
+			"year":       map[string]any{"type": "integer"},
+			"month":      map[string]any{"type": "integer"},
+			"day":        map[string]any{"type": "integer"},
+			"hour":       map[string]any{"type": "integer"},
+			"minute":     map[string]any{"type": "integer"},
+			"leap_month": map[string]any{"type": "boolean"},
 		},
 	}
 	roleProps["time"] = timeSchema
@@ -749,6 +826,12 @@ func (s *Server) Tools() []Tool {
 			"to_age":      map[string]any{"type": "integer"},
 			"from_year":   map[string]any{"type": "integer"},
 			"to_year":     map[string]any{"type": "integer"},
+			"from_month":  map[string]any{"type": "integer"},
+			"to_month":    map[string]any{"type": "integer"},
+			"from_day":    map[string]any{"type": "integer"},
+			"to_day":      map[string]any{"type": "integer"},
+			"from_hour":   map[string]any{"type": "integer"},
+			"to_hour":     map[string]any{"type": "integer"},
 			"anchor_year": map[string]any{"type": "integer"},
 			"direction":   map[string]any{"type": "string", "enum": []string{"future", "past"}},
 			"years":       map[string]any{"type": "integer"},
@@ -804,7 +887,7 @@ func (s *Server) Tools() []Tool {
 	timelineSearchSchema := cloneSchema(birthSchema)
 	timelineProps := timelineSearchSchema["properties"].(map[string]any)
 	timelineProps["range"] = timelineRangeSchema
-	timelineProps["grain"] = map[string]any{"type": "string", "enum": []string{"major_cycle", "year"}}
+	timelineProps["grain"] = map[string]any{"type": "string", "enum": []string{"major_cycle", "year", "month", "day", "hour"}}
 	timelineProps["topic"] = map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -829,7 +912,7 @@ func (s *Server) Tools() []Tool {
 	readingSchema := cloneSchema(transformSchema)
 	readingSchema["properties"].(map[string]any)["question"] = map[string]any{"type": "string"}
 	readingSchema["properties"].(map[string]any)["topic"] = map[string]any{"type": "string", "enum": []string{"general", "personality", "career", "wealth", "relationship", "family", "health", "children", "property", "friends", "travel", "education", "timing", "custom"}}
-	readingSchema["properties"].(map[string]any)["mode"] = map[string]any{"type": "string", "enum": []string{"general_overview", "full_chart_reading", "palace_reading", "topic_reading", "timed_reading", "reverse_timing_search", "pattern_reading", "phi_hoa_reading", "follow_up", "challenge_or_correction"}}
+	readingSchema["properties"].(map[string]any)["mode"] = map[string]any{"type": "string", "enum": []string{"general_overview", "full_chart_reading", "palace_reading", "topic_reading", "timed_reading", "reverse_timing_search", "pattern_reading", "phi_hoa_reading", "knowledge_question", "follow_up", "challenge_or_correction"}}
 	readingSchema["properties"].(map[string]any)["method_profile"] = map[string]any{"type": "string", "enum": []string{"tam_hop_80_phi_tinh_20"}}
 	readingSchema["properties"].(map[string]any)["reuse_memory"] = map[string]any{"type": "boolean"}
 	validateSchema := cloneSchema(graphSchema)
@@ -876,10 +959,11 @@ func (s *Server) Tools() []Tool {
 		{Name: "entity.search", Description: "Search graph entities by Vietnamese or ASCII labels.", InputSchema: searchSchema},
 		{Name: "placement.explain", Description: "Return a concise explanation for a placement graph node.", InputSchema: nodeSchema},
 		{Name: "knowledge.search", Description: "Search local deterministic Tu Vi knowledge snippets.", InputSchema: knowledgeSchema},
+		{Name: "calendar.resolve", Description: "Resolve current, solar, lunar, or relative dates into deterministic lunar projection coordinates.", InputSchema: calendarResolveSchema},
 		{Name: "overview.get", Description: "Return deterministic whole-chart structural anchors.", InputSchema: birthSchema},
 		{Name: "palace_context.get", Description: "Return one palace with viewing-set, flank, harmony, marker, transform, and pattern context.", InputSchema: roleSchema},
-		{Name: "time_layers.get", Description: "Return the active Dai Van, Luu Nien, and Tieu Han stack for a year.", InputSchema: graphSchema},
-		{Name: "timeline.search", Description: "Reverse-search major-cycle or yearly periods matching structured timing criteria.", InputSchema: timelineSearchSchema},
+		{Name: "time_layers.get", Description: "Return active Dai Van, Luu Nien, Tieu Han, Luu Nguyet, and Nhat Han stack for a projection time.", InputSchema: graphSchema},
+		{Name: "timeline.search", Description: "Reverse-search major-cycle, yearly, monthly, daily, or hourly periods matching structured timing criteria.", InputSchema: timelineSearchSchema},
 		{Name: "transforms.get", Description: "Return layered Tu Hoa transform lines and relation to a selected topic.", InputSchema: transformSchema},
 		{Name: "reading_context.get", Description: "Return the deterministic context bundle needed for a disciplined reading.", InputSchema: readingSchema},
 		{Name: "analysis.validate", Description: "Validate a draft reading against method and evidence requirements.", InputSchema: validateSchema},
@@ -1024,6 +1108,8 @@ func (s *Server) CallTool(ctx context.Context, name string, args map[string]any)
 		return s.callPlacementExplain(args)
 	case "knowledge.search":
 		return s.callKnowledgeSearch(args)
+	case "calendar.resolve":
+		return s.callCalendarResolve(args)
 	case "overview.get":
 		return s.callOverviewGet(args)
 	case "palace_context.get":
@@ -1509,6 +1595,8 @@ func (s *Server) callTimeLayersGet(args map[string]any) (CallResult, error) {
 	}
 	var monthly *CyclePalaceDTO
 	var daily *CyclePalaceDTO
+	var hourly *CyclePalaceDTO
+	hourlyStatus := "unsupported"
 	evidence := []EvidenceDTO{
 		{EvidenceID: "time.major_cycle", Layer: "major_cycle", RoleID: roleID(canon.PalaceRole(dto.Cells[view.Cycles.Major.Palace].RoleID)), BranchID: branchID(view.Cycles.Major.Palace), Kind: "cycle"},
 		{EvidenceID: "time.annual", Layer: "annual", RoleID: annual.RoleID, BranchID: annual.BranchID, Kind: "cycle"},
@@ -1524,11 +1612,19 @@ func (s *Server) callTimeLayersGet(args map[string]any) (CallResult, error) {
 		daily = &dailyValue
 		evidence = append(evidence, EvidenceDTO{EvidenceID: "time.daily", Layer: "daily", RoleID: dailyValue.RoleID, BranchID: dailyValue.BranchID, Kind: "cycle"})
 	}
+	if t.Hour != 0 {
+		hourlyStatus = "unsupported: hourly projection layer is not implemented by the chart engine"
+	}
 	payload := TimeLayersPayload{
 		ID: dto.Center.BuildHash,
 		Time: TimeInfoDTO{
-			Year: t.Year,
-			Age:  age,
+			Year:         t.Year,
+			Month:        int(t.Month),
+			Day:          int(t.Day),
+			Hour:         int(t.Hour),
+			Age:          age,
+			Calendar:     "engine_coord",
+			HourlyStatus: hourlyStatus,
 			LunarYear: LunarYearDTO{
 				Stem:     lexicon.Vietnamese.Stem(yearStem),
 				Branch:   lexicon.Vietnamese.Branch(yearBranch),
@@ -1546,6 +1642,7 @@ func (s *Server) callTimeLayersGet(args map[string]any) (CallResult, error) {
 		Minor:    cyclePalaceDTO("tieu_han", dto, view.Cycles.Minor),
 		Monthly:  monthly,
 		Daily:    daily,
+		Hourly:   hourly,
 		Evidence: evidence,
 	}
 	return jsonResult(payload)
@@ -1616,11 +1713,17 @@ func timelineSearchPayload(dto board.DTO, result timeline.SearchResult, conv con
 		SearchID: result.SearchID,
 		Grain:    string(result.Grain),
 		Range: TimelineRangeDTO{
-			Mode:     string(result.Range.Mode),
-			FromAge:  result.Range.FromAge,
-			ToAge:    result.Range.ToAge,
-			FromYear: result.Range.FromYear,
-			ToYear:   result.Range.ToYear,
+			Mode:      string(result.Range.Mode),
+			FromAge:   result.Range.FromAge,
+			ToAge:     result.Range.ToAge,
+			FromYear:  result.Range.FromYear,
+			ToYear:    result.Range.ToYear,
+			FromMonth: result.Range.FromMonth,
+			ToMonth:   result.Range.ToMonth,
+			FromDay:   result.Range.FromDay,
+			ToDay:     result.Range.ToDay,
+			FromHour:  result.Range.FromHour,
+			ToHour:    result.Range.ToHour,
 		},
 		Topic:   timelinePalaceRef(dto, result.TopicRole, result.TopicBranch),
 		Matches: matches,
@@ -1630,9 +1733,12 @@ func timelineSearchPayload(dto board.DTO, result timeline.SearchResult, conv con
 
 func timelinePeriodDTO(dto board.DTO, period timeline.PeriodKey) TimelinePeriodDTO {
 	return TimelinePeriodDTO{
-		Kind: string(period.Kind),
-		Year: period.Year,
-		Age:  period.Age,
+		Kind:  string(period.Kind),
+		Year:  period.Year,
+		Month: period.Month,
+		Day:   period.Day,
+		Hour:  period.Hour,
+		Age:   period.Age,
 		MajorCycle: TimelineMajorCycleDTO{
 			FromAge:  period.MajorFromAge,
 			ToAge:    period.MajorToAge,
@@ -1861,6 +1967,34 @@ func (s *Server) callReadingContextGet(ctx context.Context, args map[string]any)
 		"than":             overview.CoreSets.Than,
 		"phuc_duc":         overview.CoreSets.Fortune,
 	}
+	rootPalaceContext := func(role string) (map[string]any, error) {
+		palaceArgs := cloneArgs(args)
+		palaceArgs["role"] = role
+		palaceArgs["include_phi_hoa"] = true
+		delete(palaceArgs, "branch")
+		delete(palaceArgs, "time")
+		result, err := s.callPalaceContextGet(palaceArgs)
+		if err != nil {
+			return nil, err
+		}
+		context := map[string]any{}
+		if err := decodeResultPayload(result, &context); err != nil {
+			return nil, err
+		}
+		return context, nil
+	}
+	selfContext, err := rootPalaceContext("self")
+	if err != nil {
+		return errorResult(err), nil
+	}
+	healthContext, err := rootPalaceContext("health")
+	if err != nil {
+		return errorResult(err), nil
+	}
+	rootContext["self_context"] = selfContext
+	rootContext["health_context"] = healthContext
+	rootContext["tat_ach"] = healthContext
+	rootContext["self"] = selfContext
 	natalPatterns := []PatternMatchDTO{}
 	if nc, dto, _, err := s.buildBoardWithArgs(args); err == nil {
 		if natalView, err := project.NatalView(nc, s.conv); err == nil {
@@ -2000,12 +2134,48 @@ func (s *Server) callAnalysisValidate(args map[string]any) (CallResult, error) {
 	}
 	draft := strings.TrimSpace(parsed.Draft)
 	lower := strings.ToLower(draft)
+	normalizedDraft := normalizeSearch(draft)
+	question := normalizeSearch(parsed.Question)
+	topic := strings.ToLower(strings.TrimSpace(rawTopicString(parsed.Topic)))
+	t, _ := timeCoordFromArgs(parsed, false)
+	mode := strings.ToLower(strings.TrimSpace(parsed.Mode))
+	if mode == "" {
+		mode = classifyReadingRequest(topic, t, parsed.Question)
+	}
+	hasText := func(tokens ...string) bool {
+		for _, token := range tokens {
+			if strings.Contains(normalizedDraft, normalizeSearch(token)) {
+				return true
+			}
+		}
+		return false
+	}
+	hasEvidence := func(tokens ...string) bool {
+		for _, token := range tokens {
+			if evidence[strings.TrimSpace(token)] {
+				return true
+			}
+		}
+		return false
+	}
+	missingSections := []string{}
+	addMissingSection := func(section string) {
+		for _, got := range missingSections {
+			if got == section {
+				return
+			}
+		}
+		missingSections = append(missingSections, section)
+	}
 	layerMixing := []ValidationIssueDTO{}
 	if strings.Contains(lower, "natal") && (strings.Contains(lower, "lưu niên") || strings.Contains(lower, "luu nien") || strings.Contains(lower, "annual")) {
 		layerMixing = append(layerMixing, ValidationIssueDTO{Text: draft, Problem: "Time-layer term described as natal."})
 	}
+	if hasText("nguyên cục lưu niên", "nguyen cuc luu nien", "nguyên cục lưu nguyệt", "nguyen cuc luu nguyet", "nguyên cục nhật hạn", "nguyen cuc nhat han") {
+		layerMixing = append(layerMixing, ValidationIssueDTO{Text: draft, Problem: "Temporary timing layer is merged into the natal/core label."})
+	}
 	overclaims := []ValidationIssueDTO{}
-	for _, token := range []string{"guarantee", "guarantees", "definitely", "certainly", "disaster", "fatal", "will happen"} {
+	for _, token := range []string{"guarantee", "guarantees", "definitely", "certainly", "disaster", "fatal", "will happen", "chắc chắn", "chac chan", "nhất định", "nhat dinh", "đảm bảo", "dam bao", "100%", "tai họa", "tai hoa"} {
 		if strings.Contains(lower, token) {
 			overclaims = append(overclaims, ValidationIssueDTO{Text: draft, Problem: "Absolute or fatalistic wording."})
 			break
@@ -2015,9 +2185,120 @@ func (s *Server) callAnalysisValidate(args map[string]any) (CallResult, error) {
 	if len(parsed.EvidenceRefs) == 0 && draft != "" {
 		unsupported = append(unsupported, ValidationIssueDTO{Claim: draft, Reason: "No evidence references were provided."})
 	}
+	for _, token := range []string{"tool", "mcp", "chart_id", "build_hash", "engine", "validation", "validate", "baseline", "bộ nhớ", "bo nho"} {
+		if strings.Contains(lower, token) {
+			unsupported = append(unsupported, ValidationIssueDTO{Claim: token, Reason: "Internal workflow or implementation detail leaked into draft."})
+			break
+		}
+	}
+
+	characterRequest := topic == "personality" || topic == "character" || topic == "health" || hasText("tính cách", "tinh cach", "nội tâm", "noi tam", "cảm xúc", "cam xuc")
+	if mode == "full_chart_reading" || characterRequest {
+		if !hasText("Mệnh", "Menh") {
+			addMissingSection("root.menh")
+		}
+		if !hasText("Tật Ách", "Tat Ach") {
+			addMissingSection("root.tat_ach")
+		}
+	}
+	if mode == "full_chart_reading" {
+		if !hasText("Thân", "Than") {
+			addMissingSection("root.than")
+		}
+		if !hasText("Phúc Đức", "Phuc Duc") {
+			addMissingSection("root.phuc")
+		}
+		if !hasText("Mệnh Tài Quan Di", "Menh Tai Quan Di", "Tài Quan Di", "Tai Quan Di") {
+			addMissingSection("root.menh_tai_quan_di")
+		}
+		if !hasText("12 cung", "mười hai cung", "muoi hai cung") && !hasEvidence("palaces.12") {
+			addMissingSection("palaces.12")
+		}
+		if !hasText("khuyến nghị", "khuyen nghi", "lời khuyên", "loi khuyen") {
+			addMissingSection("recommendation")
+		}
+	}
+	if mode == "palace_reading" || mode == "topic_reading" {
+		if !hasText("Mệnh", "Menh") && !hasText("Tật Ách", "Tat Ach") && !hasText("Thân", "Than") && !hasText("Phúc Đức", "Phuc Duc") && !hasEvidence("root.person_model") {
+			addMissingSection("root.person_model")
+		}
+		if !hasText("khuyến nghị", "khuyen nghi", "lời khuyên", "loi khuyen") {
+			addMissingSection("recommendation")
+		}
+	}
+	if mode == "palace_reading" {
+		if !hasText("cung tọa thủ", "cung toa thu", "cung được hỏi", "cung duoc hoi") && !hasEvidence("topic.target_palace") {
+			addMissingSection("topic.target_palace")
+		}
+		if !hasText("tam phương", "tam phuong") && !hasEvidence("topic.viewing_set") {
+			addMissingSection("topic.viewing_set")
+		}
+		if !hasText("đối cung", "doi cung") && !hasEvidence("topic.opposition") {
+			addMissingSection("topic.opposition")
+		}
+	}
+	if mode == "topic_reading" {
+		if !hasText("cung trọng tâm", "cung trong tam", "cung chính", "cung chinh", "primary", "phụ", "phu") && !hasEvidence("topic.mapping") {
+			addMissingSection("topic.mapping")
+		}
+		if !hasText("tam phương", "tam phuong", "đối cung", "doi cung") && !hasEvidence("topic.relations") {
+			addMissingSection("topic.relations")
+		}
+	}
+
+	timeRequested := mode == "timed_reading" || t.Year > 0 || strings.Contains(question, "nam") || strings.Contains(question, "thang") || strings.Contains(question, "hom nay") || strings.Contains(question, "today") || strings.Contains(question, "now")
+	if timeRequested {
+		if !hasText("Đại vận", "Dai van") && !hasEvidence("time.major_cycle") {
+			addMissingSection("time.major_cycle")
+		}
+		if !hasText("Lưu niên", "Luu nien") && !hasEvidence("time.annual") {
+			addMissingSection("time.annual")
+		}
+		if !hasText("Tiểu hạn", "Tieu han") && !hasEvidence("time.minor") {
+			addMissingSection("time.minor")
+		}
+	}
+	monthRequested := t.Month > 0 || strings.Contains(question, "thang") || strings.Contains(question, "luu nguyet") || strings.Contains(question, "this month")
+	if monthRequested && !hasText("Lưu Nguyệt", "Luu Nguyet") && !hasEvidence("time.monthly") {
+		addMissingSection("time.monthly")
+	}
+	dayRequested := t.Day > 0 || strings.Contains(question, "ngay") || strings.Contains(question, "hom nay") || strings.Contains(question, "today")
+	if dayRequested && !hasText("Nhật Hạn", "Nhat Han") && !hasEvidence("time.daily") {
+		addMissingSection("time.daily")
+	}
+	hourRequested := t.Hour > 0 || strings.Contains(question, "gio") || strings.Contains(question, "hour") || strings.Contains(question, "now")
+	if hourRequested && !hasText("lưu thời", "luu thoi", "thời hạn", "thoi han", "hourly", "không hỗ trợ", "khong ho tro", "unsupported") {
+		addMissingSection("time.hourly")
+	}
+	if (strings.Contains(question, "hom nay") || strings.Contains(question, "today") || strings.Contains(question, "now") || strings.Contains(question, "current")) && !hasEvidence("calendar.resolve") && !hasText("âm lịch", "am lich", "dương lịch", "duong lich") {
+		addMissingSection("time.calendar_resolution")
+	}
+
+	if mode == "pattern_reading" {
+		if !hasText("định nghĩa", "dinh nghia", "nghĩa là", "nghia la") && !hasEvidence("pattern.definition") {
+			addMissingSection("pattern.definition")
+		}
+		if !hasText("chứng cứ", "chung cu", "vì", "vi") && !hasEvidence("pattern.evidence") {
+			addMissingSection("pattern.evidence")
+		}
+		if !hasText("tác động", "tac dong", "biểu hiện", "bieu hien") && !hasEvidence("pattern.effect") {
+			addMissingSection("pattern.effect")
+		}
+		if !hasText("phá cách", "pha cach", "làm yếu", "lam yeu", "modifier", "điều chỉnh", "dieu chinh") && !hasEvidence("pattern.modifiers") {
+			addMissingSection("pattern.modifiers")
+		}
+	}
+	if mode == "phi_hoa_reading" {
+		if !hasText("nguồn", "nguon", "hóa", "hoa", "nhập cung", "nhap cung", "cơ chế", "co che") {
+			addMissingSection("phi_hoa.mechanism")
+		}
+	}
 	suggestions := []string{}
 	if len(missing) > 0 {
 		suggestions = append(suggestions, "Add evidence for required checks before finalizing.")
+	}
+	if len(missingSections) > 0 {
+		suggestions = append(suggestions, "Add the missing mode-required sections before finalizing.")
 	}
 	if len(layerMixing) > 0 {
 		suggestions = append(suggestions, "Separate natal structure from time activation labels.")
@@ -2026,7 +2307,7 @@ func (s *Server) callAnalysisValidate(args map[string]any) (CallResult, error) {
 		suggestions = append(suggestions, "Use probabilistic language and avoid deterministic claims.")
 	}
 	status := "pass"
-	if len(missing) > 0 || len(layerMixing) > 0 || len(overclaims) > 0 || len(unsupported) > 0 {
+	if len(missing) > 0 || len(missingSections) > 0 || len(layerMixing) > 0 || len(overclaims) > 0 || len(unsupported) > 0 {
 		status = "fail"
 	}
 	return jsonResult(AnalysisValidatePayload{
@@ -2035,6 +2316,7 @@ func (s *Server) callAnalysisValidate(args map[string]any) (CallResult, error) {
 		UnsupportedClaims:    unsupported,
 		LayerMixing:          layerMixing,
 		Overclaims:           overclaims,
+		MissingSections:      missingSections,
 		SuggestedCorrections: suggestions,
 	})
 }
@@ -2379,25 +2661,87 @@ func timeCoordFromArgs(args chartArgs, required bool) (project.TimeCoord, error)
 		}
 		return project.TimeCoord{}, nil
 	}
-	t := project.TimeCoord{Year: args.Time.Year}
+	return projectTimeCoordFromTimeArgs(*args.Time, required)
+}
+
+func projectTimeCoordFromTimeArgs(input timeArgs, required bool) (project.TimeCoord, error) {
+	mode := strings.ToLower(strings.TrimSpace(input.Mode))
+	calendarMode := strings.ToLower(strings.TrimSpace(input.Calendar))
+	if mode == "" {
+		mode = calendarMode
+	}
+	if mode == "" {
+		mode = "engine_coord"
+	}
+	if mode == "relative" {
+		relative := normalizeSearch(input.Relative)
+		if relative == "" || relative == "today" || relative == "hom nay" || relative == "now" || relative == "bay gio" || relative == "current" || relative == "this month" || relative == "thang nay" {
+			mode = "current"
+		}
+	}
+
+	if mode == "current" {
+		tz := strings.TrimSpace(input.Timezone)
+		if tz == "" {
+			tz = "Asia/Ho_Chi_Minh"
+		}
+		loc, err := time.LoadLocation(tz)
+		if err != nil {
+			return project.TimeCoord{}, fmt.Errorf("time.timezone %q is unknown", tz)
+		}
+		now := time.Now().In(loc)
+		lunar := calendar.SolarToLunar(now.Day(), int(now.Month()), now.Year())
+		input.Year = lunar.Year
+		input.Month = lunar.Month
+		input.Day = lunar.Day
+		input.Hour = now.Hour()
+		mode = "engine_coord"
+	}
+
+	if mode == "solar" {
+		if input.Year <= 0 {
+			return project.TimeCoord{}, fmt.Errorf("time.year is required for solar projection")
+		}
+		if input.Month != 0 || input.Day != 0 {
+			if input.Month == 0 || input.Day == 0 {
+				return project.TimeCoord{}, fmt.Errorf("time.month and time.day are both required for solar projection conversion")
+			}
+			if !validSolarDate(input.Day, input.Month, input.Year) {
+				return project.TimeCoord{}, fmt.Errorf("time solar date is invalid")
+			}
+			lunar := calendar.SolarToLunar(input.Day, input.Month, input.Year)
+			input.Year = lunar.Year
+			input.Month = lunar.Month
+			input.Day = lunar.Day
+		}
+		mode = "engine_coord"
+	}
+
+	if mode != "engine_coord" && mode != "lunar" {
+		return project.TimeCoord{}, fmt.Errorf("time.calendar must be solar, lunar, or engine_coord")
+	}
+	t := project.TimeCoord{Year: input.Year}
 	if required && t.Year <= 0 {
 		return project.TimeCoord{}, fmt.Errorf("time.year is required")
 	}
 	if t.Year < 0 {
 		return project.TimeCoord{}, fmt.Errorf("time.year must be positive")
 	}
-	if args.Time.Month < 0 || args.Time.Month > 12 {
+	if input.Month < 0 || input.Month > 12 {
 		return project.TimeCoord{}, fmt.Errorf("time.month must be between 1 and 12")
 	}
-	if args.Time.Day < 0 || args.Time.Day > 31 {
-		return project.TimeCoord{}, fmt.Errorf("time.day must be between 1 and 31")
+	if input.Day < 0 || input.Day > 30 {
+		return project.TimeCoord{}, fmt.Errorf("time.day must be between 1 and 30")
 	}
-	if args.Time.Hour < 0 || args.Time.Hour > 23 {
+	if input.Day > 0 && input.Month == 0 {
+		return project.TimeCoord{}, fmt.Errorf("time.day requires time.month")
+	}
+	if input.Hour < 0 || input.Hour > 23 {
 		return project.TimeCoord{}, fmt.Errorf("time.hour must be between 0 and 23")
 	}
-	t.Month = uint8(args.Time.Month)
-	t.Day = uint8(args.Time.Day)
-	t.Hour = uint8(args.Time.Hour)
+	t.Month = uint8(input.Month)
+	t.Day = uint8(input.Day)
+	t.Hour = uint8(input.Hour)
 	return t, nil
 }
 
@@ -2550,6 +2894,141 @@ func (s *Server) callKnowledgeSearch(args map[string]any) (CallResult, error) {
 		results = results[:limit]
 	}
 	return jsonResult(KnowledgeSearchPayload{Query: queryText, Results: results})
+}
+
+func (s *Server) callCalendarResolve(args map[string]any) (CallResult, error) {
+	parsed, err := decodeTimeArgs(args)
+	if err != nil {
+		return errorResult(err), nil
+	}
+	mode := strings.ToLower(strings.TrimSpace(parsed.Mode))
+	if mode == "" {
+		mode = strings.ToLower(strings.TrimSpace(parsed.Calendar))
+	}
+	if mode == "" {
+		mode = "solar"
+	}
+	tz := strings.TrimSpace(parsed.Timezone)
+	if tz == "" {
+		tz = "Asia/Ho_Chi_Minh"
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		return errorResult(fmt.Errorf("calendar.resolve: unknown timezone %q", tz)), nil
+	}
+
+	solarDay, solarMonth, solarYear := parsed.Day, parsed.Month, parsed.Year
+	hour, minute := parsed.Hour, parsed.Minute
+	lunar := calendar.LunarDate{Day: parsed.Day, Month: parsed.Month, Year: parsed.Year, Leap: parsed.LeapMonth}
+	source := mode
+	relative := normalizeSearch(parsed.Relative)
+	if mode == "relative" && (relative == "" || relative == "today" || relative == "hom nay" || relative == "now" || relative == "bay gio" || relative == "current") {
+		mode = "current"
+	}
+
+	switch mode {
+	case "current":
+		now := time.Now().In(loc)
+		solarDay, solarMonth, solarYear = now.Day(), int(now.Month()), now.Year()
+		hour, minute = now.Hour(), now.Minute()
+		lunar = calendar.SolarToLunar(solarDay, solarMonth, solarYear)
+	case "solar":
+		if !validSolarDate(solarDay, solarMonth, solarYear) {
+			return errorResult(fmt.Errorf("calendar.resolve: invalid solar date")), nil
+		}
+		if hour < 0 || hour > 23 {
+			return errorResult(fmt.Errorf("calendar.resolve: hour must be between 0 and 23")), nil
+		}
+		if minute < 0 || minute > 59 {
+			return errorResult(fmt.Errorf("calendar.resolve: minute must be between 0 and 59")), nil
+		}
+		lunar = calendar.SolarToLunar(solarDay, solarMonth, solarYear)
+	case "lunar", "engine_coord":
+		if lunar.Year <= 0 {
+			return errorResult(fmt.Errorf("calendar.resolve: lunar year must be positive")), nil
+		}
+		if lunar.Month < 1 || lunar.Month > 12 {
+			return errorResult(fmt.Errorf("calendar.resolve: lunar month must be between 1 and 12")), nil
+		}
+		if lunar.Day < 1 || lunar.Day > 30 {
+			return errorResult(fmt.Errorf("calendar.resolve: lunar day must be between 1 and 30")), nil
+		}
+		solarDay, solarMonth, solarYear = lunar.ToSolar()
+	default:
+		return errorResult(fmt.Errorf("calendar.resolve: mode must be current, solar, lunar, engine_coord, or relative")), nil
+	}
+
+	yearStem, yearBranch := calendar.YearStemBranch(lunar.Year)
+	hourBranch := calendar.HourBranch(hour)
+	projection := timeArgs{
+		Calendar:  "engine_coord",
+		Timezone:  tz,
+		Year:      lunar.Year,
+		Month:     lunar.Month,
+		Day:       lunar.Day,
+		Hour:      hour,
+		Minute:    minute,
+		LeapMonth: lunar.Leap,
+	}
+	payload := CalendarResolvePayload{
+		Solar: CalendarDateDTO{
+			Year:     solarYear,
+			Month:    solarMonth,
+			Day:      solarDay,
+			Hour:     hour,
+			Minute:   minute,
+			Timezone: tz,
+		},
+		Lunar: CalendarDateDTO{
+			Year:      lunar.Year,
+			Month:     lunar.Month,
+			Day:       lunar.Day,
+			Hour:      hour,
+			Minute:    minute,
+			Timezone:  tz,
+			LeapMonth: lunar.Leap,
+		},
+		CanChi: CalendarCanChiDTO{
+			Year:         lexicon.Vietnamese.Stem(yearStem) + " " + lexicon.Vietnamese.Branch(yearBranch),
+			YearStemID:   stemID(yearStem),
+			YearBranchID: branchID(yearBranch),
+			HourBranch:   lexicon.Vietnamese.Branch(hourBranch),
+			HourBranchID: branchID(hourBranch),
+		},
+		ProjectionTime: projection,
+		Granularity:    calendarGranularity(parsed, mode),
+		Source:         source,
+	}
+	return jsonResult(payload)
+}
+
+func decodeTimeArgs(args map[string]any) (timeArgs, error) {
+	data, err := json.Marshal(args)
+	if err != nil {
+		return timeArgs{}, err
+	}
+	var parsed timeArgs
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return timeArgs{}, err
+	}
+	return parsed, nil
+}
+
+func calendarGranularity(t timeArgs, mode string) string {
+	relative := normalizeSearch(t.Relative)
+	if strings.Contains(relative, "now") || strings.Contains(relative, "bay gio") || strings.Contains(relative, "gio nay") {
+		return "hour"
+	}
+	if mode == "current" || t.Day > 0 {
+		return "day"
+	}
+	if t.Month > 0 {
+		return "month"
+	}
+	if t.Year > 0 {
+		return "year"
+	}
+	return "none"
 }
 
 func (s *Server) callAnalysisGet(ctx context.Context, args map[string]any) (CallResult, error) {
@@ -2715,6 +3194,12 @@ func timelineSearchRequest(nc *chart.NatalChart, args timelineSearchArgs, conv c
 			ToAge:      args.Range.ToAge,
 			FromYear:   args.Range.FromYear,
 			ToYear:     args.Range.ToYear,
+			FromMonth:  args.Range.FromMonth,
+			ToMonth:    args.Range.ToMonth,
+			FromDay:    args.Range.FromDay,
+			ToDay:      args.Range.ToDay,
+			FromHour:   args.Range.FromHour,
+			ToHour:     args.Range.ToHour,
 			AnchorYear: args.Range.AnchorYear,
 			Direction:  args.Range.Direction,
 			Years:      args.Range.Years,
@@ -3443,6 +3928,9 @@ func classifyReadingRequest(topic string, t project.TimeCoord, question string) 
 			return "reverse_timing_search"
 		}
 	}
+	if questionRequestsKnowledgeMode(normalized) {
+		return "knowledge_question"
+	}
 	for _, token := range []string{"phi hoa", "tu hoa phi tinh", "hoa ky bay", "hoa loc bay", "cung nao phi"} {
 		if strings.Contains(normalized, token) {
 			return "phi_hoa_reading"
@@ -3464,10 +3952,34 @@ func classifyReadingRequest(topic string, t project.TimeCoord, question string) 
 	if t.Year > 0 {
 		return "timed_reading"
 	}
+	if questionMentionsPalace(normalized) {
+		return "palace_reading"
+	}
 	if topic != "" && topic != "general" {
 		return "topic_reading"
 	}
 	return "general_overview"
+}
+
+func questionRequestsKnowledgeMode(normalized string) bool {
+	for _, token := range []string{"la gi", "y nghia", "giai thich", "meaning", "what is", "how to interpret", "anh huong sao"} {
+		if strings.Contains(normalized, token) {
+			return true
+		}
+	}
+	return false
+}
+
+func questionMentionsPalace(normalized string) bool {
+	for _, token := range []string{
+		"cung menh", "cung phu mau", "cung phuc duc", "cung dien trach", "cung quan loc", "cung no boc", "cung thien di", "cung tat ach", "cung tai bach", "cung tu tuc", "cung phu the", "cung huynh de",
+		"self palace", "career palace", "wealth palace", "spouse palace", "health palace", "parents palace", "property palace", "friends palace", "travel palace", "children palace", "siblings palace", "fortune palace",
+	} {
+		if strings.Contains(normalized, token) {
+			return true
+		}
+	}
+	return false
 }
 
 func branchFromArgs(nc *chart.NatalChart, args chartArgs) (canon.Branch, error) {

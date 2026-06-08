@@ -1798,9 +1798,9 @@ func analysisPrompt(record store.ChartRecord, req analyzeQuery) string {
 	subject := record.Subject
 	birthHour := representativeHour(subject.HourBranch)
 	mode := analysisMode(req)
-	headings := analysisOutputHeadings(req.Entity, req.Time.Year, mode)
+	headings := analysisOutputHeadings(req.Entity, req.Time, mode)
 	timeRequest := "core_chart_only"
-	if req.Time.Year > 0 {
+	if req.Time.Year > 0 || questionRequestsTime(question) {
 		timeRequest = "timed"
 	}
 	return fmt.Sprintf(`User question:
@@ -1852,20 +1852,21 @@ MCP usage note:
 - For analysis memory tools such as tuvi_chart_analysis_get and tuvi_chart_analysis_update, use chart_id.
 
 Mandatory tool plan before answering:
-OpenCode tool names: use tuvi_chart_analysis_get for analysis.get, tuvi_chart_reading_context_get for reading_context.get, tuvi_chart_overview_get for overview.get, tuvi_chart_palace_context_get for palace_context.get, tuvi_chart_time_layers_get for time_layers.get, tuvi_chart_timeline_search for timeline.search, tuvi_chart_transforms_get for transforms.get, tuvi_chart_pattern_match for pattern.match, tuvi_chart_analysis_validate for analysis.validate, and tuvi_chart_analysis_update for analysis.update.
+OpenCode tool names: use tuvi_chart_analysis_get for analysis.get, tuvi_chart_reading_context_get for reading_context.get, tuvi_chart_overview_get for overview.get, tuvi_chart_palace_context_get for palace_context.get, tuvi_chart_calendar_resolve for calendar.resolve, tuvi_chart_time_layers_get for time_layers.get, tuvi_chart_timeline_search for timeline.search, tuvi_chart_transforms_get for transforms.get, tuvi_chart_pattern_match for pattern.match, tuvi_chart_analysis_validate for analysis.validate, and tuvi_chart_analysis_update for analysis.update.
 
 1. Re-anchor to chart_id and use analysis.get to inspect existing baseline/topic/time memory.
 2. Call reading_context.get with chart_id, birth arguments, question, topic, mode=%s, method_profile=tam_hop_80_phi_tinh_20, reuse_memory=true. Include the time argument only when time_request is timed.
 3. For full_chart_reading, synthesize from reading_context.full_chart_context.palaces. Do not manually run a 12-palace tool loop when that bundle is present.
 4. For palace_reading or important topic claims, call palace_context.get with include_phi_hoa=true for the selected role/branch. Read palace_stem_transforms.status and lines; do not implement Phi Hóa fallback logic yourself.
 5. For reverse_timing_search, call timeline.search and return ranked windows. Do not manually check one year at a time.
-6. For timed_reading, call time_layers.get and inspect Đại vận, Lưu niên/L. Thái Tuế, Tiểu hạn, lưu tinh/lưu cách when applicable.
-7. For Phi Hóa/Phi Tinh, call transforms.get or use palace_context.palace_stem_transforms, then explain mechanism line by line.
-8. For pattern/cách-cục, call pattern.match or use pattern bundles from reading_context/palace_context; use classification and relation_lens returned by the tool.
-9. Draft using evidence only. Label natal vs Đại vận/Lưu niên/Tiểu hạn/Phi Hóa clearly.
-10. Validate the draft with analysis.validate when the tool is available. Validator prompt:
+6. For relative/current timing such as hôm nay, tháng này, now, or current, call calendar.resolve first; pass calendar.resolve.projection_time to time_layers.get/view.get. Never guess lunar date conversion.
+7. For timed_reading, call time_layers.get with the smallest requested granularity: year includes Đại vận/Lưu niên/Tiểu hạn; month also requires Lưu Nguyệt; day/today also requires Nhật Hạn; hour requires hourly layer if supported or a clear unsupported-hourly statement.
+8. For Phi Hóa/Phi Tinh, call transforms.get or use palace_context.palace_stem_transforms, then explain mechanism line by line.
+9. For pattern/cách-cục, call pattern.match or use pattern bundles from reading_context/palace_context; use classification and relation_lens returned by the tool.
+10. Draft using evidence only. Label natal vs Đại vận/Lưu niên/Tiểu hạn/Lưu Nguyệt/Nhật Hạn/Phi Hóa clearly.
+11. Validate the draft with analysis.validate when the tool is available. Validator prompt:
 %s
-11. Persist useful final sections with analysis.update when available. Use baseline.*, palace.<role>.natal, pattern.<pattern_id>.natal, topic.<topic>.natal, time.<year>.<topic>, and phi_tinh.<year>.<topic> scopes as applicable.
+12. Persist useful final sections with analysis.update when available. Use baseline.*, palace.<role>.natal, pattern.<pattern_id>.natal, topic.<topic>.natal, time.<year>.<topic>, and phi_tinh.<year>.<topic> scopes as applicable.
 
 Return the user-facing answer only after the mode-specific coverage is satisfied.`, question, record.ID, req.Entity, req.Scope, req.Topic, mode, req.Time.Year, req.Time.Month, req.Time.Day, req.Time.Hour, timeRequest, int(subject.LunarDay), int(subject.LunarMonth), subject.Year, birthHour, subject.Male, subject.LeapMonth, analysis.ModeInstruction(mode), headings, mode, analysis.ValidatorPrompt)
 }
@@ -1879,6 +1880,9 @@ func analysisMode(req analyzeQuery) string {
 	if questionRequestsReverseTiming(question) {
 		return "reverse_timing_search"
 	}
+	if questionRequestsKnowledge(question) {
+		return "knowledge_question"
+	}
 	if strings.HasPrefix(entity, "phi_hoa:") || containsAny(question, []string{"phi hóa", "phi hoa", "tứ hóa phi tinh", "tu hoa phi tinh", "hóa kỵ bay", "hoa ky bay"}) {
 		return "phi_hoa_reading"
 	}
@@ -1891,7 +1895,13 @@ func analysisMode(req analyzeQuery) string {
 	if req.Time.Year > 0 {
 		return "timed_reading"
 	}
+	if questionRequestsTime(question) {
+		return "timed_reading"
+	}
 	if strings.HasPrefix(entity, "palace:") {
+		return "palace_reading"
+	}
+	if questionMentionsPalace(question) {
 		return "palace_reading"
 	}
 	if questionRequestsFullChart(question) {
@@ -1906,7 +1916,20 @@ func analysisMode(req analyzeQuery) string {
 func questionRequestsReverseTiming(question string) bool {
 	return containsAny(question, []string{
 		"khi nào", "khi nao", "bao giờ", "bao gio", "năm nào", "nam nao", "đại vận nào", "dai van nao",
-		"giai đoạn nào", "giai doan nao", "thời điểm", "thoi diem", "when", "which year", "which period",
+		"giai đoạn nào", "giai doan nao", "thời điểm", "thoi diem", "when", "which year", "which period", "which month", "which day",
+	})
+}
+
+func questionRequestsKnowledge(question string) bool {
+	return containsAny(question, []string{
+		"là gì", "la gi", "ý nghĩa", "y nghia", "giải thích", "giai thich", "meaning", "what is", "how to interpret", "ảnh hưởng sao", "anh huong sao",
+	})
+}
+
+func questionMentionsPalace(question string) bool {
+	return containsAny(question, []string{
+		"cung mệnh", "cung menh", "cung phụ mẫu", "cung phu mau", "cung phúc đức", "cung phuc duc", "cung điền trạch", "cung dien trach", "cung quan lộc", "cung quan loc", "cung nô bộc", "cung no boc", "cung thiên di", "cung thien di", "cung tật ách", "cung tat ach", "cung tài bạch", "cung tai bach", "cung tử tức", "cung tu tuc", "cung phu thê", "cung phu the", "cung huynh đệ", "cung huynh de",
+		"self palace", "career palace", "wealth palace", "spouse palace", "health palace", "parents palace", "property palace", "friends palace", "travel palace", "children palace", "siblings palace", "fortune palace",
 	})
 }
 
@@ -1926,10 +1949,25 @@ func containsAny(haystack string, needles []string) bool {
 	return false
 }
 
-func analysisOutputHeadings(entity string, year int, mode string) string {
+func analysisOutputHeadings(entity string, t project.TimeCoord, mode string) string {
+	year := t.Year
 	yearLabel := strconv.Itoa(year)
 	if year <= 0 {
 		yearLabel = "nguyên cục"
+	}
+	timeHeadingLabel := "năm " + yearLabel
+	if year <= 0 {
+		timeHeadingLabel = "thời điểm được hỏi"
+	}
+	timedLayerLabel := "Đại vận, Lưu niên và Tiểu hạn"
+	if t.Month != 0 {
+		timedLayerLabel = "Đại vận, Lưu niên, Tiểu hạn và Lưu Nguyệt"
+	}
+	if t.Day != 0 {
+		timedLayerLabel = "Đại vận, Lưu niên, Tiểu hạn, Lưu Nguyệt và Nhật Hạn"
+	}
+	if t.Hour != 0 {
+		timedLayerLabel += " (kèm kiểm tra lớp giờ nếu được hỗ trợ)"
 	}
 	if mode == "reverse_timing_search" {
 		return strings.Join([]string{
@@ -2015,11 +2053,11 @@ func analysisOutputHeadings(entity string, year int, mode string) string {
 	}
 	if mode == "timed_reading" {
 		return strings.Join([]string{
-			"## 1. Nhận định thẳng cho năm " + yearLabel,
+			"## 1. Nhận định thẳng cho " + timeHeadingLabel,
 			"## 2. Nền nguyên cục của chủ đề",
 			"## 3. Đại vận hiện tại",
-			"## 4. Lưu niên và L. Thái Tuế năm " + yearLabel,
-			"## 5. Tiểu hạn, lưu tinh và cơ chế Phi Hóa",
+			"## 4. Lưu niên và L. Thái Tuế " + timeHeadingLabel,
+			"## 5. " + timedLayerLabel + ", lưu tinh và cơ chế Phi Hóa",
 			"## 6. Khuyến nghị thực tế",
 			"## 7. Kết luận cuối",
 		}, "\n")
@@ -2038,7 +2076,7 @@ func analysisOutputHeadings(entity string, year int, mode string) string {
 		"## 1. Nhận định thẳng",
 		"## 2. Cấu trúc gốc và cách cục",
 		"## 3. Luận 12 cung nguyên cục: Tam phương, cách cục và Tứ Hóa",
-		"## 4. Vận hạn: Đại vận, Tiểu hạn và Lưu niên " + yearLabel,
+		"## 4. Vận hạn: " + timedLayerLabel + " " + yearLabel,
 		"### 4.1 Đại vận hiện tại",
 		"### 4.2 Tiểu hạn: trọng tâm sự kiện",
 		"### 4.3 Lưu niên: kết quả và chủ đề năm " + yearLabel,
@@ -2337,13 +2375,17 @@ func inferTopic(question string, entity string) string {
 
 func questionRequestsTime(question string) bool {
 	lower := strings.ToLower(strings.TrimSpace(question))
+	if questionExcludesTime(lower) && !questionHasExplicitTimeReference(lower) {
+		return false
+	}
 	if regexp.MustCompile(`\b(19\d{2}|20\d{2}|21\d{2})\b`).MatchString(lower) {
 		return true
 	}
 	for _, key := range []string{
 		"năm nay", "nam nay", "năm sau", "nam sau", "năm tới", "nam toi", "năm hiện tại", "nam hien tai",
-		"tháng", "thang", "hạn", "han", "vận", "van", "đại vận", "dai van", "tiểu hạn", "tieu han",
-		"lưu niên", "luu nien", "lưu nguyệt", "luu nguyet", "lưu tinh", "luu tinh", "l.",
+		"tháng", "thang", "tháng này", "thang nay", "this month", "hạn", "han", "vận", "van", "đại vận", "dai van", "tiểu hạn", "tieu han",
+		"ngày", "ngay", "hôm nay", "hom nay", "today", "hiện tại", "hien tai", "now", "current", "giờ", "gio", "hour",
+		"lưu niên", "luu nien", "lưu nguyệt", "luu nguyet", "nhật hạn", "nhat han", "lưu nhật", "luu nhat", "lưu thời", "luu thoi", "lưu tinh", "luu tinh", "l.",
 		"khi nào", "khi nao", "thời điểm", "thoi diem", "bao giờ", "bao gio", "timing", "when", "this year", "next year",
 	} {
 		if strings.Contains(lower, key) {
@@ -2351,6 +2393,33 @@ func questionRequestsTime(question string) bool {
 		}
 	}
 	return false
+}
+
+func questionExcludesTime(question string) bool {
+	return containsAny(question, []string{
+		"không luận đại vận", "khong luan dai van",
+		"không luận tiểu hạn", "khong luan tieu han",
+		"không luận lưu niên", "khong luan luu nien",
+		"không luận lưu nguyệt", "khong luan luu nguyet",
+		"không luận nhật hạn", "khong luan nhat han",
+		"không luận lưu tinh", "khong luan luu tinh",
+		"không luận vận hạn", "khong luan van han",
+		"không dùng đại vận", "khong dung dai van",
+		"không dùng lưu niên", "khong dung luu nien",
+		"không đưa đại vận", "khong dua dai van",
+		"không đưa lưu niên", "khong dua luu nien",
+	})
+}
+
+func questionHasExplicitTimeReference(question string) bool {
+	if regexp.MustCompile(`\b(19\d{2}|20\d{2}|21\d{2})\b`).MatchString(question) {
+		return true
+	}
+	return containsAny(question, []string{
+		"năm nay", "nam nay", "năm sau", "nam sau", "năm tới", "nam toi", "năm hiện tại", "nam hien tai",
+		"tháng này", "thang nay", "this month", "hôm nay", "hom nay", "today", "now", "current",
+		"ngày ", "ngay ", "tháng ", "thang ",
+	})
 }
 
 func normalizePathToken(raw string) string {

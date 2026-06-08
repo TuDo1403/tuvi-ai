@@ -65,7 +65,17 @@ func NormalizeRange(nc *chart.NatalChart, r Range, nowYear int) (Range, error) {
 		default:
 			return Range{}, fmt.Errorf("timeline: unknown relative direction %q", r.Direction)
 		}
-		return NormalizeRange(nc, Range{Mode: RangeYear, FromYear: r.FromYear, ToYear: r.ToYear}, nowYear)
+		return NormalizeRange(nc, Range{
+			Mode:      RangeYear,
+			FromYear:  r.FromYear,
+			ToYear:    r.ToYear,
+			FromMonth: r.FromMonth,
+			ToMonth:   r.ToMonth,
+			FromDay:   r.FromDay,
+			ToDay:     r.ToDay,
+			FromHour:  r.FromHour,
+			ToHour:    r.ToHour,
+		}, nowYear)
 	case RangeLifetime:
 		r.FromAge = 1
 		r.ToAge = 120

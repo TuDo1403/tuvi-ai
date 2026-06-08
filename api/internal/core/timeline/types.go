@@ -15,6 +15,9 @@ type Grain string
 const (
 	GrainMajorCycle Grain = "major_cycle"
 	GrainYear       Grain = "year"
+	GrainMonth      Grain = "month"
+	GrainDay        Grain = "day"
+	GrainHour       Grain = "hour"
 )
 
 type RangeMode string
@@ -32,6 +35,12 @@ type Range struct {
 	ToAge      int
 	FromYear   int
 	ToYear     int
+	FromMonth  int
+	ToMonth    int
+	FromDay    int
+	ToDay      int
+	FromHour   int
+	ToHour     int
 	AnchorYear int
 	Direction  string
 	Years      int
@@ -80,8 +89,11 @@ const (
 type Cycle string
 
 const (
-	CycleMajor  Cycle = "major_cycle"
-	CycleAnnual Cycle = "annual"
+	CycleMajor   Cycle = "major_cycle"
+	CycleAnnual  Cycle = "annual"
+	CycleMinor   Cycle = "minor_cycle"
+	CycleMonthly Cycle = "monthly"
+	CycleDaily   Cycle = "daily"
 )
 
 type ComboMode string
@@ -164,9 +176,12 @@ const (
 )
 
 type PeriodKey struct {
-	Kind Grain
-	Year int
-	Age  int
+	Kind  Grain
+	Year  int
+	Month int
+	Day   int
+	Hour  int
+	Age   int
 
 	MajorFromAge int
 	MajorToAge   int

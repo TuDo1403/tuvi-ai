@@ -169,6 +169,55 @@ func TestSearchMajorCycleGrainReturnsOneMatchPerOverlappingCycle(t *testing.T) {
 	}
 }
 
+func TestSearchLowerGrainsIncludeMonthlyAndDailyCycles(t *testing.T) {
+	nc, conv := testNatalChart(t)
+
+	monthResult, err := Search(SearchRequest{
+		Chart:      nc,
+		Convention: conv,
+		Range:      Range{Mode: RangeYear, FromYear: 2026, ToYear: 2026, FromMonth: 4, ToMonth: 4},
+		Grain:      GrainMonth,
+		Topic:      Topic{Role: canon.RoleCareer},
+		Query: Query{Should: []Criterion{{
+			ID:     "monthly_cycle_anywhere",
+			Kind:   CriterionCycle,
+			Cycle:  CycleMonthly,
+			Where:  Selector{Relations: []Relation{RelationAny}},
+			Weight: 5,
+		}}, MinimumShouldMatch: 1},
+		Return: ReturnOptions{Limit: 5, IncludeEvidence: true},
+	})
+	require.NoError(t, err)
+	require.Len(t, monthResult.Matches, 1)
+	require.Equal(t, GrainMonth, monthResult.Matches[0].Period.Kind)
+	require.Equal(t, 2026, monthResult.Matches[0].Period.Year)
+	require.Equal(t, 4, monthResult.Matches[0].Period.Month)
+	require.Equal(t, CycleMonthly, monthResult.Matches[0].Evidence[0].Cycle)
+
+	dayResult, err := Search(SearchRequest{
+		Chart:      nc,
+		Convention: conv,
+		Range:      Range{Mode: RangeYear, FromYear: 2026, ToYear: 2026, FromMonth: 4, ToMonth: 4, FromDay: 10, ToDay: 10},
+		Grain:      GrainDay,
+		Topic:      Topic{Role: canon.RoleCareer},
+		Query: Query{Should: []Criterion{{
+			ID:     "daily_cycle_anywhere",
+			Kind:   CriterionCycle,
+			Cycle:  CycleDaily,
+			Where:  Selector{Relations: []Relation{RelationAny}},
+			Weight: 5,
+		}}, MinimumShouldMatch: 1},
+		Return: ReturnOptions{Limit: 5, IncludeEvidence: true},
+	})
+	require.NoError(t, err)
+	require.Len(t, dayResult.Matches, 1)
+	require.Equal(t, GrainDay, dayResult.Matches[0].Period.Kind)
+	require.Equal(t, 2026, dayResult.Matches[0].Period.Year)
+	require.Equal(t, 4, dayResult.Matches[0].Period.Month)
+	require.Equal(t, 10, dayResult.Matches[0].Period.Day)
+	require.Equal(t, CycleDaily, dayResult.Matches[0].Evidence[0].Cycle)
+}
+
 func TestSearchRejectsUnsupportedGrainAndInvalidRange(t *testing.T) {
 	nc, conv := testNatalChart(t)
 
@@ -184,7 +233,7 @@ func TestSearchRejectsUnsupportedGrainAndInvalidRange(t *testing.T) {
 		Chart:      nc,
 		Convention: conv,
 		Range:      Range{Mode: RangeAge, FromAge: 20, ToAge: 30},
-		Grain:      Grain("month"),
+		Grain:      Grain("minute"),
 	})
 	require.ErrorContains(t, err, "unsupported grain")
 }

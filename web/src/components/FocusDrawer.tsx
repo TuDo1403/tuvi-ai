@@ -624,8 +624,8 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     const title = isPalace && activeCell ? `Luận giải cung ${activeCell.role}` : "Luận giải toàn lá số";
     const entity = isPalace && activeCell ? `palace:${roleSlug(activeCell.role_id)}` : "chart";
     const question = isPalace && activeCell
-      ? `Luận giải cung ${activeCell.role} tổng quát theo nguyên cục. Không luận Đại vận, Tiểu hạn, Lưu niên hoặc lưu tinh nếu câu hỏi không nêu thời gian.`
-      : "Luận giải toàn lá số tổng quát theo nguyên cục. Không gắn vào cung đang chọn và không luận Đại vận, Tiểu hạn, Lưu niên hoặc lưu tinh nếu câu hỏi không nêu thời gian.";
+      ? `Luận giải cung ${activeCell.role} tổng quát theo nguyên cục, chỉ dùng cấu trúc gốc của lá số.`
+      : "Luận giải toàn lá số tổng quát theo nguyên cục, chỉ dùng cấu trúc gốc của lá số và không gắn vào cung đang chọn.";
     const subtitle = isPalace && activeCell ? `${activeCell.role} · Nguyên cục` : "Toàn lá số · Nguyên cục";
 
     if (isPalace && !hasPersistedChartSummary) {

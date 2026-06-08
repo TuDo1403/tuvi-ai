@@ -105,6 +105,44 @@ func TestAfterSeqPrefersLastEventIDHeader(t *testing.T) {
 	require.Equal(t, int64(9), afterSeqFromRequest(req))
 }
 
+func TestPalaceButtonPromptDoesNotForceTimedMode(t *testing.T) {
+	req := analyzeQueryFromRunRequest(analysisRunRequest{
+		Scope:    "reading",
+		Entity:   "palace:spouse",
+		Question: "Luận giải cung Phu Thê tổng quát theo nguyên cục. Không luận Đại vận, Tiểu hạn, Lưu niên hoặc lưu tinh nếu câu hỏi không nêu thời gian.",
+		Topic:    "relationship",
+		Time: struct {
+			Year  int `json:"year"`
+			Month int `json:"month"`
+			Day   int `json:"day"`
+			Hour  int `json:"hour"`
+		}{Year: 2026, Month: 4},
+	})
+
+	require.Equal(t, project.TimeCoord{}, req.Time)
+	require.Equal(t, "palace_reading", analysisMode(req))
+	require.False(t, questionRequestsTime(req.Question))
+}
+
+func TestExplicitPalaceTimingStillUsesTimedMode(t *testing.T) {
+	req := analyzeQueryFromRunRequest(analysisRunRequest{
+		Scope:    "reading",
+		Entity:   "palace:spouse",
+		Question: "Luận cung Phu Thê trong năm 2026 và tháng 4 âm lịch.",
+		Topic:    "relationship",
+		Time: struct {
+			Year  int `json:"year"`
+			Month int `json:"month"`
+			Day   int `json:"day"`
+			Hour  int `json:"hour"`
+		}{Year: 2026, Month: 4},
+	})
+
+	require.Equal(t, project.TimeCoord{Year: 2026, Month: 4}, req.Time)
+	require.Equal(t, "timed_reading", analysisMode(req))
+	require.True(t, questionRequestsTime(req.Question))
+}
+
 func TestPatternMarkdownUsesPrintableRelationKey(t *testing.T) {
 	var dto board.DTO
 	dto.Cells[canon.BranchTy] = board.CellDTO{Role: "Mệnh", Branch: "Tý"}

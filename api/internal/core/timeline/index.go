@@ -13,11 +13,104 @@ func buildIndex(req SearchRequest, normalized Range, topicBranch canon.Branch) (
 	switch req.Grain {
 	case GrainYear:
 		return buildYearIndex(req, normalized, topicBranch)
+	case GrainMonth:
+		return buildMonthIndex(req, normalized, topicBranch)
+	case GrainDay:
+		return buildDayIndex(req, normalized, topicBranch)
+	case GrainHour:
+		return buildHourIndex(req, normalized, topicBranch)
 	case GrainMajorCycle:
 		return buildMajorCycleIndex(req, normalized, topicBranch)
 	default:
 		return nil, fmt.Errorf("timeline: unsupported grain %q", req.Grain)
 	}
+}
+
+func buildMonthIndex(req SearchRequest, normalized Range, topicBranch canon.Branch) ([]IndexedPeriod, error) {
+	fromMonth, toMonth, err := monthBounds(normalized)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]IndexedPeriod, 0, (normalized.ToYear-normalized.FromYear+1)*12)
+	for year := normalized.FromYear; year <= normalized.ToYear; year++ {
+		for month := fromMonth; month <= toMonth; month++ {
+			view, err := project.Project(req.Chart, project.TimeCoord{Year: year, Month: uint8(month)}, req.Convention)
+			if err != nil {
+				return nil, err
+			}
+			period := periodKeyForTime(req, view, year, month, 0, 0, GrainMonth)
+			indexed := newIndexedPeriod(period)
+			addCycleFacts(req, &indexed, view, topicBranch, true)
+			addPlacementFacts(req, &indexed, view, topicBranch)
+			addTransformFacts(req, &indexed, view, topicBranch)
+			out = append(out, indexed)
+		}
+	}
+	return out, nil
+}
+
+func buildDayIndex(req SearchRequest, normalized Range, topicBranch canon.Branch) ([]IndexedPeriod, error) {
+	fromMonth, toMonth, err := monthBounds(normalized)
+	if err != nil {
+		return nil, err
+	}
+	fromDay, toDay, err := dayBounds(normalized)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]IndexedPeriod, 0, (normalized.ToYear-normalized.FromYear+1)*12*30)
+	for year := normalized.FromYear; year <= normalized.ToYear; year++ {
+		for month := fromMonth; month <= toMonth; month++ {
+			for day := fromDay; day <= toDay; day++ {
+				view, err := project.Project(req.Chart, project.TimeCoord{Year: year, Month: uint8(month), Day: uint8(day)}, req.Convention)
+				if err != nil {
+					return nil, err
+				}
+				period := periodKeyForTime(req, view, year, month, day, 0, GrainDay)
+				indexed := newIndexedPeriod(period)
+				addCycleFacts(req, &indexed, view, topicBranch, true)
+				addPlacementFacts(req, &indexed, view, topicBranch)
+				addTransformFacts(req, &indexed, view, topicBranch)
+				out = append(out, indexed)
+			}
+		}
+	}
+	return out, nil
+}
+
+func buildHourIndex(req SearchRequest, normalized Range, topicBranch canon.Branch) ([]IndexedPeriod, error) {
+	fromMonth, toMonth, err := monthBounds(normalized)
+	if err != nil {
+		return nil, err
+	}
+	fromDay, toDay, err := dayBounds(normalized)
+	if err != nil {
+		return nil, err
+	}
+	fromHour, toHour, err := hourBounds(normalized)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]IndexedPeriod, 0, (normalized.ToYear-normalized.FromYear+1)*12*30*24)
+	for year := normalized.FromYear; year <= normalized.ToYear; year++ {
+		for month := fromMonth; month <= toMonth; month++ {
+			for day := fromDay; day <= toDay; day++ {
+				for hour := fromHour; hour <= toHour; hour++ {
+					view, err := project.Project(req.Chart, project.TimeCoord{Year: year, Month: uint8(month), Day: uint8(day), Hour: uint8(hour)}, req.Convention)
+					if err != nil {
+						return nil, err
+					}
+					period := periodKeyForTime(req, view, year, month, day, hour, GrainHour)
+					indexed := newIndexedPeriod(period)
+					addCycleFacts(req, &indexed, view, topicBranch, true)
+					addPlacementFacts(req, &indexed, view, topicBranch)
+					addTransformFacts(req, &indexed, view, topicBranch)
+					out = append(out, indexed)
+				}
+			}
+		}
+	}
+	return out, nil
 }
 
 func buildYearIndex(req SearchRequest, normalized Range, topicBranch canon.Branch) ([]IndexedPeriod, error) {
@@ -78,12 +171,19 @@ func buildMajorCycleIndex(req SearchRequest, normalized Range, topicBranch canon
 }
 
 func periodKeyForYear(req SearchRequest, view project.ChartView, year int) PeriodKey {
+	return periodKeyForTime(req, view, year, 0, 0, 0, GrainYear)
+}
+
+func periodKeyForTime(req SearchRequest, view project.ChartView, year int, month int, day int, hour int, kind Grain) PeriodKey {
 	age := year - req.Chart.Subject.Year + 1
 	majorBranch := view.Cycles.Major.Palace
 	majorStart := int(req.Chart.Seats[majorBranch].MajorStartAge)
 	return PeriodKey{
-		Kind:         GrainYear,
+		Kind:         kind,
 		Year:         year,
+		Month:        month,
+		Day:          day,
+		Hour:         hour,
 		Age:          age,
 		MajorFromAge: majorStart,
 		MajorToAge:   majorStart + 9,
@@ -134,6 +234,19 @@ func addCycleFacts(req SearchRequest, indexed *IndexedPeriod, view project.Chart
 	if !includeAnnual {
 		return
 	}
+	minor := view.Cycles.Minor
+	minorRole := req.Chart.Seats[minor.Palace].Role
+	addFact(indexed, Fact{
+		ID:              fmt.Sprintf("ev_%s_cycle_minor_%d", periodID(indexed.Key), indexed.Key.Year),
+		Kind:            FactCycle,
+		Period:          indexed.Key,
+		Cycle:           CycleMinor,
+		Layer:           canon.LayerMinorCycle,
+		Role:            minorRole,
+		Branch:          minor.Palace,
+		RelationToTopic: relationBetween(topicBranch, minor.Palace),
+		Strength:        relationStrength(relationBetween(topicBranch, minor.Palace)),
+	})
 	annual := view.Cycles.Annual
 	annualRole := req.Chart.Seats[annual.Palace].Role
 	addFact(indexed, Fact{
@@ -147,6 +260,36 @@ func addCycleFacts(req SearchRequest, indexed *IndexedPeriod, view project.Chart
 		RelationToTopic: relationBetween(topicBranch, annual.Palace),
 		Strength:        relationStrength(relationBetween(topicBranch, annual.Palace)),
 	})
+	if view.Time.Month != 0 {
+		monthly := view.Cycles.Monthly
+		monthlyRole := req.Chart.Seats[monthly.Palace].Role
+		addFact(indexed, Fact{
+			ID:              fmt.Sprintf("ev_%s_cycle_monthly_%d_%02d", periodID(indexed.Key), indexed.Key.Year, indexed.Key.Month),
+			Kind:            FactCycle,
+			Period:          indexed.Key,
+			Cycle:           CycleMonthly,
+			Layer:           canon.LayerMonthly,
+			Role:            monthlyRole,
+			Branch:          monthly.Palace,
+			RelationToTopic: relationBetween(topicBranch, monthly.Palace),
+			Strength:        relationStrength(relationBetween(topicBranch, monthly.Palace)),
+		})
+	}
+	if view.Time.Day != 0 {
+		daily := view.Cycles.Daily
+		dailyRole := req.Chart.Seats[daily.Palace].Role
+		addFact(indexed, Fact{
+			ID:              fmt.Sprintf("ev_%s_cycle_daily_%d_%02d_%02d", periodID(indexed.Key), indexed.Key.Year, indexed.Key.Month, indexed.Key.Day),
+			Kind:            FactCycle,
+			Period:          indexed.Key,
+			Cycle:           CycleDaily,
+			Layer:           canon.LayerDaily,
+			Role:            dailyRole,
+			Branch:          daily.Palace,
+			RelationToTopic: relationBetween(topicBranch, daily.Palace),
+			Strength:        relationStrength(relationBetween(topicBranch, daily.Palace)),
+		})
+	}
 }
 
 func addPlacementFacts(req SearchRequest, indexed *IndexedPeriod, view project.ChartView, topicBranch canon.Branch) {
@@ -227,9 +370,57 @@ func periodID(period PeriodKey) string {
 	switch period.Kind {
 	case GrainMajorCycle:
 		return fmt.Sprintf("major_%d_%d", period.MajorFromAge, period.MajorToAge)
+	case GrainMonth:
+		return fmt.Sprintf("month_%d_%02d", period.Year, period.Month)
+	case GrainDay:
+		return fmt.Sprintf("day_%d_%02d_%02d", period.Year, period.Month, period.Day)
+	case GrainHour:
+		return fmt.Sprintf("hour_%d_%02d_%02d_%02d", period.Year, period.Month, period.Day, period.Hour)
 	default:
 		return fmt.Sprintf("year_%d", period.Year)
 	}
+}
+
+func monthBounds(r Range) (int, int, error) {
+	from, to := r.FromMonth, r.ToMonth
+	if from == 0 {
+		from = 1
+	}
+	if to == 0 {
+		to = 12
+	}
+	if from < 1 || from > 12 || to < 1 || to > 12 || from > to {
+		return 0, 0, fmt.Errorf("timeline: month range must be within 1..12 and from_month <= to_month")
+	}
+	return from, to, nil
+}
+
+func dayBounds(r Range) (int, int, error) {
+	from, to := r.FromDay, r.ToDay
+	if from == 0 {
+		from = 1
+	}
+	if to == 0 {
+		to = 30
+	}
+	if from < 1 || from > 30 || to < 1 || to > 30 || from > to {
+		return 0, 0, fmt.Errorf("timeline: day range must be within 1..30 and from_day <= to_day")
+	}
+	return from, to, nil
+}
+
+func hourBounds(r Range) (int, int, error) {
+	from, to := r.FromHour, r.ToHour
+	if to == 0 && from == 0 {
+		return 0, 23, nil
+	}
+	if to == 0 {
+		to = from
+	}
+	if from < 0 || from > 23 || to < 0 || to > 23 || from > to {
+		return 0, 0, fmt.Errorf("timeline: hour range must be within 0..23 and from_hour <= to_hour")
+	}
+	return from, to, nil
 }
 
 func SourceLayerID(layer canon.SourceLayer) string {
