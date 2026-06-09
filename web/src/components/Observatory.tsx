@@ -8,13 +8,13 @@ import { SAMPLE_BOARD, SAMPLE_CHART_ID } from "@/lib/sample";
 import { useChartStore } from "@/store/chart";
 import type { BirthInput, BoardDTO, CellDTO, StarDTO } from "@/lib/types";
 import { Rail } from "./Rail";
-import { Board } from "./Board";
-import { AspectOverlay } from "./AspectOverlay";
-import { Markers } from "./Markers";
-import { PhiHoaOverlay } from "./PhiHoaOverlay";
-import { GraphView } from "./GraphView";
+import { Board } from "./chart/Board";
+import { AspectOverlay } from "./chart/AspectOverlay";
+import { Markers } from "./chart/Markers";
+import { PhiHoaOverlay } from "./chart/PhiHoaOverlay";
+import { GraphView } from "./chart/GraphView";
 import { FocusDrawer, type SelectedStarContext } from "./FocusDrawer";
-import { Scrubber } from "./Scrubber";
+import { Scrubber } from "./chart/Scrubber";
 
 // Derive the current board with cycles overlay from live API
 async function fetchView(id: string, year: number, month: number): Promise<BoardDTO | null> {

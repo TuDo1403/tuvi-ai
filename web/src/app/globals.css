@@ -3142,3 +3142,6 @@ body {
 .sidenav-item { display: block; padding: 10px 12px; border-radius: var(--radius-sm); color: var(--text-muted); text-decoration: none; }
 .sidenav-item.on { color: var(--accent); background: var(--surface); }
 .credit-badge { color: var(--accent); font-weight: 600; font-size: 13px; }
+.app-shell { display: flex; min-height: 100dvh; }
+.app-content { flex: 1; min-width: 0; padding-bottom: calc(56px + var(--safe-bottom)); }
+@media (min-width: 641px) { .app-content { padding-bottom: 0; } }
