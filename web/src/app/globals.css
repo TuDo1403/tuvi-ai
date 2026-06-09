@@ -3243,3 +3243,12 @@ body {
 .app-shell { display: flex; min-height: 100dvh; }
 .app-content { flex: 1; min-width: 0; padding-bottom: calc(56px + var(--safe-bottom)); }
 @media (min-width: 641px) { .app-content { padding-bottom: 0; } }
+
+/* ─── BottomSheet overlay ───────────────────────────────────────────────────── */
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(7,7,13,.5); z-index: 50; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 51; max-height: 88dvh; overflow: auto;
+  background: var(--surface-2); border-top: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: 8px 16px calc(16px + var(--safe-bottom));
+  box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
+.sheet-handle { width: 36px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.25); margin: 4px auto 10px; }
+@media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
