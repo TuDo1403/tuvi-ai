@@ -35,6 +35,14 @@ export const vi = {
     needSummary: 'Cần chạy và lưu “Luận giải toàn lá số” trước.',
     checkingSummary: "Đang kiểm tra tổng luận đã lưu…",
   },
+  history: {
+    title: "Lịch sử luận giải",
+    empty: "Chưa có bài luận nào được lưu.",
+    loading: "Đang tải lịch sử…",
+    error: "Không tải được lịch sử.",
+    open: "Mở",
+    noChart: "Chưa có lá số. Lập lá số để xem lịch sử luận giải.",
+  },
   account: {
     title: "Tài khoản",
     credits: "{count} lượt",
