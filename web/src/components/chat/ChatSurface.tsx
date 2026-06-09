@@ -389,10 +389,13 @@ function ChatSurfaceInner() {
   const { recoverChart } = useChartContext();
   const searchParams = useSearchParams();
   const entityParam = searchParams.get("entity");
+  const conversationParam = searchParams.get("conversation");
   // Apply the ?entity= deep link at most once per param value, after threads
   // hydrate. Selecting an existing thread is behavior-safe; we never fabricate
   // a thread (that would interfere with hydration/streaming bookkeeping).
   const appliedEntityRef = useRef<string | null>(null);
+  // Same once-per-value guard for ?conversation= deep links from /lich-su.
+  const appliedConversationRef = useRef<string | null>(null);
 
   // Ref click from analysis — highlight the referenced palace via the store
   // (ported from Observatory's handleRefClick: role NAME → role_id via board.cells).
@@ -524,6 +527,21 @@ function ChatSurfaceInner() {
     }, 0);
     return () => clearTimeout(id);
   }, [entityParam, threads]);
+
+  // Deep link: ?conversation=<id> — navigated from /lich-su. Selects the
+  // hydrated thread whose conversationID matches. Applied at most once per
+  // param value; safe no-op if hydration hasn't surfaced that thread yet.
+  useEffect(() => {
+    if (!conversationParam || appliedConversationRef.current === conversationParam) return;
+    const match = threads.find((thread) => thread.conversationID === conversationParam);
+    if (!match) return;
+    const id = setTimeout(() => {
+      appliedConversationRef.current = conversationParam;
+      setActiveThreadID(match.id);
+      setActiveTab("current");
+    }, 0);
+    return () => clearTimeout(id);
+  }, [conversationParam, threads]);
 
   const effectiveActiveThreadID = activeThreadID && threads.some((thread) => thread.id === activeThreadID)
     ? activeThreadID
