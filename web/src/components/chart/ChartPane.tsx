@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useChartStore } from "@/store/chart";
+import { useIsDesktop } from "@/lib/useMediaQuery";
+import { t } from "@/i18n/t";
 import type { CellDTO, StarDTO } from "@/lib/types";
 import type { SelectedStarContext } from "./types";
 import { Board } from "./Board";
@@ -10,6 +13,9 @@ import { Markers } from "./Markers";
 import { PhiHoaOverlay } from "./PhiHoaOverlay";
 import { GraphView } from "./GraphView";
 import { Scrubber } from "./Scrubber";
+import { BottomSheet } from "@/components/overlay/BottomSheet";
+import { SlideOver } from "@/components/overlay/SlideOver";
+import { EntityInspector } from "@/components/overlay/EntityInspector";
 
 const MOBILE_BOARD_SIZE = 700;
 
@@ -23,9 +29,15 @@ export function ChartPane() {
     setFocusedRoleId, setDimmed, setHoveredBranchId,
   } = useChartStore();
 
+  const router = useRouter();
+  const isDesktop = useIsDesktop();
   const viewYearRef = useRef(viewYear);
   const viewMonthRef = useRef(viewMonth);
   const [selectedStar, setSelectedStar] = useState<SelectedStarContext | null>(null);
+  // Gate the inspector layer on an explicit user click. Deriving `open` from
+  // focusedRoleId would open it on boot, since ChartProvider seeds
+  // focusedRoleId=0 (Mệnh) and that value is persisted.
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -114,6 +126,7 @@ export function ChartPane() {
       setFocusedRoleId(roleId);
       setDimmed(true);
       setSelectedStar(null);
+      setInspectorOpen(true);
     },
     [setFocusedRoleId, setDimmed],
   );
@@ -140,7 +153,40 @@ export function ChartPane() {
     setSelectedStar({ star, cell });
     setFocusedRoleId(cell.role_id);
     setDimmed(true);
+    setInspectorOpen(true);
   }, [setFocusedRoleId, setDimmed]);
+
+  // Close just dismisses the inspector layer; the board keeps its own focus.
+  const handleInspectorClose = useCallback(() => {
+    setInspectorOpen(false);
+    setSelectedStar(null);
+    setDimmed(false);
+  }, [setDimmed]);
+
+  const handleAsk = useCallback(
+    (entityAddr: string) => {
+      setInspectorOpen(false);
+      router.push("/luan-giai?entity=" + encodeURIComponent(entityAddr));
+    },
+    [router],
+  );
+
+  const focusedCell = focusedRoleId !== null
+    ? board?.cells.find((c) => c.role_id === focusedRoleId) ?? null
+    : null;
+  const open = inspectorOpen && (focusedCell !== null || selectedStar !== null);
+  const inspectorEl = (
+    <EntityInspector
+      cell={focusedCell}
+      selectedStar={selectedStar}
+      board={board}
+      chartId={chartId}
+      viewYear={viewYear}
+      viewMonth={viewMonth}
+      onClose={handleInspectorClose}
+      onAsk={handleAsk}
+    />
+  );
 
   // Board overlays share the same palace-edge anchors:
   //  · hover/focus → tam-phương-tứ-chính aspect DAG
@@ -226,6 +272,11 @@ export function ChartPane() {
         onYearChange={handleYearChange}
         onMonthChange={handleMonthChange}
       />
+
+      {/* Contextual entity inspector — slide-over on desktop, bottom sheet on mobile */}
+      {isDesktop
+        ? <SlideOver open={open} onClose={handleInspectorClose} label={t("inspector.emptyTitle")}>{inspectorEl}</SlideOver>
+        : <BottomSheet open={open} onClose={handleInspectorClose} label={t("inspector.emptyTitle")}>{inspectorEl}</BottomSheet>}
     </div>
   );
 }

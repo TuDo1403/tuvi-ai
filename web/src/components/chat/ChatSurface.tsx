@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysisConversations, getAnalysisMessages, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
@@ -373,9 +374,25 @@ function reconnectingThread(thread: AgentThread): AgentThread {
   };
 }
 
+// useSearchParams() forces the closest Suspense boundary to render on the
+// client during prerender, so ChatSurfaceInner is wrapped below.
 export function ChatSurface() {
+  return (
+    <Suspense fallback={<div className="pane pane-chat" />}>
+      <ChatSurfaceInner />
+    </Suspense>
+  );
+}
+
+function ChatSurfaceInner() {
   const { chartId, board, viewYear, viewMonth, setFocusedRoleId, setDimmed } = useChartStore();
   const { recoverChart } = useChartContext();
+  const searchParams = useSearchParams();
+  const entityParam = searchParams.get("entity");
+  // Apply the ?entity= deep link at most once per param value, after threads
+  // hydrate. Selecting an existing thread is behavior-safe; we never fabricate
+  // a thread (that would interfere with hydration/streaming bookkeeping).
+  const appliedEntityRef = useRef<string | null>(null);
 
   // Ref click from analysis — highlight the referenced palace via the store
   // (ported from Observatory's handleRefClick: role NAME → role_id via board.cells).
@@ -470,6 +487,22 @@ export function ChatSurface() {
     });
     return () => { cancelled = true; };
   }, [board, chartId]);
+
+  // Deep link: ?entity=palace:... preselects the matching thread so the user
+  // can immediately ask about it. No-op when no matching thread exists yet —
+  // the compose target then falls back to the active thread / chart, which is
+  // the existing behavior.
+  useEffect(() => {
+    if (!entityParam || appliedEntityRef.current === entityParam) return;
+    const match = threads.find((thread) => thread.entityAddr === entityParam);
+    if (!match) return;
+    const id = setTimeout(() => {
+      appliedEntityRef.current = entityParam;
+      setActiveThreadID(match.id);
+      setActiveTab("current");
+    }, 0);
+    return () => clearTimeout(id);
+  }, [entityParam, threads]);
 
   const effectiveActiveThreadID = activeThreadID && threads.some((thread) => thread.id === activeThreadID)
     ? activeThreadID
