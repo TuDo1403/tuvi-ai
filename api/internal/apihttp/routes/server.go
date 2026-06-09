@@ -16,13 +16,14 @@ import (
 const DefaultNatalCacheCapacity = 128
 
 const (
-	maxAnalysisTraceEvents    = 96
-	maxAnalysisTraceJSONBytes = 4096
-	maxAnalysisTraceTextRunes = 512
-	InternalAPITokenHeader    = "X-Tuvi-Internal-Token"
-	InternalUserIDHeader      = "X-Tuvi-User-ID"
-	runStreamPollInterval     = 125 * time.Millisecond
-	runStreamBatchSize        = 200
+	maxAnalysisTraceEvents           = 96
+	maxAnalysisTraceJSONBytes        = 4096
+	maxAnalysisTraceTextRunes        = 512
+	defaultAnalysisRunWorkerCapacity = 3
+	InternalAPITokenHeader           = "X-Tuvi-Internal-Token"
+	InternalUserIDHeader             = "X-Tuvi-User-ID"
+	runStreamPollInterval            = 125 * time.Millisecond
+	runStreamBatchSize               = 200
 )
 
 const internalAPITokenHeader = InternalAPITokenHeader
@@ -40,7 +41,16 @@ type Server struct {
 	analysisRuns     singleflight.Group
 	runMu            sync.Mutex
 	activeRuns       map[string]context.CancelFunc
+	pendingRuns      map[string]pendingAnalysisRun
+	runSlots         chan struct{}
 	metrics          serverMetrics
+}
+
+type pendingAnalysisRun struct {
+	record     store.ChartRecord
+	req        analyzeQuery
+	requestKey string
+	run        store.AnalysisRun
 }
 
 type serverMetrics struct {
@@ -85,5 +95,16 @@ func NewServerWithConversationStore(conv convention.Convention, repo store.Chart
 	if conversationRepo == nil {
 		conversationRepo = store.NewMemoryAnalysisConversationRepository()
 	}
-	return &Server{conv: conv, repo: repo, cache: cache, analysisRepo: analysisRepo, runRepo: runRepo, conversationRepo: conversationRepo, analyzer: analyzer, activeRuns: map[string]context.CancelFunc{}}
+	return &Server{
+		conv:             conv,
+		repo:             repo,
+		cache:            cache,
+		analysisRepo:     analysisRepo,
+		runRepo:          runRepo,
+		conversationRepo: conversationRepo,
+		analyzer:         analyzer,
+		activeRuns:       map[string]context.CancelFunc{},
+		pendingRuns:      map[string]pendingAnalysisRun{},
+		runSlots:         make(chan struct{}, defaultAnalysisRunWorkerCapacity),
+	}
 }

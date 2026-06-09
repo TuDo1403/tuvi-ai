@@ -92,18 +92,65 @@ func (s *Server) startAnalysisRunWorker(record store.ChartRecord, req analyzeQue
 		s.runMu.Unlock()
 		return
 	}
+	if !s.tryAcquireAnalysisRunSlotLocked() {
+		s.pendingRuns[run.ID] = pendingAnalysisRun{record: record, req: req, requestKey: requestKey, run: run}
+		s.runMu.Unlock()
+		return
+	}
+	delete(s.pendingRuns, run.ID)
 	ctx, cancel := context.WithCancel(context.Background())
 	s.activeRuns[run.ID] = cancel
 	s.runMu.Unlock()
 
+	s.launchAnalysisRunWorker(ctx, record, req, requestKey, run)
+}
+
+func (s *Server) launchAnalysisRunWorker(ctx context.Context, record store.ChartRecord, req analyzeQuery, requestKey string, run store.AnalysisRun) {
 	go func() {
-		defer func() {
-			s.runMu.Lock()
-			delete(s.activeRuns, run.ID)
-			s.runMu.Unlock()
-		}()
+		defer s.finishAnalysisRunWorker(run.ID)
 		s.executeAnalysisRun(ctx, record, req, requestKey, run.ID)
 	}()
+}
+
+func (s *Server) finishAnalysisRunWorker(runID string) {
+	s.runMu.Lock()
+	delete(s.activeRuns, runID)
+	s.releaseAnalysisRunSlotLocked()
+	next := s.nextPendingAnalysisRunLocked()
+	s.runMu.Unlock()
+	if next.run.ID != "" {
+		s.startAnalysisRunWorker(next.record, next.req, next.requestKey, next.run)
+	}
+}
+
+func (s *Server) nextPendingAnalysisRunLocked() pendingAnalysisRun {
+	var next pendingAnalysisRun
+	for id, pending := range s.pendingRuns {
+		if next.run.ID == "" || pending.run.CreatedAt.Before(next.run.CreatedAt) {
+			next = pending
+			next.run.ID = id
+		}
+	}
+	if next.run.ID != "" {
+		delete(s.pendingRuns, next.run.ID)
+	}
+	return next
+}
+
+func (s *Server) tryAcquireAnalysisRunSlotLocked() bool {
+	select {
+	case s.runSlots <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Server) releaseAnalysisRunSlotLocked() {
+	select {
+	case <-s.runSlots:
+	default:
+	}
 }
 
 func (s *Server) analysisRunQueueDepth(ctx context.Context) *store.AnalysisRunQueueDepth {

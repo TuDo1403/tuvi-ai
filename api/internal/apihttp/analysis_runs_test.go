@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -362,6 +363,54 @@ func TestAnalysisRunReplaysAfterOriginalConnectionIsGone(t *testing.T) {
 	require.NotContains(t, string(replayedBody), `"seq":1`)
 }
 
+func TestAnalysisRunWorkerCapacityStartsAtMostThreeRuns(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	fake := newBlockingCapacityAnalyzer()
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	for i := 0; i < 5; i++ {
+		body := bytes.NewReader([]byte(`{"scope":"reading","entity":"chart","question":"Capacity test ` + string(rune('A'+i)) + `","topic":"general"}`))
+		res, err := http.Post(ts.URL+"/v1/charts/"+created.ID+"/analysis-runs", "application/json", body)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusCreated, res.StatusCode)
+		_ = res.Body.Close()
+	}
+
+	require.Eventually(t, func() bool {
+		return fake.calls.Load() == 3
+	}, 2*time.Second, 25*time.Millisecond)
+	time.Sleep(150 * time.Millisecond)
+	require.Equal(t, int64(3), fake.calls.Load())
+	require.LessOrEqual(t, fake.peak.Load(), int64(3))
+
+	depth, err := runRepo.AnalysisRunQueueDepth(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 2, depth.Queued)
+	require.Equal(t, 3, depth.Running)
+
+	close(fake.release)
+	require.Eventually(t, func() bool {
+		runs, err := runRepo.ListAnalysisRuns(context.Background(), store.AnalysisRunsQuery{ChartID: created.ID})
+		if err != nil {
+			return false
+		}
+		done := 0
+		for _, run := range runs {
+			if run.Status == store.AnalysisRunDone {
+				done++
+			}
+		}
+		return done == 5
+	}, 3*time.Second, 25*time.Millisecond)
+	require.LessOrEqual(t, fake.peak.Load(), int64(3))
+}
+
 func TestAnalyzeQuestionReusesExpiredRunningRunAfterRestart(t *testing.T) {
 	repo := store.NewMemoryChartRepository()
 	analysisRepo := store.NewMemoryAnalysisRepository()
@@ -424,4 +473,38 @@ func TestAnalyzeQuestionReusesExpiredRunningRunAfterRestart(t *testing.T) {
 	require.Equal(t, stale.ID, runs[0].ID)
 	require.Equal(t, store.AnalysisRunDone, runs[0].Status)
 	require.Equal(t, 2, runs[0].Attempts)
+}
+
+type blockingCapacityAnalyzer struct {
+	calls   atomic.Int64
+	active  atomic.Int64
+	peak    atomic.Int64
+	release chan struct{}
+}
+
+func newBlockingCapacityAnalyzer() *blockingCapacityAnalyzer {
+	return &blockingCapacityAnalyzer{release: make(chan struct{})}
+}
+
+func (a *blockingCapacityAnalyzer) Analyze(ctx context.Context, req analysis.Request) (<-chan analysis.Event, error) {
+	a.calls.Add(1)
+	active := a.active.Add(1)
+	for {
+		peak := a.peak.Load()
+		if active <= peak || a.peak.CompareAndSwap(peak, active) {
+			break
+		}
+	}
+	out := make(chan analysis.Event)
+	go func() {
+		defer close(out)
+		defer a.active.Add(-1)
+		select {
+		case <-a.release:
+			out <- analysis.Event{Type: analysis.EventDelta, Text: "Capacity answer."}
+		case <-ctx.Done():
+			out <- analysis.Event{Type: analysis.EventError, Text: ctx.Err().Error()}
+		}
+	}()
+	return out, nil
 }
