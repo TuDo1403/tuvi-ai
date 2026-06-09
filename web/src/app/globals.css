@@ -1,36 +1,6 @@
 /* ─── Tailwind v4 base ─────────────────────────────────────────────────────── */
 @import "tailwindcss";
-
-/* ─── CSS variables (ported from observatory.html) ─────────────────────────── */
-:root {
-  --void: #07070d;
-  --void-2: #0c0c17;
-  --panel: rgba(20, 20, 34, 0.74);
-  --panel-2: rgba(28, 28, 46, 0.82);
-  --line: rgba(200, 160, 78, 0.2);
-  --line-bright: rgba(216, 181, 102, 0.5);
-  --brass: #d8b566;
-  --brass-dim: #b8944f;
-  --amethyst: #8d73d8;
-  --amethyst-2: #b9a6ef;
-  --paper: #efe7d4;
-  --mist: #bbc1d0;
-  --faint: #858ca3;
-  /* ngũ hành element colors */
-  --kim: #eadfc5;
-  --moc: #83d6a4;
-  --thuy: #7bbce9;
-  --hoa: #e98178;
-  --tho: #d0a760;
-  /* Tứ Hóa */
-  --loc: #67d28f;
-  --quyen: #ab91ea;
-  --khoa: #67c6e8;
-  --ky: #e86678;
-  /* legend */
-  --good: #bfe9cf;
-  --bad: #ff8f9d;
-}
+@import "../styles/tokens.css";
 
 /* ─── Reset ─────────────────────────────────────────────────────────────────── */
 *,
