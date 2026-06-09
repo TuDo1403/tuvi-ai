@@ -429,6 +429,27 @@ function ChatSurfaceInner() {
   const deltaBuffersRef = useRef<Map<string, StreamDeltaBuffer>>(new Map());
   const threadDraftsRef = useRef<Map<string, AgentThread>>(new Map());
 
+  // Close any live stream and pending delta timers when the component unmounts
+  // (e.g. navigating away from /luan-giai mid-stream). The chartId-change
+  // effect below handles teardown on chart switch, but it does NOT run when
+  // the component fully unmounts — this empty-dep effect fills that gap.
+  //
+  // We capture the ref's .current map into a local variable so that the
+  // cleanup closure sees the same Map instance as was live at mount time;
+  // this also satisfies react-hooks/exhaustive-deps (ref.current in cleanup).
+  useEffect(() => {
+    const deltaBuffers = deltaBuffersRef.current;
+    return () => {
+      esRef.current?.close();
+      esRef.current = null;
+      streamThreadRef.current = null;
+      for (const entry of deltaBuffers.values()) {
+        if (entry.timer !== null) window.clearTimeout(entry.timer);
+      }
+      deltaBuffers.clear();
+    };
+  }, []);
+
   // Restore analysis workspace only when the chart changes. Navigating
   // palaces/stars should not wipe the current agent conversation.
   useEffect(() => {
