@@ -17,6 +17,7 @@ type OpencodeConfig struct {
 	Client            *http.Client
 	AgentErrorTimeout time.Duration
 	AgentIdleTimeout  time.Duration
+	AgentTaskTimeout  time.Duration
 }
 
 // OpencodeAnalyzer drives an opencode serve instance over HTTP.
@@ -28,11 +29,13 @@ type OpencodeAnalyzer struct {
 	client            *http.Client
 	agentErrorTimeout time.Duration
 	agentIdleTimeout  time.Duration
+	agentTaskTimeout  time.Duration
 }
 
 const (
 	defaultOpencodeAgentErrorTimeout = 20 * time.Second
 	defaultOpencodeAgentIdleTimeout  = 3 * time.Minute
+	defaultOpencodeAgentTaskTimeout  = 12 * time.Minute
 )
 
 // NewOpencodeAnalyzer creates an analyzer backed by opencode serve.
@@ -49,6 +52,7 @@ func NewOpencodeAnalyzer(cfg OpencodeConfig) *OpencodeAnalyzer {
 		client:            client,
 		agentErrorTimeout: opencodeAgentErrorTimeout(cfg.AgentErrorTimeout),
 		agentIdleTimeout:  opencodeAgentIdleTimeout(cfg.AgentIdleTimeout),
+		agentTaskTimeout:  opencodeAgentTaskTimeout(cfg.AgentTaskTimeout),
 	}
 }
 
@@ -64,6 +68,13 @@ func opencodeAgentIdleTimeout(value time.Duration) time.Duration {
 		return value
 	}
 	return defaultOpencodeAgentIdleTimeout
+}
+
+func opencodeAgentTaskTimeout(value time.Duration) time.Duration {
+	if value > 0 {
+		return value
+	}
+	return defaultOpencodeAgentTaskTimeout
 }
 
 // Analyze creates one opencode session, sends the prompt, and streams normalized events.
@@ -136,14 +147,14 @@ func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, r
 	}
 	defer agentIdleTimer.Stop()
 	var agentIdleTimeout <-chan time.Time
-	resetAgentIdleTimeout := func() {
+	resetAgentIdleTimeout := func(timeout time.Duration) {
 		if !agentIdleTimer.Stop() {
 			select {
 			case <-agentIdleTimer.C:
 			default:
 			}
 		}
-		agentIdleTimer.Reset(opencodeAgentIdleTimeout(a.agentIdleTimeout))
+		agentIdleTimer.Reset(timeout)
 		agentIdleTimeout = agentIdleTimer.C
 	}
 	emitRaw := func(raw opencodeStreamEvent) bool {
@@ -155,7 +166,7 @@ func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, r
 				}
 			}
 			agentEventTimeout = nil
-			resetAgentIdleTimeout()
+			resetAgentIdleTimeout(opencodeAgentIdleTimeout(a.agentIdleTimeout))
 		}
 		for _, event := range normalizeOpencodeEvent(raw, sessionID, toolNames, partTypes) {
 			if agentEventTimeout != nil && event.Type != EventError {
@@ -168,7 +179,11 @@ func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, r
 				agentEventTimeout = nil
 			}
 			if event.Type != EventError {
-				resetAgentIdleTimeout()
+				if isOpenCodeTaskToolCall(event) {
+					resetAgentIdleTimeout(opencodeAgentTaskTimeout(a.agentTaskTimeout))
+				} else {
+					resetAgentIdleTimeout(opencodeAgentIdleTimeout(a.agentIdleTimeout))
+				}
 			}
 			switch event.Type {
 			case EventDelta:
@@ -265,6 +280,13 @@ func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, r
 			return
 		}
 	}
+}
+
+func isOpenCodeTaskToolCall(event Event) bool {
+	if event.Type != EventToolCall || event.Tool == nil {
+		return false
+	}
+	return event.Tool.Name == "task"
 }
 
 func titleFor(req Request) string {

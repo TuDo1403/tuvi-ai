@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -165,7 +166,7 @@ func TestAnalysisRouteReturnsPersistedSections(t *testing.T) {
 	require.Equal(t, "Persisted analysis.", payload.Sections[0].Markdown)
 }
 
-func TestAnalyzeRouteStreamsPersistsAndReplaysCachedSection(t *testing.T) {
+func TestAnalysisRunPersistsAndReplaysCachedSection(t *testing.T) {
 	repo := store.NewMemoryChartRepository()
 	analysisRepo := store.NewMemoryAnalysisRepository()
 	fake := &fakeAnalyzer{events: []analysis.Event{
@@ -184,15 +185,7 @@ func TestAnalyzeRouteStreamsPersistsAndReplaysCachedSection(t *testing.T) {
 	created, status := postChart(t, ts.URL, []byte(`{"calendar":"lunar","day":15,"month":6,"year":1990,"hour":12,"minute":0,"male":true}`))
 	require.Equal(t, http.StatusCreated, status)
 
-	url := ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=palace&entity=palace:self&year=2026"
-	first, err := http.Get(url)
-	require.NoError(t, err)
-	defer first.Body.Close()
-	require.Equal(t, http.StatusOK, first.StatusCode)
-	require.Contains(t, first.Header.Get("Content-Type"), "text/event-stream")
-	firstBody, err := io.ReadAll(first.Body)
-	require.NoError(t, err)
-	firstText := string(firstBody)
+	_, firstText := postAnalysisRunAndCollectEvents(t, ts.URL, created.ID, `{"scope":"palace","entity":"palace:self","time":{"year":2026}}`)
 	require.Contains(t, firstText, "event: thinking")
 	require.Contains(t, firstText, "event: section")
 	require.Contains(t, firstText, "Generated analysis.")
@@ -208,18 +201,13 @@ func TestAnalyzeRouteStreamsPersistsAndReplaysCachedSection(t *testing.T) {
 	require.Len(t, sections, 1)
 	require.Equal(t, "Generated analysis.", sections[0].Markdown)
 
-	second, err := http.Get(url)
-	require.NoError(t, err)
-	defer second.Body.Close()
-	require.Equal(t, http.StatusOK, second.StatusCode)
-	secondBody, err := io.ReadAll(second.Body)
-	require.NoError(t, err)
-	require.Contains(t, string(secondBody), "event: section")
-	require.Contains(t, string(secondBody), "Generated analysis.")
+	_, secondText := postAnalysisRunAndCollectEvents(t, ts.URL, created.ID, `{"scope":"palace","entity":"palace:self","time":{"year":2026}}`)
+	require.Contains(t, secondText, "event: section")
+	require.Contains(t, secondText, "Generated analysis.")
 	require.Equal(t, uint64(1), fake.calls.Load(), "cached final section should not call analyzer again")
 }
 
-func TestAnalyzeRouteSingleFlightsIdenticalMisses(t *testing.T) {
+func TestAnalysisRunSingleFlightsIdenticalMisses(t *testing.T) {
 	repo := store.NewMemoryChartRepository()
 	analysisRepo := store.NewMemoryAnalysisRepository()
 	release := make(chan struct{})
@@ -237,14 +225,13 @@ func TestAnalyzeRouteSingleFlightsIdenticalMisses(t *testing.T) {
 	created, status := postChart(t, ts.URL, []byte(`{"calendar":"lunar","day":15,"month":6,"year":1990,"hour":12,"minute":0,"male":true}`))
 	require.Equal(t, http.StatusCreated, status)
 
-	url := ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=palace&entity=palace:self&year=2026"
 	var wg sync.WaitGroup
 	statuses := make(chan int, 2)
 	for range 2 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			res, err := http.Get(url)
+			res, err := http.Post(ts.URL+"/v1/charts/"+created.ID+"/analysis-runs", "application/json", strings.NewReader(`{"scope":"palace","entity":"palace:self","time":{"year":2026}}`))
 			require.NoError(t, err)
 			defer res.Body.Close()
 			_, err = io.ReadAll(res.Body)
@@ -258,7 +245,7 @@ func TestAnalyzeRouteSingleFlightsIdenticalMisses(t *testing.T) {
 	wg.Wait()
 	close(statuses)
 	for status := range statuses {
-		require.Equal(t, http.StatusOK, status)
+		require.Equal(t, http.StatusCreated, status)
 	}
 	require.Equal(t, uint64(1), fake.calls.Load())
 }

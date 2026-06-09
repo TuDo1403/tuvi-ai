@@ -398,61 +398,54 @@ func (s *Server) recordAnalysisUsageEvent(ctx context.Context, runID string, usa
 	})
 }
 
-func (s *Server) streamAnalysisRunEvents(w http.ResponseWriter, r *http.Request, runID string, afterSeq int64) {
-	setSSEHeaders(w)
-	if run, ok, err := s.runRepo.GetAnalysisRun(r.Context(), runID); err != nil {
-		writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
-		return
-	} else if !ok {
-		writeSSE(w, string(analysis.EventError), map[string]string{"error": "analysis run not found"})
-		return
-	} else if err := s.ensureAnalysisRunWorker(r.Context(), run); err != nil {
-		writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
+func (s *Server) handleAnalysisRunEvents(w http.ResponseWriter, r *http.Request, runID string) {
+	run, ok, err := s.runRepo.GetAnalysisRun(r.Context(), runID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "analysis_run_store_failed", err.Error())
 		return
 	}
-	ticker := time.NewTicker(runStreamPollInterval)
-	defer ticker.Stop()
-	for {
-		events, err := s.runRepo.ListAnalysisRunEvents(r.Context(), store.AnalysisRunEventsQuery{RunID: runID, AfterSeq: afterSeq, Limit: runStreamBatchSize})
-		if err != nil {
-			writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
-			return
-		}
-		for _, event := range events {
-			afterSeq = event.Seq
-			writeRunSSE(w, event)
-			if event.EventType == string(analysis.EventDone) {
-				return
-			}
-		}
-		if len(events) == runStreamBatchSize {
-			continue
-		}
-		run, ok, err := s.runRepo.GetAnalysisRun(r.Context(), runID)
-		if err != nil {
-			writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
-			return
-		}
-		if !ok {
-			writeSSE(w, string(analysis.EventError), map[string]string{"error": "analysis run not found"})
-			return
-		}
-		if err := s.ensureAnalysisRunWorker(r.Context(), run); err != nil {
-			writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
-			return
-		}
-		if analysisRunStatusTerminal(run.Status) {
-			if run.Status != store.AnalysisRunDone {
-				writeRunSSE(w, store.AnalysisRunEvent{Seq: afterSeq + 1, EventType: string(analysis.EventError), Payload: json.RawMessage(fmt.Sprintf(`{"text":%q}`, run.Error))})
-			}
-			return
-		}
-		select {
-		case <-r.Context().Done():
-			return
-		case <-ticker.C:
-		}
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "analysis run not found")
+		return
 	}
+	if err := s.ensureAnalysisRunWorker(r.Context(), run); err != nil {
+		writeError(w, http.StatusInternalServerError, "analysis_run_worker_failed", err.Error())
+		return
+	}
+	run, ok, err = s.runRepo.GetAnalysisRun(r.Context(), runID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "analysis_run_store_failed", err.Error())
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "analysis run not found")
+		return
+	}
+	limit := limitFromRequest(r, runStreamBatchSize, 500)
+	events, err := s.runRepo.ListAnalysisRunEvents(r.Context(), store.AnalysisRunEventsQuery{
+		RunID:    runID,
+		AfterSeq: afterSeqFromRequest(r),
+		Limit:    limit + 1,
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "analysis_run_events_failed", err.Error())
+		return
+	}
+	hasMore := len(events) > limit
+	if hasMore {
+		events = events[:limit]
+	}
+	nextSeq := afterSeqFromRequest(r)
+	if len(events) > 0 {
+		nextSeq = events[len(events)-1].Seq
+	}
+	writeJSON(w, http.StatusOK, analysisRunEventsResponse{
+		Run:     run,
+		Events:  events,
+		NextSeq: nextSeq,
+		HasMore: hasMore,
+		Queue:   s.analysisRunQueueDepth(r.Context()),
+	})
 }
 
 func (s *Server) appendRunAnalysisEvent(ctx context.Context, runID string, event analysis.Event) error {

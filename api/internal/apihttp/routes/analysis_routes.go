@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
-	"tuvi/internal/analysis"
 	"tuvi/internal/core/project"
 	"tuvi/internal/store"
 )
@@ -29,23 +28,7 @@ func (s *Server) handleChartAnalysis(w http.ResponseWriter, r *http.Request, rec
 }
 
 func (s *Server) handleChartAnalyze(w http.ResponseWriter, r *http.Request, record store.ChartRecord) {
-	if s.analyzer == nil {
-		writeError(w, http.StatusServiceUnavailable, "analysis_unavailable", "analysis analyzer is not configured")
-		return
-	}
-	req, err := parseAnalyzeQuery(r)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
-		return
-	}
-	signature := analysisSignature(record, req.Scope, req.Entity, req.Time, "", req.Question)
-	setSSEHeaders(w)
-	run, err := s.createOrReuseAnalysisRun(r.Context(), record, req, signature)
-	if err != nil {
-		writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
-		return
-	}
-	s.streamAnalysisRunEvents(w, r, run.ID, 0)
+	writeError(w, http.StatusGone, "analysis_stream_removed", "analysis SSE streams were removed; use /analysis-runs with /events polling")
 }
 
 func (s *Server) handleChartAnalysisRuns(w http.ResponseWriter, r *http.Request, record store.ChartRecord) {
@@ -292,7 +275,15 @@ func (s *Server) handleAnalysisRunByID(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
 			return
 		}
-		s.streamAnalysisRunEvents(w, r, runID, afterSeqFromRequest(r))
+		writeError(w, http.StatusGone, "analysis_stream_removed", "analysis run SSE streams were removed; use /events polling")
+		return
+	}
+	if len(parts) == 2 && parts[1] == "events" {
+		if r.Method != http.MethodGet {
+			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+			return
+		}
+		s.handleAnalysisRunEvents(w, r, runID)
 		return
 	}
 	writeError(w, http.StatusNotFound, "not_found", "analysis run route not found")
@@ -301,7 +292,6 @@ func (s *Server) handleAnalysisRunByID(w http.ResponseWriter, r *http.Request) {
 func AnalyzeQueryFromRunRequest(body analysisRunRequest) analyzeQuery {
 	scope := strings.TrimSpace(body.Scope)
 	question := stripClientEvidenceContext(body.Question)
-	routingQuestion := analysisRoutingQuestion(question)
 	if scope == "" {
 		if question != "" {
 			scope = "reading"
@@ -315,7 +305,7 @@ func AnalyzeQueryFromRunRequest(body analysisRunRequest) analyzeQuery {
 	}
 	topic := strings.TrimSpace(body.Topic)
 	if topic == "" {
-		topic = inferTopic(routingQuestion, entity)
+		topic = "general"
 	}
 	t := project.TimeCoord{}
 	if body.Time.Year > 0 {
@@ -329,9 +319,6 @@ func AnalyzeQueryFromRunRequest(body analysisRunRequest) analyzeQuery {
 	}
 	if body.Time.Hour >= 0 && body.Time.Hour <= 23 {
 		t.Hour = uint8(body.Time.Hour)
-	}
-	if question != "" && topic != "timing" && !questionRequestsTime(strings.ToLower(routingQuestion)) {
-		t = project.TimeCoord{}
 	}
 	return analyzeQuery{
 		Scope:              scope,
@@ -394,7 +381,7 @@ func preservedFollowUpTail(value string) string {
 
 func AnalysisRoutingQuestion(question string) string {
 	clean := strings.TrimSpace(question)
-	if !questionRequestsFollowUp(strings.ToLower(clean)) {
+	if !hasFollowUpMarker(strings.ToLower(clean)) {
 		return clean
 	}
 	for _, marker := range []string{"Câu hỏi mới của người dùng:", "Cau hoi moi cua nguoi dung:", "User question:"} {
@@ -407,4 +394,13 @@ func AnalysisRoutingQuestion(question string) string {
 
 func analysisRoutingQuestion(question string) string {
 	return AnalysisRoutingQuestion(question)
+}
+
+func hasFollowUpMarker(question string) bool {
+	return strings.Contains(question, "[follow_up]") ||
+		strings.Contains(question, "mode=follow_up") ||
+		strings.Contains(question, "follow-up") ||
+		strings.Contains(question, "follow up") ||
+		strings.Contains(question, "tiếp nối") ||
+		strings.Contains(question, "tiep noi")
 }

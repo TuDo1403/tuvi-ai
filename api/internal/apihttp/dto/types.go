@@ -87,6 +87,14 @@ type AnalysisRunResponse struct {
 	Queue *store.AnalysisRunQueueDepth `json:"queue,omitempty"`
 }
 
+type AnalysisRunEventsResponse struct {
+	Run     store.AnalysisRun            `json:"run"`
+	Events  []store.AnalysisRunEvent     `json:"events"`
+	NextSeq int64                        `json:"next_seq"`
+	HasMore bool                         `json:"has_more"`
+	Queue   *store.AnalysisRunQueueDepth `json:"queue,omitempty"`
+}
+
 type AnalysisConversationsResponse struct {
 	Conversations []store.AnalysisConversation `json:"conversations"`
 }

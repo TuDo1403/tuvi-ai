@@ -1,4 +1,4 @@
-import type { AnalysisConversationResponse, AnalysisConversationsResponse, AnalysisMessageResponse, AnalysisMessagesResponse, AnalysisResponse, AnalysisRunResponse, BirthInput, ChartResponse, CreateAnalysisConversationInput, CreateAnalysisMessageInput, CreateAnalysisRunInput, GraphResponse, PalaceResponse } from "./types";
+import type { AnalysisConversationResponse, AnalysisConversationsResponse, AnalysisMessageResponse, AnalysisMessagesResponse, AnalysisResponse, AnalysisRunEventsResponse, AnalysisRunResponse, BirthInput, ChartResponse, CreateAnalysisConversationInput, CreateAnalysisMessageInput, CreateAnalysisRunInput, GraphResponse, PalaceResponse } from "./types";
 
 const API_BASE =
   (process.env.NEXT_PUBLIC_API_BASE ?? "/api/backend").replace(/\/$/, "");
@@ -177,32 +177,17 @@ export async function getAnalysisRun(runId: string): Promise<AnalysisRunResponse
   return readJSON<AnalysisRunResponse>(res, "getAnalysisRun");
 }
 
-// GET /v1/analysis-runs/{run_id}/stream?after=N — replay/tail durable SSE.
-export function openAnalysisRunStream(runId: string, afterSeq = 0): EventSource {
-  const params = new URLSearchParams({ _: String(Date.now()) });
+// GET /v1/analysis-runs/{run_id}/events?after=N&limit=M — replay durable event pages.
+export async function getAnalysisRunEvents(
+  runId: string,
+  afterSeq = 0,
+  limit = 200,
+): Promise<AnalysisRunEventsResponse> {
+  const params = new URLSearchParams({ _: String(Date.now()), limit: String(limit) });
   if (afterSeq > 0) params.set("after", String(afterSeq));
-  return new EventSource(`${API_BASE}/v1/analysis-runs/${runId}/stream?${params}`);
-}
-
-// GET /v1/charts/{id}/analyze?scope=...&entity=...&year=YYYY  → SSE stream
-// Returns an EventSource. Caller is responsible for closing it.
-export function openAnalyzeStream(
-  id: string,
-  scope: string,
-  entity: string,
-  year?: number,
-  month?: number,
-  question?: string,
-  topic?: string,
-): EventSource {
-  const params = new URLSearchParams({
-    scope,
-    entity,
-    _: String(Date.now()),
+  const res = await fetch(`${API_BASE}/v1/analysis-runs/${runId}/events?${params}`, {
+    headers: JSON_HEADERS,
+    cache: "no-store",
   });
-  if (year) params.set("year", String(year));
-  if (month) params.set("month", String(month));
-  if (question?.trim()) params.set("question", question.trim());
-  if (topic?.trim()) params.set("topic", topic.trim());
-  return new EventSource(`${API_BASE}/v1/charts/${id}/analyze?${params}`);
+  return readJSON<AnalysisRunEventsResponse>(res, "getAnalysisRunEvents");
 }

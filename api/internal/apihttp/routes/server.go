@@ -5,7 +5,6 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
-	"time"
 	"tuvi/internal/analysis"
 	"tuvi/internal/core/convention"
 	"tuvi/internal/store"
@@ -22,7 +21,6 @@ const (
 	defaultAnalysisRunWorkerCapacity = 3
 	InternalAPITokenHeader           = "X-Tuvi-Internal-Token"
 	InternalUserIDHeader             = "X-Tuvi-User-ID"
-	runStreamPollInterval            = 125 * time.Millisecond
 	runStreamBatchSize               = 200
 )
 

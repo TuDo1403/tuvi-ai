@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/urfave/cli/v3"
+	_ "time/tzdata"
 
 	"tuvi/internal/analysis"
 	"tuvi/internal/apihttp"

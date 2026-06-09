@@ -17,20 +17,12 @@ func analyzeQueryFromRunRequest(body analysisRunRequest) analyzeQuery {
 	return routes.AnalyzeQueryFromRunRequest(body)
 }
 
-func analysisMode(req analyzeQuery) string {
-	return routes.AnalysisMode(req)
-}
-
 func analysisPrompt(record store.ChartRecord, req analyzeQuery) string {
 	return routes.AnalysisPrompt(record, req)
 }
 
 func analysisRoutingQuestion(question string) string {
 	return routes.AnalysisRoutingQuestion(question)
-}
-
-func questionRequestsTime(question string) bool {
-	return routes.QuestionRequestsTime(question)
 }
 
 func parseAnalyzeQuery(r *http.Request) (analyzeQuery, error) {

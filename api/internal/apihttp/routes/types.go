@@ -12,6 +12,7 @@ type AnalysisResponse = dto.AnalysisResponse
 type analyzeQuery = dto.AnalyzeQuery
 type analysisRunRequest = dto.AnalysisRunRequest
 type analysisRunResponse = dto.AnalysisRunResponse
+type analysisRunEventsResponse = dto.AnalysisRunEventsResponse
 type analysisConversationsResponse = dto.AnalysisConversationsResponse
 type analysisConversationResponse = dto.AnalysisConversationResponse
 type analysisConversationRequest = dto.AnalysisConversationRequest

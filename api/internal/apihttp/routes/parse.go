@@ -3,7 +3,6 @@ package routes
 import (
 	"fmt"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -103,85 +102,6 @@ func roleScopeID(role canon.PalaceRole) string {
 		return "unknown"
 	}
 	return ids[role]
-}
-
-func inferTopic(question string, entity string) string {
-	lower := strings.ToLower(strings.TrimSpace(question + " " + entity))
-	for _, pair := range []struct {
-		topic string
-		keys  []string
-	}{
-		{topic: "career", keys: []string{"career", "job", "work", "quan loc", "sự nghiệp", "cong viec", "công việc", "nghề"}},
-		{topic: "wealth", keys: []string{"wealth", "money", "finance", "tai bach", "tài", "tiền", "tien"}},
-		{topic: "relationship", keys: []string{"relationship", "love", "marriage", "spouse", "phu the", "tình", "tinh", "hôn nhân"}},
-		{topic: "health", keys: []string{"health", "tat ach", "tật", "sức khỏe", "suc khoe"}},
-		{topic: "children", keys: []string{"children", "tu tuc", "con cái", "con cai"}},
-		{topic: "property", keys: []string{"property", "dien trach", "nhà", "nha", "đất", "dat"}},
-		{topic: "friends", keys: []string{"friends", "partners", "noboc", "nô bộc", "ban be", "bạn bè"}},
-		{topic: "travel", keys: []string{"travel", "move", "thien di", "di chuyển", "di chuyen"}},
-		{topic: "family", keys: []string{"family", "parents", "siblings", "phu mau", "huynh de", "gia đình", "gia dinh"}},
-		{topic: "timing", keys: []string{"when", "timing", "khi nào", "khi nao", "thời điểm", "thoi diem"}},
-	} {
-		for _, key := range pair.keys {
-			if strings.Contains(lower, key) {
-				return pair.topic
-			}
-		}
-	}
-	return "general"
-}
-
-func QuestionRequestsTime(question string) bool {
-	lower := strings.ToLower(strings.TrimSpace(question))
-	if questionExcludesTime(lower) && !questionHasExplicitTimeReference(lower) {
-		return false
-	}
-	if regexp.MustCompile(`\b(19\d{2}|20\d{2}|21\d{2})\b`).MatchString(lower) {
-		return true
-	}
-	for _, key := range []string{
-		"năm nay", "nam nay", "năm sau", "nam sau", "năm tới", "nam toi", "năm hiện tại", "nam hien tai",
-		"tháng", "thang", "tháng này", "thang nay", "this month", "hạn", "han", "vận", "van", "đại vận", "dai van", "tiểu hạn", "tieu han",
-		"ngày", "ngay", "hôm nay", "hom nay", "today", "hiện tại", "hien tai", "now", "current", "giờ", "gio", "hour",
-		"lưu niên", "luu nien", "lưu nguyệt", "luu nguyet", "nhật hạn", "nhat han", "lưu nhật", "luu nhat", "lưu thời", "luu thoi", "lưu tinh", "luu tinh", "l.",
-		"khi nào", "khi nao", "thời điểm", "thoi diem", "bao giờ", "bao gio", "timing", "when", "this year", "next year",
-	} {
-		if strings.Contains(lower, key) {
-			return true
-		}
-	}
-	return false
-}
-
-func questionRequestsTime(question string) bool {
-	return QuestionRequestsTime(question)
-}
-
-func questionExcludesTime(question string) bool {
-	return containsAny(question, []string{
-		"không luận đại vận", "khong luan dai van",
-		"không luận tiểu hạn", "khong luan tieu han",
-		"không luận lưu niên", "khong luan luu nien",
-		"không luận lưu nguyệt", "khong luan luu nguyet",
-		"không luận nhật hạn", "khong luan nhat han",
-		"không luận lưu tinh", "khong luan luu tinh",
-		"không luận vận hạn", "khong luan van han",
-		"không dùng đại vận", "khong dung dai van",
-		"không dùng lưu niên", "khong dung luu nien",
-		"không đưa đại vận", "khong dua dai van",
-		"không đưa lưu niên", "khong dua luu nien",
-	})
-}
-
-func questionHasExplicitTimeReference(question string) bool {
-	if regexp.MustCompile(`\b(19\d{2}|20\d{2}|21\d{2})\b`).MatchString(question) {
-		return true
-	}
-	return containsAny(question, []string{
-		"năm nay", "nam nay", "năm sau", "nam sau", "năm tới", "nam toi", "năm hiện tại", "nam hien tai",
-		"tháng này", "thang nay", "this month", "hôm nay", "hom nay", "today", "now", "current",
-		"ngày ", "ngay ", "tháng ", "thang ",
-	})
 }
 
 func normalizePathToken(raw string) string {

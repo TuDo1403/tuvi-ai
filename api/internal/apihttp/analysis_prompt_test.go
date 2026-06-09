@@ -3,6 +3,7 @@ package apihttp
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -23,62 +24,33 @@ func TestAfterSeqPrefersLastEventIDHeader(t *testing.T) {
 	require.Equal(t, int64(9), afterSeqFromRequest(req))
 }
 
-func TestPalaceButtonPromptDoesNotForceTimedMode(t *testing.T) {
+func TestRunRequestPreservesExplicitSelectedTimeWithoutClassifyingQuestion(t *testing.T) {
 	req := analyzeQueryFromRunRequest(analysisRunRequest{
 		Scope:    "reading",
-		Entity:   "palace:spouse",
-		Question: "Luận giải cung Phu Thê tổng quát theo nguyên cục. Không luận Đại vận, Tiểu hạn, Lưu niên hoặc lưu tinh nếu câu hỏi không nêu thời gian.",
-		Topic:    "relationship",
+		Entity:   "chart",
+		Question: "lá này có hạn ly hôn ko?",
 		Time: struct {
 			Year  int `json:"year"`
 			Month int `json:"month"`
 			Day   int `json:"day"`
 			Hour  int `json:"hour"`
-		}{Year: 2026, Month: 4},
+		}{Year: 2026},
 	})
 
-	require.Equal(t, project.TimeCoord{}, req.Time)
-	require.Equal(t, "palace_reading", analysisMode(req))
-	require.False(t, questionRequestsTime(req.Question))
+	require.Equal(t, "general", req.Topic)
+	require.Equal(t, project.TimeCoord{Year: 2026}, req.Time)
 }
 
-func TestExplicitPalaceTimingStillUsesTimedMode(t *testing.T) {
-	req := analyzeQueryFromRunRequest(analysisRunRequest{
-		Scope:    "reading",
-		Entity:   "palace:spouse",
-		Question: "Luận cung Phu Thê trong năm 2026 và tháng 4 âm lịch.",
-		Topic:    "relationship",
-		Time: struct {
-			Year  int `json:"year"`
-			Month int `json:"month"`
-			Day   int `json:"day"`
-			Hour  int `json:"hour"`
-		}{Year: 2026, Month: 4},
-	})
-
-	require.Equal(t, project.TimeCoord{Year: 2026, Month: 4}, req.Time)
-	require.Equal(t, "timed_reading", analysisMode(req))
-	require.True(t, questionRequestsTime(req.Question))
-}
-
-func TestFollowUpTranscriptDoesNotForceTimedMode(t *testing.T) {
+func TestFollowUpTranscriptStripsRoutingContext(t *testing.T) {
 	req := analyzeQueryFromRunRequest(analysisRunRequest{
 		Scope:  "reading",
 		Entity: "palace:health",
 		Question: "[follow_up]\n\nHội thoại gần nhất:\nAssistant: Trong năm 2026, Lưu niên kích hoạt cung Tật Ách.\n\n" +
 			"Câu hỏi mới của người dùng: nói kỹ hơn ý này",
 		Topic: "health",
-		Time: struct {
-			Year  int `json:"year"`
-			Month int `json:"month"`
-			Day   int `json:"day"`
-			Hour  int `json:"hour"`
-		}{Year: 2026, Month: 4},
 	})
 
-	require.Equal(t, project.TimeCoord{}, req.Time)
 	require.Equal(t, "nói kỹ hơn ý này", analysisRoutingQuestion(req.Question))
-	require.Equal(t, "follow_up", analysisMode(req))
 }
 
 func TestRunRequestStripsLegacyClientEvidenceContext(t *testing.T) {
@@ -110,28 +82,6 @@ func TestRunRequestStripsLegacyClientEvidenceWithoutLosingFollowUpQuestion(t *te
 
 	require.NotContains(t, req.Question, "FE nói")
 	require.Equal(t, "vậy core engine xác nhận điều gì?", analysisRoutingQuestion(req.Question))
-	require.Equal(t, "follow_up", analysisMode(req))
-}
-
-func TestChartButtonPromptRoutesToFullChartReading(t *testing.T) {
-	req := analyzeQueryFromRunRequest(analysisRunRequest{
-		Scope:    "reading",
-		Entity:   "chart",
-		Question: "Luận giải toàn lá số tổng quát theo nguyên cục, chỉ dùng cấu trúc gốc của lá số và không gắn vào cung đang chọn.",
-		Topic:    "general",
-	})
-
-	require.Equal(t, "full_chart_reading", analysisMode(req))
-}
-
-func TestChartDefaultRoutesToFullChartReading(t *testing.T) {
-	req := analyzeQueryFromRunRequest(analysisRunRequest{
-		Scope:  "reading",
-		Entity: "chart",
-		Topic:  "general",
-	})
-
-	require.Equal(t, "full_chart_reading", analysisMode(req))
 }
 
 func TestAnalysisPromptLetsAgentInferModeFromQuestion(t *testing.T) {
@@ -149,15 +99,20 @@ func TestAnalysisPromptLetsAgentInferModeFromQuestion(t *testing.T) {
 		Entity:      "chart",
 		Question:    "Luận giải toàn lá số.",
 		Topic:       "general",
+		Time:        project.TimeCoord{Year: 2026},
 		HasQuestion: true,
 	})
 
 	require.NotContains(t, prompt, "suggested_mode:")
 	require.NotContains(t, prompt, "mode=full_chart_reading")
-	require.Contains(t, prompt, "Let the agent classify the reading mode from the user question")
+	require.NotContains(t, prompt, "selected_time_context")
+	require.NotContains(t, prompt, "time: year=2026")
+	require.NotContains(t, prompt, "Let the agent classify")
+	require.NotContains(t, prompt, "UI")
+	require.NotContains(t, prompt, "screen")
 }
 
-func TestFullChartPromptRequiresAllMajorCyclesAndHanTuHealthReverseSearch(t *testing.T) {
+func TestAnalysisPromptLeavesFullChartRequirementsInSystemPrompt(t *testing.T) {
 	prompt := analysisPrompt(store.ChartRecord{
 		ID: "chart-a",
 		Subject: chart.Subject{
@@ -175,42 +130,10 @@ func TestFullChartPromptRequiresAllMajorCyclesAndHanTuHealthReverseSearch(t *tes
 		HasQuestion: true,
 	})
 
-	require.Contains(t, prompt, "Luận từng Đại vận")
-	require.Contains(t, prompt, "final cycle")
-	require.Contains(t, prompt, "Hạn Tử")
-	require.Contains(t, prompt, "hạn sức khỏe kém")
-	require.Contains(t, prompt, "sức khỏe")
-	require.Contains(t, prompt, "timeline.search")
-	require.Contains(t, prompt, "knowledge.search")
-	require.Contains(t, prompt, "semantic knowledge search")
-	require.Contains(t, prompt, "validate")
-	require.Contains(t, prompt, "before finalizing any Hạn Tử conclusion")
-	require.NotContains(t, prompt, "Hạn Tứ Hóa")
-	require.NotContains(t, prompt, "hạn chết")
-}
-
-func TestFullChartPromptCapsHealthCycleReviewAtPracticalHumanLifespan(t *testing.T) {
-	prompt := analysisPrompt(store.ChartRecord{
-		ID: "chart-a",
-		Subject: chart.Subject{
-			LunarDay:   15,
-			LunarMonth: 6,
-			Year:       1990,
-			HourBranch: canon.BranchNgo,
-			Male:       true,
-		},
-	}, analyzeQuery{
-		Scope:       "reading",
-		Entity:      "chart",
-		Question:    "Luận giải toàn lá số.",
-		Topic:       "general",
-		HasQuestion: true,
-	})
-
-	require.Contains(t, prompt, "practical_lifespan_max_age=90")
-	require.Contains(t, prompt, "last cycle whose age range intersects age 90")
-	require.Contains(t, prompt, "Do not analyze or rank cycles entirely after age 90")
-	require.Contains(t, prompt, "continue into 93-102, 103-112, or 113-122")
+	require.Contains(t, analysis.FullChartModePrompt, "Mode: full_chart_reading")
+	require.Contains(t, analysis.FullChartModePrompt, "practical_lifespan_max_age=90")
+	require.NotContains(t, prompt, "Full-chart default requirements:")
+	require.NotContains(t, prompt, "practical_lifespan_max_age=90")
 }
 
 func TestAnalysisPromptRequiresKnowledgeConsolidationAndConfidenceStrategy(t *testing.T) {
@@ -396,18 +319,26 @@ func TestPatternMarkdownUsesPrintableRelationKey(t *testing.T) {
 	require.Contains(t, text, "Relation: same_palace")
 }
 
-func TestParseAnalyzeQueryIgnoresIncidentalYearForCoreQuestion(t *testing.T) {
+func TestParseAnalyzeQueryKeepsSelectedYearWithoutInferringTopic(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/v1/charts/id/analyze?scope=reading&entity=chart&year=2026&question=Analyze%20full%20chart", nil)
 	query, err := parseAnalyzeQuery(req)
 	require.NoError(t, err)
 	require.Equal(t, "general", query.Topic)
-	require.Zero(t, query.Time.Year)
+	require.Equal(t, 2026, query.Time.Year)
 }
 
-func TestParseAnalyzeQueryKeepsYearForTimedQuestion(t *testing.T) {
+func TestParseAnalyzeQueryDoesNotInferTopicFromQuestion(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/v1/charts/id/analyze?scope=reading&entity=chart&year=2026&question=career%20in%202026", nil)
 	query, err := parseAnalyzeQuery(req)
 	require.NoError(t, err)
-	require.Equal(t, "career", query.Topic)
+	require.Equal(t, "general", query.Topic)
+	require.Equal(t, 2026, query.Time.Year)
+}
+
+func TestParseAnalyzeQueryKeepsSelectedYearForBareHanQuestion(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/v1/charts/id/analyze?scope=reading&entity=chart&year=2026&question="+url.QueryEscape("lá này có hạn ly hôn ko?"), nil)
+	query, err := parseAnalyzeQuery(req)
+	require.NoError(t, err)
+	require.Equal(t, "general", query.Topic)
 	require.Equal(t, 2026, query.Time.Year)
 }

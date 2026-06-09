@@ -36,7 +36,7 @@ func (s *Server) Tools() []Tool {
 		"properties": map[string]any{
 			"mode":       map[string]any{"type": "string", "enum": vocab.TimeModes.Enum()},
 			"calendar":   map[string]any{"type": "string", "enum": vocab.CalendarInputModes.Enum()},
-			"timezone":   map[string]any{"type": "string"},
+			"timezone":   map[string]any{"type": "string", "description": "IANA timezone name for local current/relative time, for example Asia/Ho_Chi_Minh for Vietnam. Do not substitute UTC unless the user explicitly asks for UTC."},
 			"relative":   map[string]any{"type": "string"},
 			"year":       map[string]any{"type": "integer"},
 			"month":      map[string]any{"type": "integer"},
@@ -51,7 +51,7 @@ func (s *Server) Tools() []Tool {
 		"properties": map[string]any{
 			"mode":       map[string]any{"type": "string", "enum": vocab.TimeModes.Enum()},
 			"calendar":   map[string]any{"type": "string", "enum": vocab.CalendarInputModes.Enum()},
-			"timezone":   map[string]any{"type": "string"},
+			"timezone":   map[string]any{"type": "string", "description": "IANA timezone name for local current/relative time, for example Asia/Ho_Chi_Minh for Vietnam. Do not substitute UTC unless the user explicitly asks for UTC."},
 			"relative":   map[string]any{"type": "string"},
 			"year":       map[string]any{"type": "integer"},
 			"month":      map[string]any{"type": "integer"},

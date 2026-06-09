@@ -232,6 +232,22 @@ export interface AnalysisRunResponse {
   run: AnalysisRunDTO;
 }
 
+export interface AnalysisRunEventDTO {
+  run_id: string;
+  seq: number;
+  event_type: AnalysisEvent["type"] | "usage" | string;
+  payload: unknown;
+  text: string;
+  created_at: string;
+}
+
+export interface AnalysisRunEventsResponse {
+  run: AnalysisRunDTO;
+  events: AnalysisRunEventDTO[];
+  next_seq: number;
+  has_more: boolean;
+}
+
 export interface CreateAnalysisRunInput {
   scope: string;
   entity: string;

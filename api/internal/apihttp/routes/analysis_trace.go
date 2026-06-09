@@ -294,7 +294,6 @@ func analysisTraceLogFields(runID string, record store.ChartRecord, req analyzeQ
 		"scope":          req.Scope,
 		"entity_addr":    req.Entity,
 		"topic":          req.Topic,
-		"mode":           analysisMode(req),
 		"prompt_version": analysis.SystemPromptVersion,
 		"time": map[string]int{
 			"year":  req.Time.Year,

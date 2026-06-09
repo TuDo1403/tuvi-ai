@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	_ "time/tzdata"
+
 	"tuvi/internal/core/calendar"
 	"tuvi/internal/core/lexicon"
 	"tuvi/internal/core/project"

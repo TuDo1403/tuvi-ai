@@ -6,9 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -22,6 +22,46 @@ import (
 	"tuvi/internal/store"
 )
 
+func postAnalysisRunAndCollectEvents(t *testing.T, tsURL string, chartID string, body string) (analysisRunResponse, string) {
+	t.Helper()
+	res, err := http.Post(tsURL+"/v1/charts/"+chartID+"/analysis-runs", "application/json", strings.NewReader(body))
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusCreated, res.StatusCode)
+	var createdRun analysisRunResponse
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&createdRun))
+	require.NotEmpty(t, createdRun.Run.ID)
+
+	var after int64
+	var text strings.Builder
+	require.Eventually(t, func() bool {
+		pageRes, err := http.Get(tsURL + "/v1/analysis-runs/" + createdRun.Run.ID + "/events?after=" + strconv.FormatInt(after, 10))
+		if err != nil {
+			return false
+		}
+		defer pageRes.Body.Close()
+		if pageRes.StatusCode != http.StatusOK {
+			return false
+		}
+		var page analysisRunEventsResponse
+		if err := json.NewDecoder(pageRes.Body).Decode(&page); err != nil {
+			return false
+		}
+		after = page.NextSeq
+		for _, event := range page.Events {
+			text.WriteString("event: ")
+			text.WriteString(event.EventType)
+			text.WriteByte('\n')
+			text.Write(event.Payload)
+			text.WriteByte('\n')
+			text.WriteString(event.Text)
+			text.WriteByte('\n')
+		}
+		return page.Run.Status == store.AnalysisRunDone || page.Run.Status == store.AnalysisRunError || page.Run.Status == store.AnalysisRunCancelled || page.Run.Status == store.AnalysisRunInterrupted
+	}, 3*time.Second, 25*time.Millisecond)
+	return createdRun, text.String()
+}
+
 func TestAnalyzeQuestionRunsBaselinePreflightBeforeAgent(t *testing.T) {
 	repo := store.NewMemoryChartRepository()
 	analysisRepo := store.NewMemoryAnalysisRepository()
@@ -32,13 +72,7 @@ func TestAnalyzeQuestionRunsBaselinePreflightBeforeAgent(t *testing.T) {
 	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
 	require.Equal(t, http.StatusCreated, status)
 
-	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&topic=career&year=2026&question=How%20is%20career%20in%202026")
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
-	body, err := io.ReadAll(res.Body)
-	require.NoError(t, err)
-	text := string(body)
+	_, text := postAnalysisRunAndCollectEvents(t, ts.URL, created.ID, `{"scope":"reading","entity":"chart","topic":"career","question":"How is career in 2026","time":{"year":2026}}`)
 	require.Contains(t, text, "event: state")
 	require.Contains(t, text, "event: memory_update")
 	require.Contains(t, text, "baseline.overview")
@@ -93,12 +127,7 @@ func TestAnalyzeQuestionPersistsSafeTrace(t *testing.T) {
 	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
 	require.Equal(t, http.StatusCreated, status)
 
-	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&question=Trace%20test")
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
-	_, err = io.ReadAll(res.Body)
-	require.NoError(t, err)
+	postAnalysisRunAndCollectEvents(t, ts.URL, created.ID, `{"scope":"reading","entity":"chart","question":"Trace test"}`)
 
 	history, err := analysisRepo.GetAnalysis(context.Background(), store.AnalysisQuery{ChartID: created.ID, EntityAddr: "chart", Scope: "history.reading", Status: store.AnalysisStatusFinal})
 	require.NoError(t, err)
@@ -163,13 +192,7 @@ func TestAnalyzeQuestionFailsWhenMCPToolIsNotConnected(t *testing.T) {
 	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
 	require.Equal(t, http.StatusCreated, status)
 
-	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&question=Tool%20failure")
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
-	body, err := io.ReadAll(res.Body)
-	require.NoError(t, err)
-	text := string(body)
+	_, text := postAnalysisRunAndCollectEvents(t, ts.URL, created.ID, `{"scope":"reading","entity":"chart","question":"Tool failure"}`)
 	require.Contains(t, text, "event: tool_result")
 	require.Contains(t, text, "event: error")
 	require.Contains(t, strings.ToLower(text), "not connected")
@@ -199,13 +222,7 @@ func TestAnalyzeQuestionReturnsAgentErrorWithoutPersistingEmptyFinal(t *testing.
 	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
 	require.Equal(t, http.StatusCreated, status)
 
-	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&question=Agent%20failure")
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
-	body, err := io.ReadAll(res.Body)
-	require.NoError(t, err)
-	text := string(body)
+	_, text := postAnalysisRunAndCollectEvents(t, ts.URL, created.ID, `{"scope":"reading","entity":"chart","question":"Agent failure"}`)
 	require.Contains(t, text, "event: error")
 	require.Contains(t, text, "usage limit")
 	require.Contains(t, text, "event: done")
@@ -245,14 +262,9 @@ func TestAnalyzeQuestionPersistsUsageEvents(t *testing.T) {
 	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
 	require.Equal(t, http.StatusCreated, status)
 
-	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&question=Usage%20test")
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
-	body, err := io.ReadAll(res.Body)
-	require.NoError(t, err)
-	require.Contains(t, string(body), "Usage answer.")
-	require.Contains(t, string(body), "event: done")
+	_, text := postAnalysisRunAndCollectEvents(t, ts.URL, created.ID, `{"scope":"reading","entity":"chart","question":"Usage test"}`)
+	require.Contains(t, text, "Usage answer.")
+	require.Contains(t, text, "event: done")
 
 	runs, err := runRepo.ListAnalysisRuns(context.Background(), store.AnalysisRunsQuery{ChartID: created.ID})
 	require.NoError(t, err)
@@ -267,48 +279,50 @@ func TestAnalyzeQuestionPersistsUsageEvents(t *testing.T) {
 func TestAnalyzeQuestionFlushesBaselineBeforeAgentCompletes(t *testing.T) {
 	repo := store.NewMemoryChartRepository()
 	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
 	release := make(chan struct{})
 	fake := &fakeAnalyzer{
 		wait:   release,
 		events: []analysis.Event{{Type: analysis.EventDelta, Text: "Career answer."}},
 	}
-	srv := NewServerWithAnalysis(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, fake)
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
 	require.Equal(t, http.StatusCreated, status)
 
-	url := ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&topic=career&year=2026&question=How%20is%20career%20in%202026"
-	responses := make(chan *http.Response, 1)
-	errors := make(chan error, 1)
-	go func() {
-		res, err := http.Get(url)
-		if err != nil {
-			errors <- err
-			return
-		}
-		responses <- res
-	}()
-
-	var res *http.Response
-	select {
-	case res = <-responses:
-	case err := <-errors:
-		require.NoError(t, err)
-	case <-time.After(2 * time.Second):
-		close(release)
-		t.Fatal("question analysis did not flush baseline SSE before analyzer completed")
-	}
-	defer res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
-	require.Contains(t, res.Header.Get("Content-Type"), "text/event-stream")
-
-	close(release)
-	body, err := io.ReadAll(res.Body)
+	res, err := http.Post(ts.URL+"/v1/charts/"+created.ID+"/analysis-runs", "application/json", strings.NewReader(`{"scope":"reading","entity":"chart","topic":"career","question":"How is career in 2026","time":{"year":2026}}`))
 	require.NoError(t, err)
-	text := string(body)
-	require.Contains(t, text, "event: state")
-	require.Contains(t, text, "event: memory_update")
+	defer res.Body.Close()
+	require.Equal(t, http.StatusCreated, res.StatusCode)
+	var createdRun analysisRunResponse
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&createdRun))
+
+	var text string
+	require.Eventually(t, func() bool {
+		pageRes, err := http.Get(ts.URL + "/v1/analysis-runs/" + createdRun.Run.ID + "/events?after=0")
+		if err != nil {
+			return false
+		}
+		defer pageRes.Body.Close()
+		if pageRes.StatusCode != http.StatusOK {
+			return false
+		}
+		var page analysisRunEventsResponse
+		if err := json.NewDecoder(pageRes.Body).Decode(&page); err != nil {
+			return false
+		}
+		var builder strings.Builder
+		for _, event := range page.Events {
+			builder.WriteString("event: ")
+			builder.WriteString(event.EventType)
+			builder.WriteByte('\n')
+			builder.Write(event.Payload)
+		}
+		text = builder.String()
+		return strings.Contains(text, "event: state") && strings.Contains(text, "event: memory_update")
+	}, 2*time.Second, 25*time.Millisecond)
+	close(release)
 }
 
 func TestAnalysisRunReplaysAfterOriginalConnectionIsGone(t *testing.T) {
@@ -343,24 +357,24 @@ func TestAnalysisRunReplaysAfterOriginalConnectionIsGone(t *testing.T) {
 		return payload.Run.Status == store.AnalysisRunDone
 	}, 2*time.Second, 25*time.Millisecond)
 
-	stream, err := http.Get(ts.URL + "/v1/analysis-runs/" + createdRun.Run.ID + "/stream?after=0")
+	page, err := http.Get(ts.URL + "/v1/analysis-runs/" + createdRun.Run.ID + "/events?after=0")
 	require.NoError(t, err)
-	defer stream.Body.Close()
-	require.Equal(t, http.StatusOK, stream.StatusCode)
-	streamBody, err := io.ReadAll(stream.Body)
+	defer page.Body.Close()
+	require.Equal(t, http.StatusOK, page.StatusCode)
+	var pageBody analysisRunEventsResponse
+	require.NoError(t, json.NewDecoder(page.Body).Decode(&pageBody))
+	pageText, err := json.Marshal(pageBody)
 	require.NoError(t, err)
-	text := string(streamBody)
-	require.Contains(t, text, "id: ")
-	require.Contains(t, text, `"seq"`)
-	require.Contains(t, text, "Replay answer.")
-	require.Contains(t, text, "event: done")
+	require.Contains(t, string(pageText), `"seq"`)
+	require.Contains(t, string(pageText), "Replay answer.")
+	require.Contains(t, string(pageText), string(analysis.EventDone))
 
-	replayed, err := http.Get(ts.URL + "/v1/analysis-runs/" + createdRun.Run.ID + "/stream?after=47")
+	replayed, err := http.Get(ts.URL + "/v1/analysis-runs/" + createdRun.Run.ID + "/events?after=" + strconv.FormatInt(pageBody.NextSeq, 10))
 	require.NoError(t, err)
 	defer replayed.Body.Close()
-	replayedBody, err := io.ReadAll(replayed.Body)
-	require.NoError(t, err)
-	require.NotContains(t, string(replayedBody), `"seq":1`)
+	var replayedBody analysisRunEventsResponse
+	require.NoError(t, json.NewDecoder(replayed.Body).Decode(&replayedBody))
+	require.Empty(t, replayedBody.Events)
 }
 
 func TestAnalysisRunWorkerCapacityStartsAtMostThreeRuns(t *testing.T) {
@@ -458,14 +472,9 @@ func TestAnalyzeQuestionReusesExpiredRunningRunAfterRestart(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&topic=general&question=Restart%20recovery")
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
-	body, err := io.ReadAll(res.Body)
-	require.NoError(t, err)
-	require.Contains(t, string(body), "Recovered answer.")
-	require.Contains(t, string(body), "event: done")
+	_, text := postAnalysisRunAndCollectEvents(t, ts.URL, created.ID, `{"scope":"reading","entity":"chart","topic":"general","question":"Restart recovery"}`)
+	require.Contains(t, text, "Recovered answer.")
+	require.Contains(t, text, "event: done")
 
 	runs, err := runRepo.ListAnalysisRuns(context.Background(), store.AnalysisRunsQuery{ChartID: created.ID})
 	require.NoError(t, err)
@@ -505,21 +514,115 @@ func TestAnalysisRunStreamRestartsStaleRunningRunWithoutLease(t *testing.T) {
 	require.NoError(t, err)
 
 	client := &http.Client{Timeout: 2 * time.Second}
-	stream, err := client.Get(ts.URL + "/v1/analysis-runs/" + stale.ID + "/stream?after=0")
-	require.NoError(t, err)
-	defer stream.Body.Close()
-	require.Equal(t, http.StatusOK, stream.StatusCode)
-	body, err := io.ReadAll(stream.Body)
-	require.NoError(t, err)
-	text := string(body)
-	require.Contains(t, text, "Recovered stream answer.")
-	require.Contains(t, text, "event: done")
+	var text string
+	var sawDone bool
+	var after int64
+	require.Eventually(t, func() bool {
+		res, err := client.Get(ts.URL + "/v1/analysis-runs/" + stale.ID + "/events?after=" + strconv.FormatInt(after, 10))
+		if err != nil {
+			return false
+		}
+		defer res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			return false
+		}
+		var page struct {
+			Events  []store.AnalysisRunEvent `json:"events"`
+			NextSeq int64                    `json:"next_seq"`
+		}
+		if err := json.NewDecoder(res.Body).Decode(&page); err != nil {
+			return false
+		}
+		after = page.NextSeq
+		for _, event := range page.Events {
+			text += event.Text
+			if event.EventType == string(analysis.EventDone) {
+				sawDone = true
+			}
+		}
+		return strings.Contains(text, "Recovered stream answer.") && sawDone
+	}, 2*time.Second, 25*time.Millisecond)
 
 	run, ok, err := runRepo.GetAnalysisRun(context.Background(), stale.ID)
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, store.AnalysisRunDone, run.Status)
 	require.Equal(t, 1, run.Attempts)
+}
+
+func TestAnalysisRunEventsEndpointReturnsPagedEvents(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	fake := &fakeAnalyzer{}
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	run, err := runRepo.CreateAnalysisRun(context.Background(), store.AnalysisRunInput{
+		ID:         "events-page-run",
+		ChartID:    created.ID,
+		EntityAddr: "chart",
+		Scope:      "reading",
+		Question:   "lá này có hạn ly hôn ko?",
+		Topic:      "custom",
+		RequestKey: "events-page-key",
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+	_, err = runRepo.AppendAnalysisRunEvent(context.Background(), store.AnalysisRunEventInput{RunID: run.ID, EventType: string(analysis.EventState), Payload: json.RawMessage(`{"label":"started"}`)})
+	require.NoError(t, err)
+	_, err = runRepo.AppendAnalysisRunEvent(context.Background(), store.AnalysisRunEventInput{RunID: run.ID, EventType: string(analysis.EventDelta), Payload: json.RawMessage(`{"text":"first"}`), Text: "first"})
+	require.NoError(t, err)
+	_, err = runRepo.AppendAnalysisRunEvent(context.Background(), store.AnalysisRunEventInput{RunID: run.ID, EventType: string(analysis.EventDelta), Payload: json.RawMessage(`{"text":"second"}`), Text: "second"})
+	require.NoError(t, err)
+
+	res, err := http.Get(ts.URL + "/v1/analysis-runs/" + run.ID + "/events?after=1&limit=1")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	var body struct {
+		Run     store.AnalysisRun        `json:"run"`
+		Events  []store.AnalysisRunEvent `json:"events"`
+		NextSeq int64                    `json:"next_seq"`
+		HasMore bool                     `json:"has_more"`
+	}
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&body))
+	require.Equal(t, run.ID, body.Run.ID)
+	require.Len(t, body.Events, 1)
+	require.Equal(t, int64(2), body.Events[0].Seq)
+	require.Equal(t, string(analysis.EventDelta), body.Events[0].EventType)
+	require.Equal(t, "first", body.Events[0].Text)
+	require.Equal(t, int64(2), body.NextSeq)
+	require.True(t, body.HasMore)
+}
+
+func TestAnalysisRunStreamEndpointIsGone(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	fake := &fakeAnalyzer{}
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+	run, err := runRepo.CreateAnalysisRun(context.Background(), store.AnalysisRunInput{
+		ID:         "removed-stream-run",
+		ChartID:    created.ID,
+		EntityAddr: "chart",
+		Scope:      "reading",
+		RequestKey: "removed-stream-key",
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+
+	res, err := http.Get(ts.URL + "/v1/analysis-runs/" + run.ID + "/stream")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusGone, res.StatusCode)
 }
 
 func TestCreateAnalysisRunLinksPendingAssistantMessageBeforeCompletion(t *testing.T) {
@@ -625,15 +728,34 @@ func TestAnalysisRunStreamRestartsStalledRunningRunWithUnexpiredLease(t *testing
 	require.NoError(t, err)
 
 	client := &http.Client{Timeout: 2 * time.Second}
-	stream, err := client.Get(ts.URL + "/v1/analysis-runs/" + stalled.ID + "/stream?after=0")
-	require.NoError(t, err)
-	defer stream.Body.Close()
-	require.Equal(t, http.StatusOK, stream.StatusCode)
-	body, err := io.ReadAll(stream.Body)
-	require.NoError(t, err)
-	text := string(body)
-	require.Contains(t, text, "Recovered leased stream answer.")
-	require.Contains(t, text, "event: done")
+	var text string
+	var sawDone bool
+	var after int64
+	require.Eventually(t, func() bool {
+		res, err := client.Get(ts.URL + "/v1/analysis-runs/" + stalled.ID + "/events?after=" + strconv.FormatInt(after, 10))
+		if err != nil {
+			return false
+		}
+		defer res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			return false
+		}
+		var page struct {
+			Events  []store.AnalysisRunEvent `json:"events"`
+			NextSeq int64                    `json:"next_seq"`
+		}
+		if err := json.NewDecoder(res.Body).Decode(&page); err != nil {
+			return false
+		}
+		after = page.NextSeq
+		for _, event := range page.Events {
+			text += event.Text
+			if event.EventType == string(analysis.EventDone) {
+				sawDone = true
+			}
+		}
+		return strings.Contains(text, "Recovered leased stream answer.") && sawDone
+	}, 2*time.Second, 25*time.Millisecond)
 
 	run, ok, err := runRepo.GetAnalysisRun(context.Background(), stalled.ID)
 	require.NoError(t, err)
