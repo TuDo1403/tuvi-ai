@@ -135,7 +135,18 @@ func cloneDefinition(def Definition) Definition {
 	def.FocusExcluded = cloneRequirements(def.FocusExcluded)
 	def.SpecialTags = append([]string(nil), def.SpecialTags...)
 	def.KnowledgeQueries = append([]string(nil), def.KnowledgeQueries...)
+	def.KnowledgeProfile = cloneKnowledgeProfile(def.KnowledgeProfile)
 	return def
+}
+
+func cloneKnowledgeProfile(profile KnowledgeProfile) KnowledgeProfile {
+	return KnowledgeProfile{
+		PositiveTerms:       append([]string(nil), profile.PositiveTerms...),
+		BreakerTerms:        append([]string(nil), profile.BreakerTerms...),
+		ReverseTerms:        append([]string(nil), profile.ReverseTerms...),
+		RequiredAnswers:     append([]string(nil), profile.RequiredAnswers...),
+		ReconciliationStyle: profile.ReconciliationStyle,
+	}
 }
 
 func cloneRequirements(reqs []Requirement) []Requirement {

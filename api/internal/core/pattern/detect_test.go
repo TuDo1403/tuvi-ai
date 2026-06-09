@@ -156,6 +156,54 @@ func TestSpecialPatternDefinitionsRequireKnowledgeSearch(t *testing.T) {
 	)
 }
 
+func TestDefaultDefinitionsExposeKnowledgeProfilesForSubtlePatterns(t *testing.T) {
+	defs := DefaultDefinitions()
+	cases := []struct {
+		id             ID
+		positiveTerm   string
+		breakerTerm    string
+		reverseTerm    string
+		requiredAnswer string
+	}{
+		{
+			id:             ID("vcd_da_la_dac_dia_hop_hanh_voi_menh"),
+			positiveTerm:   "sát tinh đắc địa độc thủ",
+			breakerTerm:    "Không Kiếp Triệt",
+			reverseTerm:    "Kim phùng Không tắc minh",
+			requiredAnswer: "does_chart_qualify_for_good_side",
+		},
+		{
+			id:             ID("menh_tai_quan_am_khong_vong"),
+			positiveTerm:   "phản vi kỳ cách",
+			breakerTerm:    "mệnh không vô chính diệu",
+			reverseTerm:    "tam hợp không vong",
+			requiredAnswer: "good_side_vs_breaker_side",
+		},
+		{
+			id:             ID("liem_trinh_hoa_ky"),
+			positiveTerm:   "Liêm Trinh Hóa Kị chuyển hóa",
+			breakerTerm:    "Liêm Trinh Hóa Kị phá cách",
+			reverseTerm:    "Liêm Trinh Kị xung chiếu",
+			requiredAnswer: "good_side_vs_breaker_side",
+		},
+	}
+
+	for _, tc := range cases {
+		def := requireDefinition(t, defs, tc.id)
+		require.NotEmptyf(t, def.KnowledgeProfile.PositiveTerms, "%s should expose positive doctrine terms", tc.id)
+		require.NotEmptyf(t, def.KnowledgeProfile.BreakerTerms, "%s should expose breaker doctrine terms", tc.id)
+		require.NotEmptyf(t, def.KnowledgeProfile.ReverseTerms, "%s should expose reverse lookup terms", tc.id)
+		require.NotEmptyf(t, def.KnowledgeProfile.RequiredAnswers, "%s should expose required synthesis answers", tc.id)
+		require.Contains(t, def.KnowledgeProfile.PositiveTerms, tc.positiveTerm)
+		require.Contains(t, def.KnowledgeProfile.BreakerTerms, tc.breakerTerm)
+		require.Contains(t, def.KnowledgeProfile.ReverseTerms, tc.reverseTerm)
+		require.Contains(t, def.KnowledgeProfile.RequiredAnswers, tc.requiredAnswer)
+		require.Contains(t, def.KnowledgeQueries, tc.positiveTerm)
+		require.Contains(t, def.KnowledgeQueries, tc.breakerTerm)
+		require.Contains(t, def.KnowledgeQueries, tc.reverseTerm)
+	}
+}
+
 func TestDefaultDefinitionsExposeSatPhaThamRule(t *testing.T) {
 	def := requireDefinition(t, DefaultDefinitions(), PatternSatPhaTham)
 

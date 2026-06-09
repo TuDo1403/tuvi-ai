@@ -24,13 +24,13 @@ func Name(id ID) string {
 	return string(id)
 }
 
-func DefinitionMetadata(id ID) (specialTags []string, requiresKnowledgeSearch bool, knowledgeQueries []string, interpretationRisk string) {
+func DefinitionMetadata(id ID) (specialTags []string, requiresKnowledgeSearch bool, knowledgeQueries []string, knowledgeProfile KnowledgeProfile, interpretationRisk string) {
 	for _, def := range defaultDefinitions {
 		if def.ID == id {
-			return append([]string(nil), def.SpecialTags...), def.RequiresKnowledgeSearch, append([]string(nil), def.KnowledgeQueries...), def.InterpretationRisk
+			return append([]string(nil), def.SpecialTags...), def.RequiresKnowledgeSearch, append([]string(nil), def.KnowledgeQueries...), cloneKnowledgeProfile(def.KnowledgeProfile), def.InterpretationRisk
 		}
 	}
-	return nil, false, nil, ""
+	return nil, false, nil, KnowledgeProfile{}, ""
 }
 
 func DefaultDefinitions() []Definition {

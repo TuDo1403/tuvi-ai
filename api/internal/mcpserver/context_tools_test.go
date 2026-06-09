@@ -61,6 +61,11 @@ func TestPatternMatchExposesKnowledgeSearchMetadataForSpecialPatterns(t *testing
 	require.True(t, vcd.RequiresKnowledgeSearch)
 	require.Contains(t, vcd.SpecialTags, "phan_vi_ky_cach")
 	require.NotEmpty(t, vcd.KnowledgeQueries)
+	require.Contains(t, vcd.KnowledgeQueries, "sát tinh đắc địa độc thủ")
+	require.Contains(t, vcd.KnowledgeQueries, "Kim phùng Không tắc minh")
+	require.Contains(t, vcd.KnowledgeProfile.PositiveTerms, "sát tinh đắc địa độc thủ")
+	require.Contains(t, vcd.KnowledgeProfile.BreakerTerms, "Không Kiếp Triệt")
+	require.Contains(t, vcd.KnowledgeProfile.RequiredAnswers, "does_chart_qualify_for_good_side")
 	require.NotEmpty(t, vcd.InterpretationRisk)
 	require.Contains(t, vcd.Cautions, "Run knowledge.search before interpreting this pattern as good or bad.")
 }

@@ -276,6 +276,36 @@ func TestAnalysisPromptRequiresKnowledgeSearchForLowMediumOrBadPatterns(t *testi
 	require.Contains(t, prompt, "status=validated")
 }
 
+func TestAnalysisPromptRequiresPatternKnowledgeProfileReconciliation(t *testing.T) {
+	prompt := analysisPrompt(store.ChartRecord{
+		ID: "chart-a",
+		Subject: chart.Subject{
+			LunarDay:   15,
+			LunarMonth: 6,
+			Year:       1990,
+			HourBranch: canon.BranchNgo,
+			Male:       true,
+		},
+	}, analyzeQuery{
+		Scope:       "reading",
+		Entity:      "chart",
+		Question:    "Luận giải toàn lá số.",
+		Topic:       "general",
+		HasQuestion: true,
+	})
+
+	require.Contains(t, prompt, "knowledge_profile")
+	require.Contains(t, prompt, "positive_terms")
+	require.Contains(t, prompt, "breaker_terms")
+	require.Contains(t, prompt, "reverse_terms")
+	require.Contains(t, prompt, "required_answers")
+	require.Contains(t, prompt, "PatternEvidencePacket")
+	require.Contains(t, prompt, "good_side")
+	require.Contains(t, prompt, "breaker_side")
+	require.Contains(t, prompt, "chart_fit_verdict")
+	require.Contains(t, prompt, "Nếu doctrine tốt tồn tại nhưng lá số chỉ hợp một phần")
+}
+
 func TestAnalysisPromptRequiresPerPatternMeaningAndKnowledgeDoctrine(t *testing.T) {
 	prompt := analysisPrompt(store.ChartRecord{
 		ID: "chart-a",

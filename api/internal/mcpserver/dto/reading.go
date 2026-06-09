@@ -74,11 +74,20 @@ type PatternMatchDTO struct {
 	SpecialTags             []string             `json:"special_tags,omitempty"`
 	RequiresKnowledgeSearch bool                 `json:"requires_knowledge_search"`
 	KnowledgeQueries        []string             `json:"knowledge_queries,omitempty"`
+	KnowledgeProfile        KnowledgeProfileDTO  `json:"knowledge_profile,omitempty"`
 	InterpretationRisk      string               `json:"interpretation_risk,omitempty"`
 	Evidence                []PatternEvidenceDTO `json:"evidence"`
 	SupportingEvidence      []PatternEvidenceDTO `json:"supporting_evidence"`
 	BreakingEvidence        []PatternEvidenceDTO `json:"breaking_evidence"`
 	Cautions                []string             `json:"cautions"`
+}
+
+type KnowledgeProfileDTO struct {
+	PositiveTerms       []string `json:"positive_terms,omitempty"`
+	BreakerTerms        []string `json:"breaker_terms,omitempty"`
+	ReverseTerms        []string `json:"reverse_terms,omitempty"`
+	RequiredAnswers     []string `json:"required_answers,omitempty"`
+	ReconciliationStyle string   `json:"reconciliation_style,omitempty"`
 }
 
 type PatternMatchPayload struct {

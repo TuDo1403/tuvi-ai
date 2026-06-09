@@ -50,6 +50,7 @@ type ReadingContextPayload = dto.ReadingContextPayload
 type ValidationIssueDTO = dto.ValidationIssueDTO
 type AnalysisValidatePayload = dto.AnalysisValidatePayload
 type PatternEvidenceDTO = dto.PatternEvidenceDTO
+type KnowledgeProfileDTO = dto.KnowledgeProfileDTO
 type PatternMatchDTO = dto.PatternMatchDTO
 type PatternMatchPayload = dto.PatternMatchPayload
 type AnalysisPayload = dto.AnalysisPayload

@@ -160,7 +160,7 @@ func (s *Server) PatternMatchDTO(dto board.DTO, view project.ChartView, match pa
 	} else if len(support) <= 1 {
 		strength = "weak"
 	}
-	specialTags, requiresKnowledgeSearch, knowledgeQueries, interpretationRisk := pattern.DefinitionMetadata(match.ID)
+	specialTags, requiresKnowledgeSearch, knowledgeQueries, knowledgeProfile, interpretationRisk := pattern.DefinitionMetadata(match.ID)
 	cautions := []string{"Check Mệnh, tam phương, Tuần/Triệt, and Phi Hóa before applying this pattern as a major claim."}
 	if requiresKnowledgeSearch {
 		cautions = append(cautions, "Run knowledge.search before interpreting this pattern as good or bad.")
@@ -179,11 +179,22 @@ func (s *Server) PatternMatchDTO(dto board.DTO, view project.ChartView, match pa
 		SpecialTags:             specialTags,
 		RequiresKnowledgeSearch: requiresKnowledgeSearch,
 		KnowledgeQueries:        knowledgeQueries,
+		KnowledgeProfile:        knowledgeProfileDTO(knowledgeProfile),
 		InterpretationRisk:      interpretationRisk,
 		Evidence:                support,
 		SupportingEvidence:      support,
 		BreakingEvidence:        []PatternEvidenceDTO{},
 		Cautions:                cautions,
+	}
+}
+
+func knowledgeProfileDTO(profile pattern.KnowledgeProfile) KnowledgeProfileDTO {
+	return KnowledgeProfileDTO{
+		PositiveTerms:       append([]string(nil), profile.PositiveTerms...),
+		BreakerTerms:        append([]string(nil), profile.BreakerTerms...),
+		ReverseTerms:        append([]string(nil), profile.ReverseTerms...),
+		RequiredAnswers:     append([]string(nil), profile.RequiredAnswers...),
+		ReconciliationStyle: profile.ReconciliationStyle,
 	}
 }
 

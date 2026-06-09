@@ -84,8 +84,8 @@ var defaultDefinitions = []Definition{
 	requiresKnowledge(sourceDefinition(ID("nhat_nguyet_dong_tranh_suu_mui"), "Nhật Nguyệt Đồng Tranh Sửu Mùi", []Requirement{FocusBranchRequirement(canon.BranchSuu, canon.BranchMui), StarRequirement(canon.StarThaiDuong), StarRequirement(canon.StarThaiAm)}, nil, nil, RelationConjunction), "Nhật Nguyệt đồng tranh Sửu Mùi", "Thái Dương Thái Âm đồng cung Sửu Mùi"),
 	requiresKnowledge(sourceDefinition(ID("thai_am_cu_hoi"), "Thái Âm Cư Hợi", []Requirement{FocusBranchRequirement(canon.BranchHoi), StarRequirement(canon.StarThaiAm)}, nil, nil, RelationConjunction), "Thái Âm cư Hợi", "Thái Âm tại Hợi"),
 	sourceDefinition(ID("liem_tham_ty_hoi"), "Liêm Tham Tỵ Hợi", []Requirement{FocusBranchRequirement(canon.BranchTi, canon.BranchHoi), StarRequirement(canon.StarLiemTrinh), StarRequirement(canon.StarThamLang)}, nil, nil, RelationConjunction),
-	requiresKnowledge(sourceDefinition(ID("liem_trinh_hoa_ky"), "Liêm Trinh Hóa Kỵ", []Requirement{StarTransformRequirement(canon.StarLiemTrinh, canon.TransformKy)}, []Requirement{FocusStarRequirement(canon.StarLiemTrinh)}, nil, RelationConjunction, RelationOpposition), "Liêm Trinh Hóa Kỵ", "Liêm Trinh Hóa Kỵ đồng cung xung chiếu"),
-	requiresKnowledge(sourceDefinition(ID("menh_tai_quan_am_khong_vong"), "Mệnh Tài Quan Ám Không Vong", []Requirement{FocusRoleRequirement(canon.RoleSelf), NonEmptyMajorPalaceRequirement(), MarkerRequirement(canon.MarkerTuan), StarRequirement(canon.StarDiaKhong), StarRequirement(canon.StarThienKhong)}, nil, nil, RelationTriad), "Mệnh Tài Quan ám Không Vong", "Mệnh Tài Quan Tuần Địa Không Thiên Không không vô chính diệu"),
+	withKnowledgeProfile(requiresKnowledge(sourceDefinition(ID("liem_trinh_hoa_ky"), "Liêm Trinh Hóa Kỵ", []Requirement{StarTransformRequirement(canon.StarLiemTrinh, canon.TransformKy)}, []Requirement{FocusStarRequirement(canon.StarLiemTrinh)}, nil, RelationConjunction, RelationOpposition), "Liêm Trinh Hóa Kỵ", "Liêm Trinh Hóa Kỵ đồng cung xung chiếu"), liemTrinhHoaKyProfile()),
+	withKnowledgeProfile(requiresKnowledge(sourceDefinition(ID("menh_tai_quan_am_khong_vong"), "Mệnh Tài Quan Ám Không Vong", []Requirement{FocusRoleRequirement(canon.RoleSelf), NonEmptyMajorPalaceRequirement(), MarkerRequirement(canon.MarkerTuan), StarRequirement(canon.StarDiaKhong), StarRequirement(canon.StarThienKhong)}, nil, nil, RelationTriad), "Mệnh Tài Quan ám Không Vong", "Mệnh Tài Quan Tuần Địa Không Thiên Không không vô chính diệu"), khongVongProfile()),
 	sourceStarDefinition(PatternSatPhaTham, "Sát Phá Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang}, nil, []Requirement{FocusStarRequirement(canon.StarVuKhuc), FocusStarRequirement(canon.StarLiemTrinh), FocusStarRequirement(canon.StarTuVi)}, RelationTriad),
 	sourceStarDefinition(ID("dao_hong_sat_pha_tham"), "Đào Hồng Sát Phá Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang, canon.StarDaoHoa}, nil, []Requirement{FocusStarRequirement(canon.StarVuKhuc), FocusStarRequirement(canon.StarLiemTrinh), FocusStarRequirement(canon.StarTuVi)}, RelationTriad),
 	sourceStarDefinition(ID("sat_pha_liem_tham"), "Sát Phá Liêm Tham", []canon.StarID{canon.StarThatSat, canon.StarPhaQuan, canon.StarThamLang, canon.StarLiemTrinh}, nil, nil, RelationTriad),
@@ -138,7 +138,7 @@ func sourceDefinition(id ID, name string, reqs, focus, focusExcluded []Requireme
 func requiresKnowledge(def Definition, queries ...string) Definition {
 	def.RequiresKnowledgeSearch = true
 	def.InterpretationRisk = "subtle_pattern_requires_doctrine_validation"
-	def.KnowledgeQueries = append(def.KnowledgeQueries, queries...)
+	def.KnowledgeQueries = appendUniqueStrings(def.KnowledgeQueries, queries...)
 	if len(def.KnowledgeQueries) == 0 {
 		def.KnowledgeQueries = append(def.KnowledgeQueries, def.Name)
 	}
@@ -148,7 +148,103 @@ func requiresKnowledge(def Definition, queries ...string) Definition {
 func phanViKyCach(def Definition, queries ...string) Definition {
 	def = requiresKnowledge(def, queries...)
 	def.SpecialTags = append(def.SpecialTags, "phan_vi_ky_cach")
+	return withKnowledgeProfile(def, phanViKyCachProfile())
+}
+
+func withKnowledgeProfile(def Definition, profile KnowledgeProfile) Definition {
+	def.RequiresKnowledgeSearch = true
+	if def.InterpretationRisk == "" {
+		def.InterpretationRisk = "subtle_pattern_requires_doctrine_validation"
+	}
+	def.KnowledgeProfile.PositiveTerms = appendUniqueStrings(def.KnowledgeProfile.PositiveTerms, profile.PositiveTerms...)
+	def.KnowledgeProfile.BreakerTerms = appendUniqueStrings(def.KnowledgeProfile.BreakerTerms, profile.BreakerTerms...)
+	def.KnowledgeProfile.ReverseTerms = appendUniqueStrings(def.KnowledgeProfile.ReverseTerms, profile.ReverseTerms...)
+	def.KnowledgeProfile.RequiredAnswers = appendUniqueStrings(def.KnowledgeProfile.RequiredAnswers, profile.RequiredAnswers...)
+	if def.KnowledgeProfile.ReconciliationStyle == "" {
+		def.KnowledgeProfile.ReconciliationStyle = profile.ReconciliationStyle
+	}
+	def.KnowledgeQueries = appendUniqueStrings(def.KnowledgeQueries, profile.PositiveTerms...)
+	def.KnowledgeQueries = appendUniqueStrings(def.KnowledgeQueries, profile.BreakerTerms...)
+	def.KnowledgeQueries = appendUniqueStrings(def.KnowledgeQueries, profile.ReverseTerms...)
 	return def
+}
+
+func phanViKyCachProfile() KnowledgeProfile {
+	return KnowledgeProfile{
+		PositiveTerms:       []string{"phản vi kỳ cách", "cách cục có thể chuyển xấu thành tốt"},
+		BreakerTerms:        []string{"phá cách", "điều kiện không thành cách"},
+		ReverseTerms:        []string{"luận tốt xấu", "cách cục tốt hay xấu"},
+		RequiredAnswers:     []string{"good_side_vs_breaker_side", "chart_fit_verdict"},
+		ReconciliationStyle: "good_side_vs_breaker_side",
+	}
+}
+
+func vcdKnowledgeProfile() KnowledgeProfile {
+	return KnowledgeProfile{
+		PositiveTerms: []string{
+			"sát tinh đắc địa độc thủ",
+			"VCD đắc Tam Không",
+			"VCD đắc Nhị Không",
+			"VCD đắc Nhất Không",
+			"bạch thủ thành gia",
+		},
+		BreakerTerms: []string{
+			"Không Kiếp Triệt",
+			"sát tinh hãm địa",
+			"thiếu cát tinh hội chiếu",
+		},
+		ReverseTerms: []string{
+			"Kim phùng Không tắc minh",
+			"Hỏa phùng Không tắc phát",
+			"Mệnh Kim Hỏa gặp Không",
+			"vo chinh dieu sat tinh doc thu",
+			"vo chinh dieu tam khong nhi khong nhat khong",
+		},
+		RequiredAnswers:     []string{"does_chart_qualify_for_good_side", "good_side_vs_breaker_side", "chart_fit_verdict"},
+		ReconciliationStyle: "good_side_vs_breaker_side",
+	}
+}
+
+func khongVongProfile() KnowledgeProfile {
+	return KnowledgeProfile{
+		PositiveTerms:       []string{"phản vi kỳ cách", "Mệnh Tài Quan ám Không Vong", "Không Vong phát cách"},
+		BreakerTerms:        []string{"mệnh không vô chính diệu", "thiếu điều kiện Không Vong", "Không Vong phá cách"},
+		ReverseTerms:        []string{"tam hợp không vong", "tuan dia khong thien khong", "menh tai quan khong vong"},
+		RequiredAnswers:     []string{"good_side_vs_breaker_side", "chart_fit_verdict"},
+		ReconciliationStyle: "good_side_vs_breaker_side",
+	}
+}
+
+func liemTrinhHoaKyProfile() KnowledgeProfile {
+	return KnowledgeProfile{
+		PositiveTerms:       []string{"Liêm Trinh Hóa Kị chuyển hóa", "Liêm Trinh Hóa Kị có thể tốt"},
+		BreakerTerms:        []string{"Liêm Trinh Hóa Kị phá cách", "Liêm Trinh Kị bất lợi"},
+		ReverseTerms:        []string{"Liêm Trinh Kị xung chiếu", "Liêm Trinh Hóa Kỵ đồng cung xung chiếu", "liem trinh hoa ky"},
+		RequiredAnswers:     []string{"good_side_vs_breaker_side", "chart_fit_verdict"},
+		ReconciliationStyle: "good_side_vs_breaker_side",
+	}
+}
+
+func appendUniqueStrings(base []string, values ...string) []string {
+	seen := make(map[string]bool, len(base)+len(values))
+	out := make([]string, 0, len(base)+len(values))
+	for _, value := range base {
+		trimmed := strings.TrimSpace(value)
+		if trimmed == "" || seen[trimmed] {
+			continue
+		}
+		seen[trimmed] = true
+		out = append(out, trimmed)
+	}
+	for _, value := range values {
+		trimmed := strings.TrimSpace(value)
+		if trimmed == "" || seen[trimmed] {
+			continue
+		}
+		seen[trimmed] = true
+		out = append(out, trimmed)
+	}
+	return out
 }
 
 func focusAnchored(def Definition) Definition {
@@ -157,14 +253,14 @@ func focusAnchored(def Definition) Definition {
 }
 
 func vcdDefinition(id ID, name string, reqs []Requirement, relations ...RelationMode) Definition {
-	return phanViKyCach(
+	return withKnowledgeProfile(phanViKyCach(
 		focusAnchored(sourceDefinition(id, name, reqs, nil, nil, relations...)),
 		name,
 		strings.Replace(name, "VCD", "Vô chính diệu", 1),
 		strings.Replace(name, "VCD", "vo chinh dieu", 1),
 		"Vô chính diệu Đắc Không phản vi kỳ cách",
 		"vo chinh dieu dac khong phan vi ky cach",
-	)
+	), vcdKnowledgeProfile())
 }
 
 func vcdExaltedDefinition(id ID, name string, star canon.StarID) Definition {

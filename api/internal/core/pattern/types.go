@@ -103,7 +103,16 @@ type Definition struct {
 	SpecialTags             []string
 	RequiresKnowledgeSearch bool
 	KnowledgeQueries        []string
+	KnowledgeProfile        KnowledgeProfile
 	InterpretationRisk      string
+}
+
+type KnowledgeProfile struct {
+	PositiveTerms       []string
+	BreakerTerms        []string
+	ReverseTerms        []string
+	RequiredAnswers     []string
+	ReconciliationStyle string
 }
 
 var (
