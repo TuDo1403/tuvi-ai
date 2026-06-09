@@ -31,6 +31,10 @@ type AnalysisRun struct {
 	FinalSignature     string            `json:"final_signature"`
 	ConversationID     string            `json:"conversation_id"`
 	AssistantMessageID string            `json:"assistant_message_id"`
+	WorkerID           string            `json:"worker_id"`
+	LeaseUntil         *time.Time        `json:"lease_until,omitempty"`
+	StartedAt          *time.Time        `json:"started_at,omitempty"`
+	Attempts           int               `json:"attempts"`
 	CreatedAt          time.Time         `json:"created_at"`
 	UpdatedAt          time.Time         `json:"updated_at"`
 	CompletedAt        *time.Time        `json:"completed_at,omitempty"`
@@ -57,6 +61,19 @@ type AnalysisRunStatusInput struct {
 	Status         string
 	Error          string
 	FinalSignature string
+}
+
+// AnalysisRunClaimInput claims queued work for one worker lease.
+type AnalysisRunClaimInput struct {
+	WorkerID string
+	LeaseFor time.Duration
+	Now      time.Time
+}
+
+// AnalysisRunQueueDepth summarizes active run backlog.
+type AnalysisRunQueueDepth struct {
+	Queued  int `json:"queued"`
+	Running int `json:"running"`
 }
 
 // AnalysisRunEvent is one persisted SSE event for replay/resume.

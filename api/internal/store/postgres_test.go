@@ -108,6 +108,22 @@ func TestAnalysisConversationUserIDRepairMigrationBackfillsAppliedSchemas(t *tes
 	require.Contains(t, down, "ALTER TABLE analysis_conversations DROP COLUMN IF EXISTS user_id")
 }
 
+func TestAnalysisScalabilityMigrationAddsRunLeasing(t *testing.T) {
+	up := readDBFile(t, "migrations/0009_analysis_scalability.up.sql")
+	require.Contains(t, up, "ADD COLUMN IF NOT EXISTS worker_id")
+	require.Contains(t, up, "ADD COLUMN IF NOT EXISTS lease_until")
+	require.Contains(t, up, "ADD COLUMN IF NOT EXISTS started_at")
+	require.Contains(t, up, "ADD COLUMN IF NOT EXISTS attempts")
+	require.Contains(t, up, "analysis_runs_queue_claim_idx")
+	require.Contains(t, up, "WHERE status = 'queued'")
+	require.Contains(t, up, "analysis_runs_running_lease_idx")
+	require.Contains(t, up, "WHERE status = 'running'")
+
+	down := readDBFile(t, "migrations/0009_analysis_scalability.down.sql")
+	require.Contains(t, down, "DROP INDEX IF EXISTS analysis_runs_running_lease_idx")
+	require.Contains(t, down, "DROP COLUMN IF EXISTS worker_id")
+}
+
 func TestKnowledgeMigrationDefinesVectorSearchStore(t *testing.T) {
 	up := readDBFile(t, "migrations/0005_knowledge_vectors.up.sql")
 	require.Contains(t, up, "CREATE EXTENSION IF NOT EXISTS vector")

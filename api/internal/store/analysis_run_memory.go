@@ -176,6 +176,57 @@ func (r *MemoryAnalysisRunRepository) ListAnalysisRuns(_ context.Context, query 
 	return out, nil
 }
 
+func (r *MemoryAnalysisRunRepository) ClaimQueuedAnalysisRun(_ context.Context, input AnalysisRunClaimInput) (AnalysisRun, bool, error) {
+	normalized, err := normalizeAnalysisRunClaimInput(input)
+	if err != nil {
+		return AnalysisRun{}, false, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var best AnalysisRun
+	for _, run := range r.runs {
+		if run.Status != AnalysisRunQueued {
+			continue
+		}
+		if best.ID == "" || run.CreatedAt.Before(best.CreatedAt) {
+			best = run
+		}
+	}
+	if best.ID == "" {
+		return AnalysisRun{}, false, nil
+	}
+
+	now := normalized.Now
+	leaseUntil := now.Add(normalized.LeaseFor)
+	best.Status = AnalysisRunRunning
+	best.WorkerID = normalized.WorkerID
+	best.LeaseUntil = &leaseUntil
+	if best.StartedAt == nil {
+		startedAt := now
+		best.StartedAt = &startedAt
+	}
+	best.Attempts++
+	best.UpdatedAt = now
+	r.runs[best.ID] = best
+	return cloneAnalysisRun(best), true, nil
+}
+
+func (r *MemoryAnalysisRunRepository) AnalysisRunQueueDepth(_ context.Context) (AnalysisRunQueueDepth, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var depth AnalysisRunQueueDepth
+	for _, run := range r.runs {
+		switch run.Status {
+		case AnalysisRunQueued:
+			depth.Queued++
+		case AnalysisRunRunning:
+			depth.Running++
+		}
+	}
+	return depth, nil
+}
+
 func analysisRunTerminal(status string) bool {
 	switch status {
 	case AnalysisRunDone, AnalysisRunError, AnalysisRunCancelled, AnalysisRunInterrupted:
@@ -189,6 +240,14 @@ func cloneAnalysisRun(run AnalysisRun) AnalysisRun {
 	if run.CompletedAt != nil {
 		completedAt := *run.CompletedAt
 		run.CompletedAt = &completedAt
+	}
+	if run.LeaseUntil != nil {
+		leaseUntil := *run.LeaseUntil
+		run.LeaseUntil = &leaseUntil
+	}
+	if run.StartedAt != nil {
+		startedAt := *run.StartedAt
+		run.StartedAt = &startedAt
 	}
 	return run
 }

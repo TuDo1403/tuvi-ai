@@ -130,6 +130,18 @@ func (r analysisRunRepository) ListAnalysisRuns(ctx context.Context, query store
 	return r.inner.ListAnalysisRuns(ctx, query)
 }
 
+func (r analysisRunRepository) ClaimQueuedAnalysisRun(ctx context.Context, input store.AnalysisRunClaimInput) (run store.AnalysisRun, ok bool, err error) {
+	started := time.Now()
+	defer func() { ObservePostgres("analysis_run.claim_queued", Status(err), Since(started)) }()
+	return r.inner.ClaimQueuedAnalysisRun(ctx, input)
+}
+
+func (r analysisRunRepository) AnalysisRunQueueDepth(ctx context.Context) (depth store.AnalysisRunQueueDepth, err error) {
+	started := time.Now()
+	defer func() { ObservePostgres("analysis_run.queue_depth", Status(err), Since(started)) }()
+	return r.inner.AnalysisRunQueueDepth(ctx)
+}
+
 type analysisConversationRepository struct {
 	inner store.AnalysisConversationRepository
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 )
 
 func normalizeAnalysisInput(input AnalysisInput) (AnalysisInput, error) {
@@ -86,6 +87,22 @@ func normalizeAnalysisRunInput(input AnalysisRunInput) (AnalysisRunInput, error)
 	}
 	if !validAnalysisRunStatus(input.Status) {
 		return AnalysisRunInput{}, fmt.Errorf("store: unsupported analysis run status %q", input.Status)
+	}
+	return input, nil
+}
+
+func normalizeAnalysisRunClaimInput(input AnalysisRunClaimInput) (AnalysisRunClaimInput, error) {
+	input.WorkerID = strings.TrimSpace(sanitizeAnalysisString(input.WorkerID))
+	if input.WorkerID == "" {
+		return AnalysisRunClaimInput{}, fmt.Errorf("store: worker_id is required")
+	}
+	if input.LeaseFor <= 0 {
+		input.LeaseFor = 5 * time.Minute
+	}
+	if input.Now.IsZero() {
+		input.Now = time.Now().UTC()
+	} else {
+		input.Now = input.Now.UTC()
 	}
 	return input, nil
 }

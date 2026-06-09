@@ -45,6 +45,10 @@ RETURNING
     final_signature,
     conversation_id,
     assistant_message_id,
+    worker_id,
+    lease_until,
+    started_at,
+    attempts,
     created_at,
     updated_at,
     completed_at`
@@ -67,6 +71,10 @@ SELECT
     final_signature,
     conversation_id,
     assistant_message_id,
+    worker_id,
+    lease_until,
+    started_at,
+    attempts,
     created_at,
     updated_at,
     completed_at
@@ -91,6 +99,10 @@ SELECT
     final_signature,
     conversation_id,
     assistant_message_id,
+    worker_id,
+    lease_until,
+    started_at,
+    attempts,
     created_at,
     updated_at,
     completed_at
@@ -126,9 +138,56 @@ RETURNING
     final_signature,
     conversation_id,
     assistant_message_id,
+    worker_id,
+    lease_until,
+    started_at,
+    attempts,
     created_at,
     updated_at,
     completed_at`
+
+	claimQueuedAnalysisRunSQL = `
+WITH picked AS (
+    SELECT id
+    FROM analysis_runs
+    WHERE status = 'queued'
+    ORDER BY created_at ASC
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE analysis_runs
+SET status = 'running',
+    worker_id = $1,
+    started_at = COALESCE(started_at, now()),
+    lease_until = now() + ($2::bigint * interval '1 millisecond'),
+    attempts = attempts + 1,
+    updated_at = now()
+FROM picked
+WHERE analysis_runs.id = picked.id
+RETURNING
+    analysis_runs.id,
+    analysis_runs.chart_id,
+    analysis_runs.entity_addr,
+    analysis_runs.scope,
+    analysis_runs.year,
+    analysis_runs.month,
+    analysis_runs.day,
+    analysis_runs.hour,
+    analysis_runs.question,
+    analysis_runs.topic,
+    analysis_runs.request_key,
+    analysis_runs.status,
+    analysis_runs.error,
+    analysis_runs.final_signature,
+    analysis_runs.conversation_id,
+    analysis_runs.assistant_message_id,
+    analysis_runs.worker_id,
+    analysis_runs.lease_until,
+    analysis_runs.started_at,
+    analysis_runs.attempts,
+    analysis_runs.created_at,
+    analysis_runs.updated_at,
+    analysis_runs.completed_at`
 
 	appendAnalysisRunEventSQL = `
 WITH next AS (
@@ -167,6 +226,10 @@ SELECT
     final_signature,
     conversation_id,
     assistant_message_id,
+    worker_id,
+    lease_until,
+    started_at,
+    attempts,
     created_at,
     updated_at,
     completed_at
@@ -175,6 +238,13 @@ WHERE chart_id = $1
   AND ($2 = '' OR status = $2)
 ORDER BY created_at DESC
 LIMIT $3`
+
+	analysisRunQueueDepthSQL = `
+SELECT
+    count(*) FILTER (WHERE status = 'queued')::int AS queued,
+    count(*) FILTER (WHERE status = 'running')::int AS running
+FROM analysis_runs
+WHERE status IN ('queued', 'running')`
 )
 
 // PostgresAnalysisRunRepository stores durable analysis runs in Postgres.
@@ -318,6 +388,35 @@ func (r *PostgresAnalysisRunRepository) ListAnalysisRuns(ctx context.Context, qu
 	return out, nil
 }
 
+func (r *PostgresAnalysisRunRepository) ClaimQueuedAnalysisRun(ctx context.Context, input AnalysisRunClaimInput) (AnalysisRun, bool, error) {
+	if err := r.ready(); err != nil {
+		return AnalysisRun{}, false, err
+	}
+	normalized, err := normalizeAnalysisRunClaimInput(input)
+	if err != nil {
+		return AnalysisRun{}, false, err
+	}
+	run, err := scanAnalysisRun(r.pool.QueryRow(ctx, claimQueuedAnalysisRunSQL, normalized.WorkerID, normalized.LeaseFor.Milliseconds()))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AnalysisRun{}, false, nil
+	}
+	if err != nil {
+		return AnalysisRun{}, false, err
+	}
+	return run, true, nil
+}
+
+func (r *PostgresAnalysisRunRepository) AnalysisRunQueueDepth(ctx context.Context) (AnalysisRunQueueDepth, error) {
+	if err := r.ready(); err != nil {
+		return AnalysisRunQueueDepth{}, err
+	}
+	var depth AnalysisRunQueueDepth
+	if err := r.pool.QueryRow(ctx, analysisRunQueueDepthSQL).Scan(&depth.Queued, &depth.Running); err != nil {
+		return AnalysisRunQueueDepth{}, err
+	}
+	return depth, nil
+}
+
 func (r *PostgresAnalysisRunRepository) ready() error {
 	if r == nil || r.pool == nil {
 		return fmt.Errorf("store: nil postgres pool")
@@ -349,6 +448,10 @@ func scanAnalysisRun(row analysisRunRow) (AnalysisRun, error) {
 		&run.FinalSignature,
 		&run.ConversationID,
 		&run.AssistantMessageID,
+		&run.WorkerID,
+		&run.LeaseUntil,
+		&run.StartedAt,
+		&run.Attempts,
 		&run.CreatedAt,
 		&run.UpdatedAt,
 		&run.CompletedAt,

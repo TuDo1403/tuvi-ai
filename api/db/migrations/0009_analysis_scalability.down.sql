@@ -1,0 +1,8 @@
+DROP INDEX IF EXISTS analysis_runs_running_lease_idx;
+DROP INDEX IF EXISTS analysis_runs_queue_claim_idx;
+
+ALTER TABLE analysis_runs
+    DROP COLUMN IF EXISTS attempts,
+    DROP COLUMN IF EXISTS started_at,
+    DROP COLUMN IF EXISTS lease_until,
+    DROP COLUMN IF EXISTS worker_id;
