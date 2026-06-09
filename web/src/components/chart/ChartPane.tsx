@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useChartStore } from "@/store/chart";
 import type { CellDTO, StarDTO } from "@/lib/types";
-import type { SelectedStarContext } from "../FocusDrawer";
+import type { SelectedStarContext } from "./types";
 import { Board } from "./Board";
 import { AspectOverlay } from "./AspectOverlay";
 import { Markers } from "./Markers";

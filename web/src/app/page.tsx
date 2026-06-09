@@ -1,5 +1,5 @@
-import { Observatory } from "@/components/Observatory";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return <Observatory />;
+  redirect("/luan-giai");
 }
