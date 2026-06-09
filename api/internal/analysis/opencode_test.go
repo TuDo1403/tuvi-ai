@@ -80,8 +80,10 @@ func TestOpencodeAnalyzerCreatesSessionAndPrompts(t *testing.T) {
 	require.NoError(t, err)
 
 	collected := collectEvents(t, events)
-	require.Equal(t, []EventType{EventDelta, EventDone}, eventTypes(collected))
+	require.Equal(t, []EventType{EventDelta, EventUsage, EventDone}, eventTypes(collected))
 	require.Equal(t, "Cung Mệnh có điểm nhấn.", collected[0].Text)
+	require.True(t, collected[1].Usage.Estimated)
+	require.Equal(t, "openai", collected[1].Usage.ProviderID)
 	mu.Lock()
 	defer mu.Unlock()
 	require.Equal(t, []string{"POST /session", "GET /event", "POST /session/sess-1/message"}, seen)
@@ -177,13 +179,14 @@ func TestOpencodeAnalyzerStreamsEventToolProgress(t *testing.T) {
 	require.NoError(t, err)
 
 	collected := collectEvents(t, events)
-	require.Equal(t, []EventType{EventToolCall, EventToolResult, EventDelta, EventDone}, eventTypes(collected))
+	require.Equal(t, []EventType{EventToolCall, EventToolResult, EventDelta, EventUsage, EventDone}, eventTypes(collected))
 	require.Equal(t, "tuvi_chart_overview_get", collected[0].Tool.Name)
 	require.Equal(t, "running", collected[0].Tool.State)
 	require.JSONEq(t, `{"chart_id":"chart-a"}`, string(collected[0].Tool.Input))
 	require.Equal(t, "tuvi_chart_overview_get", collected[1].Tool.Name)
 	require.Equal(t, "completed", collected[1].Tool.State)
 	require.Equal(t, "Live answer.", collected[2].Text)
+	require.True(t, collected[3].Usage.Estimated)
 }
 
 func TestOpencodeAnalyzerReturnsSessionErrorWhilePromptRequestIsOpen(t *testing.T) {
@@ -345,8 +348,9 @@ func TestOpencodeAnalyzerDoesNotTimeoutAfterAssistantProgressEvent(t *testing.T)
 	require.NoError(t, err)
 
 	collected := collectEvents(t, events)
-	require.Equal(t, []EventType{EventDelta, EventDone}, eventTypes(collected))
+	require.Equal(t, []EventType{EventDelta, EventUsage, EventDone}, eventTypes(collected))
 	require.Equal(t, "Final answer after progress.", collected[0].Text)
+	require.True(t, collected[1].Usage.Estimated)
 }
 
 func TestNormalizeOpencodeEventPreservesWhitespaceTextDeltas(t *testing.T) {
@@ -361,6 +365,33 @@ func TestNormalizeOpencodeEventPreservesWhitespaceTextDeltas(t *testing.T) {
 	require.Len(t, events, 1)
 	require.Equal(t, EventDelta, events[0].Type)
 	require.Equal(t, "\n\n| Cột | Giá trị |\n", events[0].Text)
+}
+
+func TestNormalizeOpencodeUsageEvent(t *testing.T) {
+	raw := opencodeStreamEvent{
+		Type: "message.updated",
+		Properties: mustJSON(t, map[string]any{
+			"sessionID": "sess-1",
+			"info": map[string]any{
+				"id":         "msg-a",
+				"role":       "assistant",
+				"modelID":    "gpt-5.5",
+				"providerID": "openai",
+				"usage": map[string]any{
+					"input":     100,
+					"output":    40,
+					"reasoning": 10,
+					"cacheRead": 5,
+				},
+			},
+		}),
+	}
+
+	events := normalizeOpencodeEvent(raw, "sess-1", map[string]string{}, map[string]string{})
+	require.Len(t, events, 1)
+	require.Equal(t, EventUsage, events[0].Type)
+	require.Equal(t, 155, events[0].Usage.TotalTokens)
+	require.Equal(t, "openai", events[0].Usage.ProviderID)
 }
 
 func TestNormalizeOpencodeEventMapsSessionError(t *testing.T) {
@@ -418,4 +449,11 @@ func writeOpenCodeEvent(t *testing.T, w http.ResponseWriter, eventType string, p
 	require.NoError(t, err)
 	_, err = fmt.Fprintf(w, "data: %s\n\n", data)
 	require.NoError(t, err)
+}
+
+func mustJSON(t *testing.T, v any) json.RawMessage {
+	t.Helper()
+	data, err := json.Marshal(v)
+	require.NoError(t, err)
+	return data
 }

@@ -9,22 +9,26 @@ type opencodeStreamEvent struct {
 }
 
 type opencodeEventProperties struct {
-	SessionID string             `json:"sessionID"`
-	MessageID string             `json:"messageID"`
-	PartID    string             `json:"partID"`
-	Field     string             `json:"field"`
-	Delta     string             `json:"delta"`
-	CallID    string             `json:"callID"`
-	Tool      string             `json:"tool"`
-	Input     json.RawMessage    `json:"input"`
-	Error     json.RawMessage    `json:"error"`
+	SessionID string               `json:"sessionID"`
+	MessageID string               `json:"messageID"`
+	PartID    string               `json:"partID"`
+	Field     string               `json:"field"`
+	Delta     string               `json:"delta"`
+	CallID    string               `json:"callID"`
+	Tool      string               `json:"tool"`
+	Input     json.RawMessage      `json:"input"`
+	Error     json.RawMessage      `json:"error"`
 	Info      *opencodeMessageInfo `json:"info"`
-	Part      *opencodePartEvent `json:"part"`
+	Part      *opencodePartEvent   `json:"part"`
 }
 
 type opencodeMessageInfo struct {
-	ID   string `json:"id"`
-	Role string `json:"role"`
+	ID         string         `json:"id"`
+	Role       string         `json:"role"`
+	ModelID    string         `json:"modelID"`
+	ProviderID string         `json:"providerID"`
+	Usage      map[string]any `json:"usage"`
+	RateLimit  map[string]any `json:"rateLimit"`
 }
 
 type opencodePartEvent struct {
@@ -48,6 +52,15 @@ func normalizeOpencodeEvent(raw opencodeStreamEvent, sessionID string, toolNames
 		return nil
 	}
 	switch raw.Type {
+	case "message.updated":
+		if props.Info == nil || props.Info.Role != "assistant" {
+			return nil
+		}
+		usage := usageEventFromMessageInfo(props.Info)
+		if usage == nil {
+			return nil
+		}
+		return []Event{{Type: EventUsage, Usage: usage}}
 	case "message.part.updated":
 		return normalizeOpencodePartUpdated(props, toolNames, partTypes)
 	case "message.part.delta":
@@ -78,6 +91,70 @@ func normalizeOpencodeEvent(raw opencodeStreamEvent, sessionID string, toolNames
 		return []Event{{Type: EventError, Text: formatOpencodeAgentError(props.Error)}}
 	}
 	return nil
+}
+
+func usageEventFromMessageInfo(info *opencodeMessageInfo) *UsageEvent {
+	if info == nil || len(info.Usage) == 0 {
+		return nil
+	}
+	promptTokens := usageInt(info.Usage, "input", "inputTokens", "promptTokens")
+	completionTokens := usageInt(info.Usage, "output", "outputTokens", "completionTokens")
+	reasoningTokens := usageInt(info.Usage, "reasoning", "reasoningTokens")
+	cachedInputTokens := usageInt(info.Usage, "cacheRead", "cachedInputTokens", "cachedInput")
+	totalTokens := usageInt(info.Usage, "total", "totalTokens")
+	if totalTokens == 0 {
+		totalTokens = promptTokens + completionTokens + reasoningTokens + cachedInputTokens
+	}
+	return &UsageEvent{
+		ProviderID:            info.ProviderID,
+		ModelID:               info.ModelID,
+		Status:                "ok",
+		PromptTokens:          promptTokens,
+		CompletionTokens:      completionTokens,
+		ReasoningTokens:       reasoningTokens,
+		CachedInputTokens:     cachedInputTokens,
+		TotalTokens:           totalTokens,
+		RateLimitRemaining:    usageInt(info.RateLimit, "remaining", "rateLimitRemaining"),
+		RateLimitResetSeconds: usageInt(info.RateLimit, "resetSeconds", "rateLimitResetSeconds", "reset"),
+		RawUsage:              rawJSON(info.Usage),
+		RawRateLimit:          rawJSON(info.RateLimit),
+	}
+}
+
+func usageInt(values map[string]any, keys ...string) int {
+	for _, key := range keys {
+		value, ok := values[key]
+		if !ok {
+			continue
+		}
+		switch typed := value.(type) {
+		case float64:
+			if typed > 0 {
+				return int(typed)
+			}
+		case int:
+			if typed > 0 {
+				return typed
+			}
+		case json.Number:
+			parsed, err := typed.Int64()
+			if err == nil && parsed > 0 {
+				return int(parsed)
+			}
+		}
+	}
+	return 0
+}
+
+func rawJSON(value any) json.RawMessage {
+	if value == nil {
+		return nil
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil
+	}
+	return data
 }
 
 func opencodeAgentActivity(raw opencodeStreamEvent, sessionID string, assistantMessages map[string]bool) bool {

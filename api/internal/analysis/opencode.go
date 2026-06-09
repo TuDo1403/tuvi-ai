@@ -77,6 +77,7 @@ type promptResult struct {
 }
 
 func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, req Request, out chan<- Event) {
+	started := time.Now()
 	eventCtx, cancelEvents := context.WithCancel(ctx)
 	defer cancelEvents()
 	eventCh, err := a.subscribeEvents(eventCtx)
@@ -89,6 +90,7 @@ func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, r
 		for _, event := range NormalizeOpencodeParts(parts) {
 			out <- event
 		}
+		out <- Event{Type: EventUsage, Usage: estimatedUsageEvent(req, a.model, completionTextFromParts(parts), started, "ok", "")}
 		out <- Event{Type: EventDone}
 		return
 	}
@@ -107,6 +109,8 @@ func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, r
 	sawLiveText := false
 	sawLiveThinking := false
 	sawLiveTool := false
+	usageEmitted := false
+	var completion strings.Builder
 	agentEventTimer := time.NewTimer(opencodeAgentErrorTimeout(a.agentErrorTimeout))
 	defer agentEventTimer.Stop()
 	agentEventTimeout := agentEventTimer.C
@@ -133,10 +137,13 @@ func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, r
 			switch event.Type {
 			case EventDelta:
 				sawLiveText = true
+				completion.WriteString(event.Text)
 			case EventThinking:
 				sawLiveThinking = true
 			case EventToolCall, EventToolResult:
 				sawLiveTool = true
+			case EventUsage:
+				usageEmitted = true
 			}
 			out <- event
 			if event.Type == EventError {
@@ -203,7 +210,13 @@ func (a *OpencodeAnalyzer) streamPrompt(ctx context.Context, sessionID string, r
 				if (event.Type == EventToolCall || event.Type == EventToolResult) && sawLiveTool {
 					continue
 				}
+				if event.Type == EventDelta {
+					completion.WriteString(event.Text)
+				}
 				out <- event
+			}
+			if !usageEmitted {
+				out <- Event{Type: EventUsage, Usage: estimatedUsageEvent(req, a.model, completion.String(), started, "ok", "")}
 			}
 			out <- Event{Type: EventDone}
 			return
@@ -220,4 +233,39 @@ func titleFor(req Request) string {
 		entity = "chart"
 	}
 	return "TuVi " + entity
+}
+
+func estimatedUsageEvent(req Request, defaultModel Model, completion string, started time.Time, status, errorType string) *UsageEvent {
+	model := req.Model
+	if model.ProviderID == "" && model.ModelID == "" {
+		model = defaultModel
+	}
+	return &UsageEvent{
+		ProviderID:      model.ProviderID,
+		ModelID:         model.ModelID,
+		Status:          status,
+		ErrorType:       errorType,
+		Estimated:       true,
+		PromptChars:     len([]rune(promptTextForUsage(req) + AnalyzerSystemPrompt)),
+		CompletionChars: len([]rune(completion)),
+		LatencyMS:       time.Since(started).Milliseconds(),
+	}
+}
+
+func promptTextForUsage(req Request) string {
+	prompt := req.Prompt
+	if strings.TrimSpace(prompt) == "" {
+		prompt = fmt.Sprintf("Analyze %s for chart %s in scope %s.", req.EntityAddr, req.ChartID, req.Scope)
+	}
+	return prompt
+}
+
+func completionTextFromParts(parts []OpencodePart) string {
+	var out strings.Builder
+	for _, part := range parts {
+		if part.Type == "text" {
+			out.WriteString(part.Text)
+		}
+	}
+	return out.String()
 }

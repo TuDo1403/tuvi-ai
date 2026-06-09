@@ -17,6 +17,7 @@ const (
 	EventToolResult   EventType = "tool_result"
 	EventMemoryUpdate EventType = "memory_update"
 	EventValidation   EventType = "validation"
+	EventUsage        EventType = "usage"
 	EventDelta        EventType = "delta"
 	EventSection      EventType = "section"
 	EventDone         EventType = "done"
@@ -56,6 +57,7 @@ type Event struct {
 	State        *StateEvent          `json:"state,omitempty"`
 	MemoryUpdate *MemoryUpdateEvent   `json:"memory_update,omitempty"`
 	Validation   *ValidationEvent     `json:"validation,omitempty"`
+	Usage        *UsageEvent          `json:"usage,omitempty"`
 }
 
 // ToolEvent records one opencode tool call or result.
@@ -83,6 +85,28 @@ type MemoryUpdateEvent struct {
 type ValidationEvent struct {
 	Status string   `json:"status"`
 	Issues []string `json:"issues,omitempty"`
+}
+
+// UsageEvent records normalized provider usage without exposing prompt content.
+type UsageEvent struct {
+	ProviderID            string          `json:"provider_id,omitempty"`
+	ModelID               string          `json:"model_id,omitempty"`
+	Status                string          `json:"status,omitempty"`
+	ErrorType             string          `json:"error_type,omitempty"`
+	HTTPStatus            int             `json:"http_status,omitempty"`
+	PromptTokens          int             `json:"prompt_tokens,omitempty"`
+	CompletionTokens      int             `json:"completion_tokens,omitempty"`
+	ReasoningTokens       int             `json:"reasoning_tokens,omitempty"`
+	CachedInputTokens     int             `json:"cached_input_tokens,omitempty"`
+	TotalTokens           int             `json:"total_tokens,omitempty"`
+	Estimated             bool            `json:"estimated,omitempty"`
+	PromptChars           int             `json:"prompt_chars,omitempty"`
+	CompletionChars       int             `json:"completion_chars,omitempty"`
+	LatencyMS             int64           `json:"latency_ms,omitempty"`
+	RateLimitRemaining    int             `json:"rate_limit_remaining,omitempty"`
+	RateLimitResetSeconds int             `json:"rate_limit_reset_seconds,omitempty"`
+	RawUsage              json.RawMessage `json:"raw_usage,omitempty"`
+	RawRateLimit          json.RawMessage `json:"raw_rate_limit,omitempty"`
 }
 
 // OpencodePart is the subset of opencode message parts this backend normalizes.
