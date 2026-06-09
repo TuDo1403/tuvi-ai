@@ -4,6 +4,7 @@ import { useChartStore } from "@/store/chart";
 import { TabBar } from "./TabBar";
 import { NavRail } from "./NavRail";
 import { SideNav } from "./SideNav";
+import { PageTransition } from "./PageTransition";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const isDesktop = useIsDesktop();
@@ -13,7 +14,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className={`app-shell theme-${appearanceMode}`}>
       {isDesktop && <SideNav />}
       {isTablet && <NavRail />}
-      <main className="app-content">{children}</main>
+      <main className="app-content"><PageTransition>{children}</PageTransition></main>
       {!isDesktop && !isTablet && <TabBar />}
     </div>
   );

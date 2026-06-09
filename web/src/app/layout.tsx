@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Cormorant_Garamond,
   Be_Vietnam_Pro,
@@ -35,6 +35,11 @@ const ibmMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Lá Số Tử Vi",
   description: "Tử Vi astrology engine",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#07070d",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

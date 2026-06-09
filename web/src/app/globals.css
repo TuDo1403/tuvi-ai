@@ -3257,3 +3257,11 @@ body {
 .slideover-scrim { position: fixed; inset: 0; background: rgba(7,7,13,.35); z-index: 50; }
 .slideover { position: fixed; top: 0; right: 0; bottom: 0; z-index: 51; width: min(420px, 92vw); overflow: auto;
   background: var(--surface-2); border-left: 1px solid var(--hairline-strong); padding: 16px; box-shadow: -8px 0 30px rgba(0,0,0,.5); }
+
+/* ─── Page transitions ───────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) { .page-transition { animation: none !important; } }
+
+/* ─── Skeleton shimmer ───────────────────────────────────────────────────────── */
+.skeleton { background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 37%, var(--surface) 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; border-radius: var(--radius-sm); }
+@keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
