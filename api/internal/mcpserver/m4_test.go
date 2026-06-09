@@ -30,6 +30,7 @@ func TestToolsListIncludesM4ReadSurfaceAndGatesWrites(t *testing.T) {
 		"placement.explain",
 		"knowledge.search",
 		"knowledge.card.get",
+		"knowledge.card.batch_get",
 		"calendar.resolve",
 		"overview.get",
 		"palace_context.get",

@@ -203,6 +203,8 @@ func (s *Server) CallTool(ctx context.Context, name string, args map[string]any)
 		return s.callKnowledgeSearch(args)
 	case "knowledge.card.get":
 		return s.callKnowledgeCardGet(ctx, args)
+	case "knowledge.card.batch_get":
+		return s.callKnowledgeCardBatchGet(ctx, args)
 	case "knowledge.card.update":
 		return s.callKnowledgeCardUpdate(ctx, args)
 	case "calendar.resolve":

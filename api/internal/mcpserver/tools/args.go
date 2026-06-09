@@ -138,5 +138,7 @@ type analysisArgs struct {
 
 type patternKnowledgeArgs struct {
 	store.PatternKnowledgeCardInput
-	Limit int `json:"limit"`
+	PatternIDs []string `json:"pattern_ids"`
+	Statuses   []string `json:"statuses"`
+	Limit      int      `json:"limit"`
 }

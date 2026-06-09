@@ -13,9 +13,10 @@ const (
 INSERT INTO pattern_knowledge_cards (
     pattern_id, locale, status, version, aliases, summary, claims,
     applicability_rules, failure_modes, source_chunk_ids, created_from_run_id,
-    confidence, metadata, updated_at
+    confidence, pattern_contract_version, knowledge_corpus_hash, prompt_version,
+    metadata, validated_at, last_used_at, updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now()
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now()
 )
 ON CONFLICT (pattern_id, locale, version) DO UPDATE SET
     status = EXCLUDED.status,
@@ -27,20 +28,27 @@ ON CONFLICT (pattern_id, locale, version) DO UPDATE SET
     source_chunk_ids = EXCLUDED.source_chunk_ids,
     created_from_run_id = EXCLUDED.created_from_run_id,
     confidence = EXCLUDED.confidence,
+    pattern_contract_version = EXCLUDED.pattern_contract_version,
+    knowledge_corpus_hash = EXCLUDED.knowledge_corpus_hash,
+    prompt_version = EXCLUDED.prompt_version,
     metadata = EXCLUDED.metadata,
+    validated_at = EXCLUDED.validated_at,
+    last_used_at = EXCLUDED.last_used_at,
     updated_at = now()
 RETURNING pattern_id, locale, status, version, aliases, summary, claims,
     applicability_rules, failure_modes, source_chunk_ids, created_from_run_id,
-    confidence, metadata, created_at, updated_at`
+    confidence, pattern_contract_version, knowledge_corpus_hash, prompt_version,
+    metadata, validated_at, last_used_at, created_at, updated_at`
 
 	listPatternKnowledgeCardsSQL = `
 SELECT pattern_id, locale, status, version, aliases, summary, claims,
     applicability_rules, failure_modes, source_chunk_ids, created_from_run_id,
-    confidence, metadata, created_at, updated_at
+    confidence, pattern_contract_version, knowledge_corpus_hash, prompt_version,
+    metadata, validated_at, last_used_at, created_at, updated_at
 FROM pattern_knowledge_cards
-WHERE ($1 = '' OR pattern_id = $1)
+WHERE (cardinality($1::text[]) = 0 OR pattern_id = ANY($1::text[]))
   AND ($2 = '' OR locale = $2)
-  AND ($3 = '' OR status = $3)
+  AND (cardinality($3::text[]) = 0 OR status = ANY($3::text[]))
 ORDER BY updated_at DESC, pattern_id, version DESC
 LIMIT $4`
 )
@@ -96,7 +104,12 @@ func (r *PostgresPatternKnowledgeRepository) UpsertPatternKnowledgeCard(ctx cont
 		chunks,
 		card.CreatedFromRunID,
 		card.Confidence,
+		card.PatternContractVersion,
+		card.KnowledgeCorpusHash,
+		card.PromptVersion,
 		card.Metadata,
+		card.ValidatedAt,
+		card.LastUsedAt,
 	))
 }
 
@@ -105,7 +118,7 @@ func (r *PostgresPatternKnowledgeRepository) ListPatternKnowledgeCards(ctx conte
 		return nil, err
 	}
 	limit := normalizePatternKnowledgeLimit(query.Limit)
-	rows, err := r.pool.Query(ctx, listPatternKnowledgeCardsSQL, query.PatternID, query.Locale, query.Status, limit)
+	rows, err := r.pool.Query(ctx, listPatternKnowledgeCardsSQL, patternKnowledgePatternIDs(query), query.Locale, patternKnowledgeStatuses(query), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +164,12 @@ func scanPatternKnowledgeCard(row patternKnowledgeCardRow) (PatternKnowledgeCard
 		&chunks,
 		&card.CreatedFromRunID,
 		&card.Confidence,
+		&card.PatternContractVersion,
+		&card.KnowledgeCorpusHash,
+		&card.PromptVersion,
 		&card.Metadata,
+		&card.ValidatedAt,
+		&card.LastUsedAt,
 		&card.CreatedAt,
 		&card.UpdatedAt,
 	); err != nil {

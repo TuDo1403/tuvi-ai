@@ -14,15 +14,21 @@ func (s *Server) callKnowledgeCardGet(ctx context.Context, args map[string]any) 
 		return errorResult(err), nil
 	}
 	cards, err := s.patternKnowledgeRepo.ListPatternKnowledgeCards(ctx, store.PatternKnowledgeCardQuery{
-		PatternID: parsed.PatternID,
-		Locale:    parsed.Locale,
-		Status:    parsed.Status,
-		Limit:     parsed.Limit,
+		PatternID:  parsed.PatternID,
+		PatternIDs: parsed.PatternIDs,
+		Locale:     parsed.Locale,
+		Status:     parsed.Status,
+		Statuses:   parsed.Statuses,
+		Limit:      parsed.Limit,
 	})
 	if err != nil {
 		return errorResult(err), nil
 	}
 	return jsonResult(PatternKnowledgePayload{Cards: cards})
+}
+
+func (s *Server) callKnowledgeCardBatchGet(ctx context.Context, args map[string]any) (CallResult, error) {
+	return s.callKnowledgeCardGet(ctx, args)
 }
 
 func (s *Server) callKnowledgeCardUpdate(ctx context.Context, args map[string]any) (CallResult, error) {

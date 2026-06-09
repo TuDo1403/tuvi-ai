@@ -20,46 +20,58 @@ const (
 // PatternKnowledgeCard is a reusable doctrine card for one deterministic
 // pattern. It must not contain chart-specific fortune conclusions.
 type PatternKnowledgeCard struct {
-	PatternID          string          `json:"pattern_id"`
-	Locale             string          `json:"locale"`
-	Status             string          `json:"status"`
-	Version            int             `json:"version"`
-	Aliases            []string        `json:"aliases"`
-	Summary            string          `json:"summary"`
-	Claims             []string        `json:"claims"`
-	ApplicabilityRules []string        `json:"applicability_rules"`
-	FailureModes       []string        `json:"failure_modes"`
-	SourceChunkIDs     []string        `json:"source_chunk_ids"`
-	CreatedFromRunID   string          `json:"created_from_run_id"`
-	Confidence         string          `json:"confidence"`
-	Metadata           json.RawMessage `json:"metadata"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	PatternID              string          `json:"pattern_id"`
+	Locale                 string          `json:"locale"`
+	Status                 string          `json:"status"`
+	Version                int             `json:"version"`
+	Aliases                []string        `json:"aliases"`
+	Summary                string          `json:"summary"`
+	Claims                 []string        `json:"claims"`
+	ApplicabilityRules     []string        `json:"applicability_rules"`
+	FailureModes           []string        `json:"failure_modes"`
+	SourceChunkIDs         []string        `json:"source_chunk_ids"`
+	CreatedFromRunID       string          `json:"created_from_run_id"`
+	Confidence             string          `json:"confidence"`
+	PatternContractVersion string          `json:"pattern_contract_version"`
+	KnowledgeCorpusHash    string          `json:"knowledge_corpus_hash"`
+	PromptVersion          string          `json:"prompt_version"`
+	Metadata               json.RawMessage `json:"metadata"`
+	ValidatedAt            *time.Time      `json:"validated_at,omitempty"`
+	LastUsedAt             *time.Time      `json:"last_used_at,omitempty"`
+	CreatedAt              time.Time       `json:"created_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
 }
 
 // PatternKnowledgeCardInput is the write shape for a reusable doctrine card.
 type PatternKnowledgeCardInput struct {
-	PatternID          string          `json:"pattern_id"`
-	Locale             string          `json:"locale"`
-	Status             string          `json:"status"`
-	Version            int             `json:"version"`
-	Aliases            []string        `json:"aliases"`
-	Summary            string          `json:"summary"`
-	Claims             []string        `json:"claims"`
-	ApplicabilityRules []string        `json:"applicability_rules"`
-	FailureModes       []string        `json:"failure_modes"`
-	SourceChunkIDs     []string        `json:"source_chunk_ids"`
-	CreatedFromRunID   string          `json:"created_from_run_id"`
-	Confidence         string          `json:"confidence"`
-	Metadata           json.RawMessage `json:"metadata"`
+	PatternID              string          `json:"pattern_id"`
+	Locale                 string          `json:"locale"`
+	Status                 string          `json:"status"`
+	Version                int             `json:"version"`
+	Aliases                []string        `json:"aliases"`
+	Summary                string          `json:"summary"`
+	Claims                 []string        `json:"claims"`
+	ApplicabilityRules     []string        `json:"applicability_rules"`
+	FailureModes           []string        `json:"failure_modes"`
+	SourceChunkIDs         []string        `json:"source_chunk_ids"`
+	CreatedFromRunID       string          `json:"created_from_run_id"`
+	Confidence             string          `json:"confidence"`
+	PatternContractVersion string          `json:"pattern_contract_version"`
+	KnowledgeCorpusHash    string          `json:"knowledge_corpus_hash"`
+	PromptVersion          string          `json:"prompt_version"`
+	Metadata               json.RawMessage `json:"metadata"`
+	ValidatedAt            *time.Time      `json:"validated_at,omitempty"`
+	LastUsedAt             *time.Time      `json:"last_used_at,omitempty"`
 }
 
 // PatternKnowledgeCardQuery filters reusable doctrine cards.
 type PatternKnowledgeCardQuery struct {
-	PatternID string
-	Locale    string
-	Status    string
-	Limit     int
+	PatternID  string
+	PatternIDs []string
+	Locale     string
+	Status     string
+	Statuses   []string
+	Limit      int
 }
 
 // MemoryPatternKnowledgeRepository is a thread-safe card store for tests and
@@ -99,14 +111,16 @@ func (r *MemoryPatternKnowledgeRepository) ListPatternKnowledgeCards(_ context.C
 	defer r.mu.RUnlock()
 
 	out := []PatternKnowledgeCard{}
+	patternIDs := stringSet(patternKnowledgePatternIDs(query))
+	statuses := stringSet(patternKnowledgeStatuses(query))
 	for _, card := range r.cards {
-		if query.PatternID != "" && card.PatternID != query.PatternID {
+		if len(patternIDs) > 0 && !patternIDs[card.PatternID] {
 			continue
 		}
 		if query.Locale != "" && card.Locale != query.Locale {
 			continue
 		}
-		if query.Status != "" && card.Status != query.Status {
+		if len(statuses) > 0 && !statuses[card.Status] {
 			continue
 		}
 		out = append(out, clonePatternKnowledgeCard(card))
@@ -153,20 +167,52 @@ func normalizePatternKnowledgeCardInput(input PatternKnowledgeCardInput) (Patter
 		metadata = json.RawMessage(`{}`)
 	}
 	return PatternKnowledgeCard{
-		PatternID:          patternID,
-		Locale:             locale,
-		Status:             status,
-		Version:            version,
-		Aliases:            cleanStringList(input.Aliases),
-		Summary:            strings.TrimSpace(input.Summary),
-		Claims:             cleanStringList(input.Claims),
-		ApplicabilityRules: cleanStringList(input.ApplicabilityRules),
-		FailureModes:       cleanStringList(input.FailureModes),
-		SourceChunkIDs:     cleanStringList(input.SourceChunkIDs),
-		CreatedFromRunID:   strings.TrimSpace(input.CreatedFromRunID),
-		Confidence:         strings.TrimSpace(input.Confidence),
-		Metadata:           metadata,
+		PatternID:              patternID,
+		Locale:                 locale,
+		Status:                 status,
+		Version:                version,
+		Aliases:                cleanStringList(input.Aliases),
+		Summary:                strings.TrimSpace(input.Summary),
+		Claims:                 cleanStringList(input.Claims),
+		ApplicabilityRules:     cleanStringList(input.ApplicabilityRules),
+		FailureModes:           cleanStringList(input.FailureModes),
+		SourceChunkIDs:         cleanStringList(input.SourceChunkIDs),
+		CreatedFromRunID:       strings.TrimSpace(input.CreatedFromRunID),
+		Confidence:             strings.TrimSpace(input.Confidence),
+		PatternContractVersion: strings.TrimSpace(input.PatternContractVersion),
+		KnowledgeCorpusHash:    strings.TrimSpace(input.KnowledgeCorpusHash),
+		PromptVersion:          strings.TrimSpace(input.PromptVersion),
+		Metadata:               metadata,
+		ValidatedAt:            cloneTimePtr(input.ValidatedAt),
+		LastUsedAt:             cloneTimePtr(input.LastUsedAt),
 	}, nil
+}
+
+func patternKnowledgePatternIDs(query PatternKnowledgeCardQuery) []string {
+	values := append([]string(nil), query.PatternIDs...)
+	if strings.TrimSpace(query.PatternID) != "" {
+		values = append(values, query.PatternID)
+	}
+	return cleanStringList(values)
+}
+
+func patternKnowledgeStatuses(query PatternKnowledgeCardQuery) []string {
+	values := append([]string(nil), query.Statuses...)
+	if strings.TrimSpace(query.Status) != "" {
+		values = append(values, query.Status)
+	}
+	return cleanStringList(values)
+}
+
+func stringSet(values []string) map[string]bool {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(values))
+	for _, value := range values {
+		out[value] = true
+	}
+	return out
 }
 
 func normalizePatternKnowledgeLimit(limit int) int {
@@ -204,5 +250,15 @@ func clonePatternKnowledgeCard(card PatternKnowledgeCard) PatternKnowledgeCard {
 	card.FailureModes = append([]string(nil), card.FailureModes...)
 	card.SourceChunkIDs = append([]string(nil), card.SourceChunkIDs...)
 	card.Metadata = append(json.RawMessage(nil), card.Metadata...)
+	card.ValidatedAt = cloneTimePtr(card.ValidatedAt)
+	card.LastUsedAt = cloneTimePtr(card.LastUsedAt)
 	return card
+}
+
+func cloneTimePtr(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	cloned := *value
+	return &cloned
 }
