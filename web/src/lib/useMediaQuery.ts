@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 export const BREAKPOINTS = { tablet: 641, desktop: 1024 } as const;
 
@@ -8,20 +8,24 @@ export function isDesktopWidth(width: number): boolean {
   return width >= BREAKPOINTS.desktop;
 }
 
-// SSR-safe: defaults to `false` on the server and first client paint, then
-// syncs on mount to avoid hydration mismatches. The initial `false` means
-// server HTML and the first client render agree, eliminating hydration
-// mismatches that would arise from reading window.matchMedia at render time.
+// SSR-safe: the server snapshot is `false`, so the server HTML and the first
+// client render agree (no hydration mismatch); the client then subscribes to
+// the media query and re-renders on changes. useSyncExternalStore keeps this
+// out of an effect, avoiding extra renders and set-state-in-effect.
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    const mql = window.matchMedia(query);
-    setMatches(mql.matches);
-    const onChange = (e: MediaQueryListEvent) => setMatches(e.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, [query]);
-  return matches;
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      const mql = window.matchMedia(query);
+      mql.addEventListener("change", onStoreChange);
+      return () => mql.removeEventListener("change", onStoreChange);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
 }
 
 export function useIsDesktop(): boolean {
