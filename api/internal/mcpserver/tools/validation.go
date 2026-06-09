@@ -106,6 +106,18 @@ func (s *Server) callAnalysisValidate(args map[string]any) (CallResult, error) {
 		if !hasText("khuyến nghị", "khuyen nghi", "lời khuyên", "loi khuyen") {
 			addMissingSection("recommendation")
 		}
+		if !hasText("Tràng Sinh", "Trang Sinh", "life_stage", "sinh-vượng-suy", "sinh vuong suy") && !hasEvidence("root.trang_sinh_circle") {
+			addMissingSection("root.trang_sinh_circle")
+		}
+		if !hasText("vòng Thái Tuế", "vong Thai Tue", "Thái Tuế", "Thai Tue") && !hasEvidence("root.thai_tue_circle") {
+			addMissingSection("root.thai_tue_circle")
+		}
+		if !hasText("palace-local pattern", "cách cục tại cung", "cach cuc tai cung", "pattern tại cung", "pattern tai cung") && !hasEvidence("palaces.each.pattern_effects") {
+			addMissingSection("palaces.each.pattern_effects")
+		}
+		if !hasText("palace-local Phi Hóa", "palace-local Phi Hoa", "Phi Hóa tại cung", "Phi Hoa tai cung", "phi hóa tại cung", "phi hoa tai cung") && !hasEvidence("palaces.each.phi_hoa") {
+			addMissingSection("palaces.each.phi_hoa")
+		}
 	}
 	if mode == "palace_reading" || mode == "topic_reading" {
 		if !hasText("Mệnh", "Menh") && !hasText("Tật Ách", "Tat Ach") && !hasText("Thân", "Than") && !hasText("Phúc Đức", "Phuc Duc") && !hasEvidence("root.person_model") {

@@ -245,3 +245,43 @@ func TestAnalysisValidateRequiresDailyTimingCoverage(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(complete.Content[0].Text), &completePayload))
 	require.Equal(t, "pass", completePayload.Status)
 }
+
+func TestAnalysisValidateRequiresFullChartRootCyclesAndPalaceLocalMechanics(t *testing.T) {
+	srv := New(convention.CohocVNReference())
+
+	shallow, err := srv.CallTool(context.Background(), "analysis.validate", map[string]any{
+		"chart_id":       chartIDFromBirth(t, srv),
+		"mode":           "full_chart_reading",
+		"question":       "Luận giải toàn lá số.",
+		"topic":          "general",
+		"draft":          "## 1. Nhận định thẳng\nMệnh, Tật Ách, Thân, Phúc Đức và Mệnh-Tài-Quan-Di đã được phân tích. ## 3. Luận 12 cung nguyên cục. Có đủ 12 cung và khuyến nghị.",
+		"method_profile": "tam_hop_80_phi_tinh_20",
+		"evidence_refs":  []string{"root.menh", "root.tat_ach", "root.than", "root.phuc", "root.menh_tai_quan_di", "palaces.12", "recommendation"},
+	})
+	require.NoError(t, err)
+	require.False(t, shallow.IsError)
+
+	var shallowPayload AnalysisValidatePayload
+	require.NoError(t, json.Unmarshal([]byte(shallow.Content[0].Text), &shallowPayload))
+	require.Equal(t, "fail", shallowPayload.Status)
+	require.Contains(t, shallowPayload.MissingSections, "root.trang_sinh_circle")
+	require.Contains(t, shallowPayload.MissingSections, "root.thai_tue_circle")
+	require.Contains(t, shallowPayload.MissingSections, "palaces.each.pattern_effects")
+	require.Contains(t, shallowPayload.MissingSections, "palaces.each.phi_hoa")
+
+	complete, err := srv.CallTool(context.Background(), "analysis.validate", map[string]any{
+		"chart_id":       chartIDFromBirth(t, srv),
+		"mode":           "full_chart_reading",
+		"question":       "Luận giải toàn lá số.",
+		"topic":          "general",
+		"draft":          "## 1. Nhận định thẳng\nMệnh, Tật Ách, Thân, Phúc Đức và Mệnh-Tài-Quan-Di đã được phân tích. Vòng Tràng Sinh cho biết nhịp sinh-vượng-suy của khí cục. Vòng Thái Tuế cho biết khí chất xã hội và phản ứng điển hình. ## 3. Luận 12 cung nguyên cục. Có đủ 12 cung. Palace-local pattern: mỗi cung giải thích cách cục tại cung và tác động. Palace-local Phi Hóa: mỗi cung giải thích nguồn hóa, sao nhận hóa, nhập cung và cơ chế. Khuyến nghị: nên giữ kỷ luật.",
+		"method_profile": "tam_hop_80_phi_tinh_20",
+		"evidence_refs":  []string{"root.menh", "root.tat_ach", "root.than", "root.phuc", "root.menh_tai_quan_di", "palaces.12", "recommendation"},
+	})
+	require.NoError(t, err)
+	require.False(t, complete.IsError)
+
+	var completePayload AnalysisValidatePayload
+	require.NoError(t, json.Unmarshal([]byte(complete.Content[0].Text), &completePayload))
+	require.Equal(t, "pass", completePayload.Status)
+}

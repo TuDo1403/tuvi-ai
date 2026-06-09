@@ -304,6 +304,38 @@ func TestAnalysisPromptRequiresPerPatternMeaningAndKnowledgeDoctrine(t *testing.
 	require.Contains(t, prompt, "confidence_adjustment")
 }
 
+func TestFullChartPromptRequiresRootCyclesPalaceLocalMechanicsAndIncrementalMemory(t *testing.T) {
+	prompt := analysisPrompt(store.ChartRecord{
+		ID: "chart-a",
+		Subject: chart.Subject{
+			LunarDay:   15,
+			LunarMonth: 6,
+			Year:       1990,
+			HourBranch: canon.BranchNgo,
+			Male:       true,
+		},
+	}, analyzeQuery{
+		Scope:       "reading",
+		Entity:      "chart",
+		Question:    "Luận giải toàn lá số.",
+		Topic:       "general",
+		HasQuestion: true,
+	})
+
+	require.Contains(t, prompt, "Tràng Sinh")
+	require.Contains(t, prompt, "vòng Thái Tuế")
+	require.Contains(t, prompt, "knowledge.search")
+	require.Contains(t, prompt, "palace-local pattern")
+	require.Contains(t, prompt, "palace-local Phi Hóa")
+	require.Contains(t, prompt, "palaces.each.pattern_effects")
+	require.Contains(t, prompt, "palaces.each.phi_hoa")
+	require.Contains(t, prompt, "root.trang_sinh_circle")
+	require.Contains(t, prompt, "root.thai_tue_circle")
+	require.Contains(t, prompt, "analysis.update")
+	require.Contains(t, prompt, "status=draft")
+	require.Contains(t, prompt, "section_checkpoint")
+}
+
 func TestValidatorFailsShallowPatternSummaries(t *testing.T) {
 	prompt := analysis.ValidatorPrompt
 
