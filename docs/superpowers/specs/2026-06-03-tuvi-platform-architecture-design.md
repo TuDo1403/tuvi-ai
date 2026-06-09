@@ -396,7 +396,7 @@ per-chart).
 - `GET /v1/charts/{id}/analyze?scope=&year=` — **SSE** lazy analysis.
 - `POST /v1/charts/{id}/conversations` · `POST …/conversations/{cid}/messages` (SSE) · `GET …/conversations`.
 - `GET /v1/content/{entity}?locale=` — Tier-1 instant meaning.
-- `GET /healthz` · `/metrics` · `/swagger`.
+- `GET /healthz` · `/metrics`.
 
 **Behavior:** SSE **single-flight** per signature (concurrent miss → one agent run, others attach);
 cache-hit replays to final; cancel discards partial (persist only on `Done`). **Input validation +

@@ -1,0 +1,132 @@
+{
+  "uid": "tuvi-observability",
+  "title": "TuVi API Observability",
+  "tags": ["tuvi", "mcp", "agent", "postgres"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {"from": "now-1h", "to": "now"},
+  "templating": {
+    "list": [
+      {"name": "run_id", "type": "textbox", "query": ".*", "current": {"text": ".*", "value": ".*"}, "label": "Run ID regex"},
+      {"name": "user_id", "type": "textbox", "query": ".*", "current": {"text": ".*", "value": ".*"}, "label": "User ID regex"},
+      {"name": "question_hash", "type": "textbox", "query": ".*", "current": {"text": ".*", "value": ".*"}, "label": "Question hash regex"}
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "HTTP latency p50/p95/p99",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.50, sum(rate(tuvi_http_request_duration_seconds_bucket[$__rate_interval])) by (le, route))", "legendFormat": "p50 {{route}}"},
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.95, sum(rate(tuvi_http_request_duration_seconds_bucket[$__rate_interval])) by (le, route))", "legendFormat": "p95 {{route}}"},
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.99, sum(rate(tuvi_http_request_duration_seconds_bucket[$__rate_interval])) by (le, route))", "legendFormat": "p99 {{route}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "MCP tool call latency p95/p99",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.95, sum(rate(tuvi_mcp_tool_call_duration_seconds_bucket[$__rate_interval])) by (le, tool))", "legendFormat": "p95 {{tool}}"},
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.99, sum(rate(tuvi_mcp_tool_call_duration_seconds_bucket[$__rate_interval])) by (le, tool))", "legendFormat": "p99 {{tool}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Algorithm latency p50/p95/p99",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.50, sum(rate(tuvi_algorithm_duration_seconds_bucket[$__rate_interval])) by (le, operation))", "legendFormat": "p50 {{operation}}"},
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.95, sum(rate(tuvi_algorithm_duration_seconds_bucket[$__rate_interval])) by (le, operation))", "legendFormat": "p95 {{operation}}"},
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.99, sum(rate(tuvi_algorithm_duration_seconds_bucket[$__rate_interval])) by (le, operation))", "legendFormat": "p99 {{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Postgres latency p95/p99",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.95, sum(rate(tuvi_postgres_query_duration_seconds_bucket[$__rate_interval])) by (le, operation))", "legendFormat": "p95 {{operation}}"},
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "histogram_quantile(0.99, sum(rate(tuvi_postgres_query_duration_seconds_bucket[$__rate_interval])) by (le, operation))", "legendFormat": "p99 {{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "CPU usage",
+      "gridPos": {"h": 7, "w": 8, "x": 0, "y": 16},
+      "targets": [
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "sum(rate(tuvi_process_cpu_seconds_total[$__rate_interval])) by (mode)", "legendFormat": "{{mode}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Memory usage",
+      "gridPos": {"h": 7, "w": 8, "x": 8, "y": 16},
+      "targets": [
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "tuvi_process_memory_bytes", "legendFormat": "{{type}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Goroutines",
+      "gridPos": {"h": 7, "w": 8, "x": 16, "y": 16},
+      "targets": [
+        {"datasource": {"uid": "tuvi-prometheus"}, "expr": "tuvi_process_goroutines", "legendFormat": "goroutines"}
+      ]
+    },
+    {
+      "id": 8,
+      "type": "logs",
+      "title": "Agent reasoning/tool trace by run or question",
+      "gridPos": {"h": 12, "w": 24, "x": 0, "y": 23},
+      "targets": [
+        {
+          "datasource": {"uid": "tuvi-loki"},
+          "expr": "{compose_service=\"api\"} |= \"tuvi_trace\" | json | component=\"api.analysis\" | run_id=~\"$run_id\" | user_id=~\"$user_id\" | question_hash=~\"$question_hash\"",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 9,
+      "type": "logs",
+      "title": "MCP tool debug stream",
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 35},
+      "targets": [
+        {
+          "datasource": {"uid": "tuvi-loki"},
+          "expr": "{compose_service=\"api\"} |= \"tuvi_trace\" | json | component=\"mcp\"",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
+    }
+  ]
+}
