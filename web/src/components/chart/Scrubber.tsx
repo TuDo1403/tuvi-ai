@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState, type CSSProperties } from "react";
+import { t } from "@/i18n/t";
 
 const Y0 = 2004, Y1 = 2074;
 const DRAG_SENSITIVITY = 1.9;
@@ -147,7 +148,7 @@ export function Scrubber({ year, month, birthYear, onYearChange, onMonthChange }
   return (
     <div className="scrubber">
       <div className="scrub-head">
-        <div className="lbl">Đại vận · Lưu niên · Lưu nguyệt</div>
+        <div className="lbl">{t("chart.scrubberLabel")}</div>
         <span className="now">
           Năm <b>{year}</b>
           <small>{cc} · {age} tuổi</small>

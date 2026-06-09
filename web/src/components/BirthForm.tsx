@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { BirthInput } from "@/lib/types";
 import { DEFAULT_BIRTH } from "@/lib/hooks";
+import { t } from "@/i18n/t";
 
 interface BirthFormProps {
   onSubmit: (input: BirthInput) => void;
@@ -46,7 +47,7 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
 
   return (
     <form className="form" onSubmit={(e) => e.preventDefault()}>
-      <h3>Lập lá số</h3>
+      <h3>{t("birthForm.heading")}</h3>
 
       {/* Calendar toggle */}
       <div className="seg" style={{ marginTop: 0 }}>
@@ -69,7 +70,7 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
       {/* Date + time */}
       <div className="date-parts" aria-label="Ngày sinh theo thứ tự ngày tháng năm">
         <div className="date-field">
-          <label>Ngày <span>DD</span></label>
+          <label>{t("birthForm.dayLabel")} <span>DD</span></label>
           <input
             aria-label="Ngày sinh DD"
             type="text"
@@ -84,7 +85,7 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
         </div>
         <span className="date-sep" aria-hidden="true">/</span>
         <div className="date-field">
-          <label>Tháng <span>MM</span></label>
+          <label>{t("birthForm.monthLabel")} <span>MM</span></label>
           <input
             aria-label="Tháng sinh MM"
             type="text"
@@ -99,7 +100,7 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
         </div>
         <span className="date-sep" aria-hidden="true">/</span>
         <div className="date-field date-year-field">
-          <label>Năm <span>YYYY</span></label>
+          <label>{t("birthForm.yearLabel")} <span>YYYY</span></label>
           <input
             aria-label="Năm sinh YYYY"
             type="text"
@@ -112,13 +113,11 @@ export function BirthForm({ onSubmit, loading }: BirthFormProps) {
           />
         </div>
       </div>
-      <div className="date-order-note">
-        Thứ tự nhập: <b>Ngày / Tháng / Năm</b>. Ví dụ <b>14/03/2000</b> là ngày 14, tháng 03.
-      </div>
+      <div className="date-order-note">{t("birthForm.dateOrderNote")}</div>
 
       <div className="grid2">
         <div className="full-row">
-          <label>Giờ sinh</label>
+          <label>{t("birthForm.timeLabel")}</label>
           <input
             type="time"
             value={time}

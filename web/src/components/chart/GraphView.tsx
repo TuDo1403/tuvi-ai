@@ -4,6 +4,7 @@ import { useGraph } from "@/lib/hooks";
 import type { GraphNodeDTO } from "@/lib/types";
 import { transformClass } from "@/lib/elements";
 import { RING } from "./AspectOverlay";
+import { t } from "@/i18n/t";
 
 interface GraphViewProps {
   chartId: string | null;
@@ -143,7 +144,7 @@ export function GraphView({ chartId, year, month, onNodeClick }: GraphViewProps)
       })}
       <g className="glegend">
         <text x="24" y="34">Pattern DAG · {patternNodes.length} cách cục · {placementNodes.length} placements</text>
-        <text x="24" y="52">Tím: lập cách · vàng: tam hợp · đỏ: xung chiếu · xanh: kích hoạt hạn</text>
+        <text x="24" y="52">{t("chart.graphLegend")}</text>
       </g>
     </svg>
   );

@@ -3,6 +3,7 @@
 import type { BoardDTO, CellDTO, StarDTO } from "@/lib/types";
 import { Cell } from "./Cell";
 import { GRID_MAP, RING, branchAt } from "./AspectOverlay";
+import { t } from "@/i18n/t";
 
 interface BoardProps {
   board: BoardDTO;
@@ -101,7 +102,7 @@ export function Board({
         <ellipse cx="100" cy="100" rx="36" ry="92" stroke="#8b5cf6" strokeWidth=".7" />
         <circle cx="100" cy="100" r="70" stroke="#d8b566" strokeWidth=".5" opacity=".5" />
       </svg>
-      <div className="title">LÁ SỐ · 命盤</div>
+      <div className="title">{t("chart.boardTitle")}</div>
       <div className="yr">{center.year_stem}{center.year_branch}</div>
       <div className="yrcc">{center.year_stem} {center.year_branch}</div>
       <div className="cuc">

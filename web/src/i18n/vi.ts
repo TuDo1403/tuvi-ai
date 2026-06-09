@@ -16,11 +16,22 @@ export const vi = {
     placeholder: "Nhắn cho thầy Tử Vi…",
     send: "Gửi",
   },
+  birthForm: {
+    heading: "Lập lá số",
+    dayLabel: "Ngày",
+    monthLabel: "Tháng",
+    yearLabel: "Năm",
+    dateOrderNote: "Thứ tự nhập: Ngày / Tháng / Năm. Ví dụ 14/03/2000 là ngày 14, tháng 03.",
+    timeLabel: "Giờ sinh",
+  },
   chart: {
     boardTab: "Địa Bàn",
     graphTab: "Tinh Đồ",
     appearanceModern: "Hiện đại",
     appearanceClassic: "Cổ điển",
+    boardTitle: "LÁ SỐ · 命盤",
+    graphLegend: "Tím: lập cách · vàng: tam hợp · đỏ: xung chiếu · xanh: kích hoạt hạn",
+    scrubberLabel: "Đại vận · Lưu niên · Lưu nguyệt",
   },
   inspector: {
     askPalace: "Hỏi về cung này",
