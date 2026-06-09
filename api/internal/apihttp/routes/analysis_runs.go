@@ -13,7 +13,11 @@ import (
 	"tuvi/internal/telemetry"
 )
 
-const analysisRunWorkerLeaseDuration = 2 * time.Hour
+const (
+	analysisRunWorkerLeaseDuration = 2 * time.Hour
+	analysisRunOrphanedGrace       = 30 * time.Second
+	analysisRunStalledGrace        = 4 * time.Minute
+)
 
 func (s *Server) createOrReuseAnalysisRun(ctx context.Context, record store.ChartRecord, req analyzeQuery, requestKey string) (store.AnalysisRun, error) {
 	key := record.ID + "\x00" + requestKey
@@ -34,16 +38,11 @@ func (s *Server) createOrReuseAnalysisRunOnce(ctx context.Context, record store.
 	if active, ok, err := s.runRepo.GetActiveAnalysisRun(ctx, record.ID, requestKey); err != nil {
 		return store.AnalysisRun{}, err
 	} else if ok {
-		expired := analysisRunLeaseExpired(active, time.Now().UTC())
-		if active.Status == store.AnalysisRunQueued || s.isRunActive(active.ID) || expired {
-			logAnalysisRunTrace("analysis_run_reused", active.ID, record, req, map[string]any{"status": active.Status})
-			if active.Status == store.AnalysisRunQueued || expired {
-				s.startAnalysisRunWorker(record, req, requestKey, active)
-			}
-			return active, nil
+		logAnalysisRunTrace("analysis_run_reused", active.ID, record, req, map[string]any{"status": active.Status})
+		if s.analysisRunNeedsWorker(active, time.Now().UTC()) {
+			s.startAnalysisRunWorker(record, req, requestKey, active)
 		}
-		logAnalysisRunTrace("analysis_run_interrupted", active.ID, record, req, map[string]any{"status": active.Status})
-		_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: active.ID, Status: store.AnalysisRunInterrupted, Error: "run was active in a previous API process"})
+		return active, nil
 	}
 
 	run, err := s.runRepo.CreateAnalysisRun(ctx, store.AnalysisRunInput{
@@ -150,6 +149,59 @@ func (s *Server) releaseAnalysisRunSlotLocked() {
 	select {
 	case <-s.runSlots:
 	default:
+	}
+}
+
+func (s *Server) ensureAnalysisRunWorker(ctx context.Context, run store.AnalysisRun) error {
+	if !s.analysisRunNeedsWorker(run, time.Now().UTC()) {
+		return nil
+	}
+	record, ok, err := s.repo.GetChart(ctx, run.ChartID, "")
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("chart %s not found for analysis run %s", run.ChartID, run.ID)
+	}
+	req := analyzeQueryFromRun(run)
+	requestKey := strings.TrimSpace(run.RequestKey)
+	if requestKey == "" {
+		requestKey = analysisSignature(record, req.Scope, req.Entity, req.Time, "", req.Question)
+	}
+	s.startAnalysisRunWorker(record, req, requestKey, run)
+	return nil
+}
+
+func (s *Server) analysisRunNeedsWorker(run store.AnalysisRun, now time.Time) bool {
+	switch run.Status {
+	case store.AnalysisRunQueued:
+		return true
+	case store.AnalysisRunRunning:
+		if s.isRunActive(run.ID) {
+			return false
+		}
+		if now.Sub(run.UpdatedAt) >= analysisRunStalledGrace {
+			return true
+		}
+		if analysisRunLeaseExpired(run, now) {
+			return true
+		}
+		return run.LeaseUntil == nil && now.Sub(run.UpdatedAt) >= analysisRunOrphanedGrace
+	default:
+		return false
+	}
+}
+
+func analyzeQueryFromRun(run store.AnalysisRun) analyzeQuery {
+	return analyzeQuery{
+		Scope:              run.Scope,
+		Entity:             run.EntityAddr,
+		Question:           run.Question,
+		Topic:              run.Topic,
+		ConversationID:     run.ConversationID,
+		AssistantMessageID: run.AssistantMessageID,
+		Time:               run.Time,
+		HasQuestion:        strings.TrimSpace(run.Question) != "",
 	}
 }
 
@@ -347,11 +399,14 @@ func (s *Server) recordAnalysisUsageEvent(ctx context.Context, runID string, usa
 
 func (s *Server) streamAnalysisRunEvents(w http.ResponseWriter, r *http.Request, runID string, afterSeq int64) {
 	setSSEHeaders(w)
-	if _, ok, err := s.runRepo.GetAnalysisRun(r.Context(), runID); err != nil {
+	if run, ok, err := s.runRepo.GetAnalysisRun(r.Context(), runID); err != nil {
 		writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
 		return
 	} else if !ok {
 		writeSSE(w, string(analysis.EventError), map[string]string{"error": "analysis run not found"})
+		return
+	} else if err := s.ensureAnalysisRunWorker(r.Context(), run); err != nil {
+		writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
 		return
 	}
 	ticker := time.NewTicker(runStreamPollInterval)
@@ -379,6 +434,10 @@ func (s *Server) streamAnalysisRunEvents(w http.ResponseWriter, r *http.Request,
 		}
 		if !ok {
 			writeSSE(w, string(analysis.EventError), map[string]string{"error": "analysis run not found"})
+			return
+		}
+		if err := s.ensureAnalysisRunWorker(r.Context(), run); err != nil {
+			writeSSE(w, string(analysis.EventError), map[string]string{"error": err.Error()})
 			return
 		}
 		if analysisRunStatusTerminal(run.Status) {

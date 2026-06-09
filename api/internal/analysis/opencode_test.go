@@ -353,6 +353,74 @@ func TestOpencodeAnalyzerDoesNotTimeoutAfterAssistantProgressEvent(t *testing.T)
 	require.True(t, collected[1].Usage.Estimated)
 }
 
+func TestOpencodeAnalyzerTimesOutWhenAgentStallsAfterProgress(t *testing.T) {
+	eventReady := make(chan struct{})
+	promptStarted := make(chan struct{})
+	progressSent := make(chan struct{})
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /session":
+			writeJSON(t, w, map[string]any{"id": "sess-1"})
+		case "GET /event":
+			w.Header().Set("Content-Type", "text/event-stream")
+			flusher := w.(http.Flusher)
+			fmt.Fprint(w, "data: {\"id\":\"evt-ready\",\"type\":\"server.connected\",\"properties\":{}}\n\n")
+			flusher.Flush()
+			close(eventReady)
+			<-promptStarted
+			writeOpenCodeEvent(t, w, "message.part.updated", map[string]any{
+				"sessionID": "sess-1",
+				"time":      1,
+				"part": map[string]any{
+					"id":        "prt-tool",
+					"sessionID": "sess-1",
+					"messageID": "msg-1",
+					"type":      "tool",
+					"callID":    "call-1",
+					"tool":      "tuvi_chart_analysis_get",
+					"state": map[string]any{
+						"status": "running",
+						"input":  map[string]any{"chart_id": "chart-a"},
+						"time":   map[string]any{"start": 1},
+					},
+				},
+			})
+			flusher.Flush()
+			close(progressSent)
+			<-release
+		case "POST /session/sess-1/message":
+			<-eventReady
+			close(promptStarted)
+			<-progressSent
+			<-release
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(func() {
+		close(release)
+		server.Close()
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	analyzer := NewOpencodeAnalyzer(OpencodeConfig{
+		BaseURL:          server.URL,
+		Client:           server.Client(),
+		AgentIdleTimeout: 50 * time.Millisecond,
+	})
+	events, err := analyzer.Analyze(ctx, Request{ChartID: "chart-a", EntityAddr: "chart", Prompt: "Analyze chart"})
+	require.NoError(t, err)
+
+	started := time.Now()
+	collected := collectEvents(t, events)
+	require.Less(t, time.Since(started), 500*time.Millisecond)
+	require.Equal(t, []EventType{EventToolCall, EventError}, eventTypes(collected))
+	require.Equal(t, "tuvi_chart_analysis_get", collected[0].Tool.Name)
+	require.Contains(t, collected[1].Text, "OpenCode agent made no progress")
+}
+
 func TestNormalizeOpencodeEventPreservesWhitespaceTextDeltas(t *testing.T) {
 	events := normalizeOpencodeEvent(opencodeStreamEvent{
 		Type: "session.next.text.delta",

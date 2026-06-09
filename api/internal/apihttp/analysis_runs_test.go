@@ -475,6 +475,102 @@ func TestAnalyzeQuestionReusesExpiredRunningRunAfterRestart(t *testing.T) {
 	require.Equal(t, 2, runs[0].Attempts)
 }
 
+func TestAnalysisRunStreamRestartsStaleRunningRunWithoutLease(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{{Type: analysis.EventDelta, Text: "Recovered stream answer."}}}
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	stale, err := runRepo.CreateAnalysisRun(context.Background(), store.AnalysisRunInput{
+		ID:         "stale-stream-run",
+		ChartID:    created.ID,
+		EntityAddr: "chart",
+		Scope:      "reading",
+		Question:   "lá này có hạn ly hôn ko?",
+		Topic:      "general",
+		RequestKey: "stale-stream-key",
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+	_, err = runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{
+		ID:     stale.ID,
+		Status: store.AnalysisRunRunning,
+		Now:    time.Now().UTC().Add(-2 * time.Minute),
+	})
+	require.NoError(t, err)
+
+	client := &http.Client{Timeout: 2 * time.Second}
+	stream, err := client.Get(ts.URL + "/v1/analysis-runs/" + stale.ID + "/stream?after=0")
+	require.NoError(t, err)
+	defer stream.Body.Close()
+	require.Equal(t, http.StatusOK, stream.StatusCode)
+	body, err := io.ReadAll(stream.Body)
+	require.NoError(t, err)
+	text := string(body)
+	require.Contains(t, text, "Recovered stream answer.")
+	require.Contains(t, text, "event: done")
+
+	run, ok, err := runRepo.GetAnalysisRun(context.Background(), stale.ID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, store.AnalysisRunDone, run.Status)
+	require.Equal(t, 1, run.Attempts)
+}
+
+func TestAnalysisRunStreamRestartsStalledRunningRunWithUnexpiredLease(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{{Type: analysis.EventDelta, Text: "Recovered leased stream answer."}}}
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	stalled, err := runRepo.CreateAnalysisRun(context.Background(), store.AnalysisRunInput{
+		ID:         "stalled-stream-run",
+		ChartID:    created.ID,
+		EntityAddr: "chart",
+		Scope:      "reading",
+		Question:   "lá này có hạn ly hôn ko?",
+		Topic:      "general",
+		RequestKey: "stalled-stream-key",
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+	_, err = runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{
+		ID:       stalled.ID,
+		Status:   store.AnalysisRunRunning,
+		WorkerID: "api:stalled-stream-run",
+		LeaseFor: 2 * time.Hour,
+		Now:      time.Now().UTC().Add(-5 * time.Minute),
+	})
+	require.NoError(t, err)
+
+	client := &http.Client{Timeout: 2 * time.Second}
+	stream, err := client.Get(ts.URL + "/v1/analysis-runs/" + stalled.ID + "/stream?after=0")
+	require.NoError(t, err)
+	defer stream.Body.Close()
+	require.Equal(t, http.StatusOK, stream.StatusCode)
+	body, err := io.ReadAll(stream.Body)
+	require.NoError(t, err)
+	text := string(body)
+	require.Contains(t, text, "Recovered leased stream answer.")
+	require.Contains(t, text, "event: done")
+
+	run, ok, err := runRepo.GetAnalysisRun(context.Background(), stalled.ID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, store.AnalysisRunDone, run.Status)
+	require.Equal(t, 2, run.Attempts)
+}
+
 type blockingCapacityAnalyzer struct {
 	calls   atomic.Int64
 	active  atomic.Int64
