@@ -15,6 +15,7 @@ func TestChartMigrationAndQueriesDefineInputOnlyStore(t *testing.T) {
 	require.Contains(t, up, "convention JSONB NOT NULL")
 	require.Contains(t, up, "build_hash BYTEA NOT NULL")
 	require.Contains(t, up, "UNIQUE (user_id, build_hash)")
+	require.Contains(t, up, "charts_build_hash_created_idx")
 	require.NotContains(t, up, "board")
 	require.NotContains(t, up, "placements")
 
@@ -58,6 +59,8 @@ func TestAnalysisRunMigrationAndQueriesDefineDurableStreamStore(t *testing.T) {
 	require.Contains(t, up, "next_seq BIGINT NOT NULL DEFAULT 1")
 	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS analysis_run_events")
 	require.Contains(t, up, "PRIMARY KEY (run_id, seq)")
+	require.Contains(t, up, "analysis_runs_chart_status_created_idx")
+	require.Contains(t, up, "WHERE status IN ('queued', 'running')")
 
 	down := readDBFile(t, "migrations/0003_analysis_runs.down.sql")
 	require.Contains(t, down, "DROP TABLE IF EXISTS analysis_run_events")
@@ -81,6 +84,7 @@ func TestAnalysisConversationMigrationAndQueriesDefineChatStore(t *testing.T) {
 	require.Contains(t, up, "UNIQUE (conversation_id, seq)")
 	require.Contains(t, up, "ALTER TABLE analysis_runs ADD COLUMN IF NOT EXISTS conversation_id")
 	require.Contains(t, up, "ALTER TABLE analysis_runs ADD COLUMN IF NOT EXISTS assistant_message_id")
+	require.Contains(t, up, "analysis_conversations_chart_status_updated_idx")
 
 	down := readDBFile(t, "migrations/0004_analysis_conversations.down.sql")
 	require.Contains(t, down, "DROP TABLE IF EXISTS analysis_messages")
@@ -92,6 +96,32 @@ func TestAnalysisConversationMigrationAndQueriesDefineChatStore(t *testing.T) {
 	require.Contains(t, queries, "-- name: CreateAnalysisMessage :one")
 	require.Contains(t, queries, "-- name: UpdateAnalysisMessage :one")
 	require.Contains(t, queries, "-- name: ListAnalysisMessages :many")
+}
+
+func TestAnalysisConversationUserIDRepairMigrationBackfillsAppliedSchemas(t *testing.T) {
+	up := readDBFile(t, "migrations/0006_analysis_conversation_user_id.up.sql")
+	require.Contains(t, up, "ALTER TABLE analysis_conversations ADD COLUMN IF NOT EXISTS user_id")
+	require.Contains(t, up, "analysis_conversations_user_updated_idx")
+	require.Contains(t, up, "analysis_conversations_user_chart_updated_idx")
+
+	down := readDBFile(t, "migrations/0006_analysis_conversation_user_id.down.sql")
+	require.Contains(t, down, "ALTER TABLE analysis_conversations DROP COLUMN IF EXISTS user_id")
+}
+
+func TestKnowledgeMigrationDefinesVectorSearchStore(t *testing.T) {
+	up := readDBFile(t, "migrations/0005_knowledge_vectors.up.sql")
+	require.Contains(t, up, "CREATE EXTENSION IF NOT EXISTS vector")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS knowledge_documents")
+	require.Contains(t, up, "source_path TEXT NOT NULL UNIQUE")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS knowledge_chunks")
+	require.Contains(t, up, "embedding vector(384) NOT NULL")
+	require.Contains(t, up, "knowledge_chunks_embedding_model_idx")
+	require.Contains(t, up, "knowledge_chunks_embedding_hnsw_idx")
+	require.NotContains(t, up, "knowledge_documents_source_path_idx")
+
+	down := readDBFile(t, "migrations/0005_knowledge_vectors.down.sql")
+	require.Contains(t, down, "DROP TABLE IF EXISTS knowledge_chunks")
+	require.Contains(t, down, "DROP TABLE IF EXISTS knowledge_documents")
 }
 
 func TestSqlcConfigTargetsPGXV5(t *testing.T) {

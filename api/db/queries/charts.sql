@@ -54,7 +54,8 @@ SELECT
     encode(build_hash, 'hex') AS build_hash,
     created_at
 FROM charts
-WHERE build_hash = decode($1, 'hex')
+WHERE ($1 = '' OR user_id = $1)
+  AND build_hash = decode($2, 'hex')
 ORDER BY created_at, id
 LIMIT 1;
 
@@ -69,7 +70,10 @@ SELECT
     encode(build_hash, 'hex') AS build_hash,
     created_at
 FROM charts
-ORDER BY created_at, id;
+WHERE ($1 = '' OR user_id = $1)
+  AND ($2::timestamptz IS NULL OR created_at > $2 OR (created_at = $2 AND id > $3::uuid))
+ORDER BY created_at, id
+LIMIT $4;
 
 -- name: DeleteChart :execrows
 DELETE FROM charts

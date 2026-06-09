@@ -32,10 +32,6 @@ server:
   read_header_timeout: "10s"
   idle_timeout: "60s"
 
-# File Paths
-files:
-  instruction_file_path: "prompts/planner_instruction.txt"
-
 # Buffer Sizes
 buffers:
   stream_buffer_size: 100

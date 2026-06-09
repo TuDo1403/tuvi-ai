@@ -1,6 +1,6 @@
 -- name: CreateAnalysisConversation :one
-INSERT INTO analysis_conversations (id, chart_id, entity_addr, target, title, subtitle, status)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO analysis_conversations (id, user_id, chart_id, entity_addr, target, title, subtitle, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING *;
 
 -- name: GetAnalysisConversation :one
@@ -8,10 +8,11 @@ SELECT * FROM analysis_conversations WHERE id = $1;
 
 -- name: ListAnalysisConversationsForChart :many
 SELECT * FROM analysis_conversations
-WHERE chart_id = $1
-  AND ($2 = '' OR status = $2)
+WHERE ($1 = '' OR user_id = $1)
+  AND ($2 = '' OR chart_id = $2)
+  AND ($3 = '' OR status = $3)
 ORDER BY updated_at DESC, id
-LIMIT $3;
+LIMIT $4;
 
 -- name: CreateAnalysisMessage :one
 WITH next AS (

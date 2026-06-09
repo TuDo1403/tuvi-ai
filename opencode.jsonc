@@ -14,7 +14,7 @@
   "mcp": {
     "tuvi_chart": {
       "type": "local",
-      "command": ["sh", "-lc", "docker compose exec -T api /app/tuvi-mcp"],
+      "command": ["sh", "-lc", "docker compose run --rm --no-deps -T api /app/tuvi-mcp"],
       "environment": {
         "TUVI_MCP_ANALYSIS_WRITES": "1"
       },

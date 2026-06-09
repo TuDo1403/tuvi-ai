@@ -30,5 +30,8 @@ CREATE TABLE IF NOT EXISTS analysis_run_events (
 );
 
 CREATE INDEX IF NOT EXISTS analysis_runs_chart_created_idx ON analysis_runs (chart_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS analysis_runs_active_request_idx ON analysis_runs (chart_id, request_key, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS analysis_runs_chart_status_created_idx ON analysis_runs (chart_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS analysis_runs_active_request_idx
+ON analysis_runs (chart_id, request_key, created_at DESC)
+WHERE status IN ('queued', 'running');
 CREATE INDEX IF NOT EXISTS analysis_run_events_run_seq_idx ON analysis_run_events (run_id, seq);

@@ -11,22 +11,23 @@ import (
 
 const (
 	createAnalysisConversationSQL = `
-INSERT INTO analysis_conversations (id, chart_id, entity_addr, target, title, subtitle, status)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, chart_id, entity_addr, target, title, subtitle, status, created_at, updated_at`
+INSERT INTO analysis_conversations (id, user_id, chart_id, entity_addr, target, title, subtitle, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, user_id, chart_id, entity_addr, target, title, subtitle, status, created_at, updated_at`
 
 	getAnalysisConversationSQL = `
-SELECT id, chart_id, entity_addr, target, title, subtitle, status, created_at, updated_at
+SELECT id, user_id, chart_id, entity_addr, target, title, subtitle, status, created_at, updated_at
 FROM analysis_conversations
 WHERE id = $1`
 
 	listAnalysisConversationsSQL = `
-SELECT id, chart_id, entity_addr, target, title, subtitle, status, created_at, updated_at
+SELECT id, user_id, chart_id, entity_addr, target, title, subtitle, status, created_at, updated_at
 FROM analysis_conversations
-WHERE chart_id = $1
-  AND ($2 = '' OR status = $2)
+WHERE ($1 = '' OR user_id = $1)
+  AND ($2 = '' OR chart_id = $2)
+  AND ($3 = '' OR status = $3)
 ORDER BY updated_at DESC, id
-LIMIT $3`
+LIMIT $4`
 
 	createAnalysisMessageSQL = `
 WITH next AS (
@@ -79,6 +80,7 @@ func (r *PostgresAnalysisConversationRepository) CreateConversation(ctx context.
 	return scanAnalysisConversation(r.pool.QueryRow(ctx,
 		createAnalysisConversationSQL,
 		normalized.ID,
+		normalized.UserID,
 		normalized.ChartID,
 		normalized.EntityAddr,
 		normalized.Target,
@@ -110,7 +112,7 @@ func (r *PostgresAnalysisConversationRepository) ListConversations(ctx context.C
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	rows, err := r.pool.Query(ctx, listAnalysisConversationsSQL, query.ChartID, query.Status, limit)
+	rows, err := r.pool.Query(ctx, listAnalysisConversationsSQL, query.UserID, query.ChartID, query.Status, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -202,6 +204,7 @@ func scanAnalysisConversation(row analysisConversationRow) (AnalysisConversation
 	var conversation AnalysisConversation
 	if err := row.Scan(
 		&conversation.ID,
+		&conversation.UserID,
 		&conversation.ChartID,
 		&conversation.EntityAddr,
 		&conversation.Target,

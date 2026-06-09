@@ -2,90 +2,72 @@ package main
 
 import (
 	"context"
-	"log"
+	"fmt"
 	"os"
-	"strings"
-	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/urfave/cli/v3"
 
+	"tuvi/internal/app"
 	"tuvi/internal/core/convention"
-	"tuvi/internal/knowledge"
 	"tuvi/internal/mcpserver"
-	"tuvi/internal/store"
+	"tuvi/pkg/config"
+	"tuvi/pkg/logger"
 )
 
 func main() {
-	log.SetOutput(os.Stderr)
+	cmd := &cli.Command{
+		Name:  "tuvi-mcp",
+		Usage: "serve the TuVi MCP stdio backend",
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			return run(ctx, cmd)
+		},
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "database-url", Usage: "Postgres connection URL", Sources: cli.EnvVars("DATABASE_URL")},
+			&cli.StringFlag{Name: "knowledge-root", Usage: "knowledge corpus root", Sources: cli.EnvVars("TUVI_KNOWLEDGE_ROOT")},
+			&cli.StringFlag{Name: "log-level", Usage: "zap log level", Sources: cli.EnvVars("TUVI_LOG_LEVEL")},
+		},
+	}
+	if err := cmd.Run(context.Background(), os.Args); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "tuvi-mcp: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, cmd *cli.Command) error {
+	settings, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if value := cmd.String("database-url"); value != "" {
+		settings.Runtime.DatabaseURL = value
+	}
+	if value := cmd.String("knowledge-root"); value != "" {
+		settings.Runtime.KnowledgeRoot = value
+	}
+	if value := cmd.String("log-level"); value != "" {
+		settings.Logger.Level = value
+	}
+
+	log, err := logger.New(settings.Logger)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = log.Sync() }()
+
 	conv := convention.CohocVNReference()
-	knowledgeRoot := postgresKnowledgeRoot()
-	opts := mcpserver.Options{KnowledgeRoot: knowledgeRoot}
-	if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		pool, err := pgxpool.New(ctx, databaseURL)
-		if err != nil {
-			log.Fatalf("create postgres pool: %v", err)
-		}
-		if err := pool.Ping(ctx); err != nil {
-			log.Fatalf("ping postgres: %v", err)
-		}
-		if !autoMigrateDisabled() {
-			migrationsDir := postgresMigrationsDir()
-			if err := store.MigratePostgres(ctx, pool, migrationsDir); err != nil {
-				log.Fatalf("migrate postgres: %v", err)
-			}
-			log.Printf("tuvi-ai mcp applied postgres migrations from %s", migrationsDir)
-		}
-		defer pool.Close()
-		opts.ChartRepository = store.NewPostgresChartRepository(pool)
-		opts.AnalysisRepository = store.NewPostgresAnalysisRepository(pool)
-		knowledgeIndex := knowledge.NewPostgresIndex(pool, knowledge.LocalEmbedder{})
-		if !knowledgeIndexOnStartDisabled() {
-			indexed, err := knowledgeIndex.IndexDirectory(ctx, knowledgeRoot)
-			if err != nil {
-				log.Fatalf("index knowledge vectors: %v", err)
-			}
-			log.Printf("tuvi-ai mcp indexed %d knowledge chunks from %s", indexed, knowledgeRoot)
-		}
-		opts.KnowledgeSearcher = knowledgeIndex
-		log.Print("tuvi-ai mcp using postgres stores")
+	runtime, err := app.NewRuntime(ctx, settings.Runtime, logger.Logf(log))
+	if err != nil {
+		return err
+	}
+	defer runtime.Close()
+
+	opts := mcpserver.Options{
+		ChartRepository:            runtime.ChartRepo,
+		AnalysisRepository:         runtime.AnalysisRepo,
+		PatternKnowledgeRepository: runtime.PatternKnowledge,
+		KnowledgeRoot:              runtime.KnowledgeRoot,
+		KnowledgeSearcher:          runtime.KnowledgeSearcher,
 	}
 	srv := mcpserver.NewWithOptions(conv, opts)
-	if err := srv.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
-		log.Fatal(err)
-	}
-}
-
-func autoMigrateDisabled() bool {
-	value := strings.TrimSpace(os.Getenv("TUVI_AUTO_MIGRATE"))
-	return value == "0" || strings.EqualFold(value, "false")
-}
-
-func postgresMigrationsDir() string {
-	if dir := strings.TrimSpace(os.Getenv("TUVI_MIGRATIONS_DIR")); dir != "" {
-		return dir
-	}
-	return "db/migrations"
-}
-
-func postgresKnowledgeRoot() string {
-	if root := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_ROOT")); root != "" {
-		return root
-	}
-	for _, candidate := range []string{
-		"/app/data/preprocessed/1",
-		"../data/preprocessed/1",
-		"data/preprocessed/1",
-	} {
-		if _, err := os.Stat(candidate); err == nil {
-			return candidate
-		}
-	}
-	return "../data/preprocessed/1"
-}
-
-func knowledgeIndexOnStartDisabled() bool {
-	value := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_INDEX_ON_START"))
-	return value == "0" || strings.EqualFold(value, "false")
+	return srv.Serve(ctx, os.Stdin, os.Stdout)
 }

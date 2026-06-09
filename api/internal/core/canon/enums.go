@@ -145,6 +145,7 @@ const (
 	EdgeActivatedByCycle
 	EdgeAffectedByMarker
 	EdgeFormsPattern
+	EdgeSupportsPattern
 )
 
 // StarID is the registry key for a star (StarDef lives in package registry).

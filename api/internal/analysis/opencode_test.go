@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -185,6 +186,169 @@ func TestOpencodeAnalyzerStreamsEventToolProgress(t *testing.T) {
 	require.Equal(t, "Live answer.", collected[2].Text)
 }
 
+func TestOpencodeAnalyzerReturnsSessionErrorWhilePromptRequestIsOpen(t *testing.T) {
+	eventReady := make(chan struct{})
+	promptStarted := make(chan struct{})
+	releasePrompt := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /session":
+			writeJSON(t, w, map[string]any{"id": "sess-1"})
+		case "GET /event":
+			w.Header().Set("Content-Type", "text/event-stream")
+			flusher := w.(http.Flusher)
+			fmt.Fprint(w, "data: {\"id\":\"evt-ready\",\"type\":\"server.connected\",\"properties\":{}}\n\n")
+			flusher.Flush()
+			close(eventReady)
+			<-promptStarted
+			writeOpenCodeEvent(t, w, "session.error", map[string]any{
+				"sessionID": "sess-1",
+				"error": map[string]any{
+					"name": "APIError",
+					"data": map[string]any{
+						"message":    "The usage limit has been reached",
+						"statusCode": 429,
+					},
+				},
+			})
+			flusher.Flush()
+		case "POST /session/sess-1/message":
+			<-eventReady
+			close(promptStarted)
+			select {
+			case <-r.Context().Done():
+			case <-releasePrompt:
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(func() {
+		close(releasePrompt)
+		server.Close()
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	analyzer := NewOpencodeAnalyzer(OpencodeConfig{BaseURL: server.URL, Client: server.Client()})
+	events, err := analyzer.Analyze(ctx, Request{ChartID: "chart-a", EntityAddr: "chart", Prompt: "Analyze chart"})
+	require.NoError(t, err)
+
+	started := time.Now()
+	collected := collectEvents(t, events)
+	require.Less(t, time.Since(started), 500*time.Millisecond)
+	require.Equal(t, []EventType{EventError}, eventTypes(collected))
+	require.Contains(t, collected[0].Text, "usage limit")
+	require.Contains(t, collected[0].Text, "429")
+}
+
+func TestOpencodeAnalyzerReturnsErrorWhenPromptProducesNoEvents(t *testing.T) {
+	eventReady := make(chan struct{})
+	releasePrompt := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /session":
+			writeJSON(t, w, map[string]any{"id": "sess-1"})
+		case "GET /event":
+			w.Header().Set("Content-Type", "text/event-stream")
+			flusher := w.(http.Flusher)
+			fmt.Fprint(w, "data: {\"id\":\"evt-ready\",\"type\":\"server.connected\",\"properties\":{}}\n\n")
+			flusher.Flush()
+			close(eventReady)
+			<-releasePrompt
+		case "POST /session/sess-1/message":
+			<-eventReady
+			<-releasePrompt
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(func() {
+		close(releasePrompt)
+		server.Close()
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	analyzer := NewOpencodeAnalyzer(OpencodeConfig{
+		BaseURL:           server.URL,
+		Client:            server.Client(),
+		AgentErrorTimeout: 50 * time.Millisecond,
+	})
+	events, err := analyzer.Analyze(ctx, Request{ChartID: "chart-a", EntityAddr: "chart", Prompt: "Analyze chart"})
+	require.NoError(t, err)
+
+	started := time.Now()
+	collected := collectEvents(t, events)
+	require.Less(t, time.Since(started), 500*time.Millisecond)
+	require.Equal(t, []EventType{EventError}, eventTypes(collected))
+	require.Contains(t, collected[0].Text, "OpenCode agent did not return")
+}
+
+func TestOpencodeAnalyzerDoesNotTimeoutAfterAssistantProgressEvent(t *testing.T) {
+	eventReady := make(chan struct{})
+	promptStarted := make(chan struct{})
+	assistantProgressSent := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /session":
+			writeJSON(t, w, map[string]any{"id": "sess-1"})
+		case "GET /event":
+			w.Header().Set("Content-Type", "text/event-stream")
+			flusher := w.(http.Flusher)
+			fmt.Fprint(w, "data: {\"id\":\"evt-ready\",\"type\":\"server.connected\",\"properties\":{}}\n\n")
+			flusher.Flush()
+			close(eventReady)
+			<-promptStarted
+			writeOpenCodeEvent(t, w, "message.updated", map[string]any{
+				"sessionID": "sess-1",
+				"info": map[string]any{
+					"id":        "msg-assistant",
+					"role":      "assistant",
+					"sessionID": "sess-1",
+				},
+			})
+			writeOpenCodeEvent(t, w, "message.part.updated", map[string]any{
+				"sessionID": "sess-1",
+				"part": map[string]any{
+					"id":        "prt-reasoning",
+					"messageID": "msg-assistant",
+					"sessionID": "sess-1",
+					"type":      "reasoning",
+					"text":      "",
+				},
+			})
+			flusher.Flush()
+			close(assistantProgressSent)
+		case "POST /session/sess-1/message":
+			<-eventReady
+			close(promptStarted)
+			<-assistantProgressSent
+			time.Sleep(100 * time.Millisecond)
+			writeJSON(t, w, map[string]any{
+				"parts": []map[string]any{{"type": "text", "text": "Final answer after progress."}},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	analyzer := NewOpencodeAnalyzer(OpencodeConfig{
+		BaseURL:           server.URL,
+		Client:            server.Client(),
+		AgentErrorTimeout: 50 * time.Millisecond,
+	})
+	events, err := analyzer.Analyze(ctx, Request{ChartID: "chart-a", EntityAddr: "chart", Prompt: "Analyze chart"})
+	require.NoError(t, err)
+
+	collected := collectEvents(t, events)
+	require.Equal(t, []EventType{EventDelta, EventDone}, eventTypes(collected))
+	require.Equal(t, "Final answer after progress.", collected[0].Text)
+}
+
 func TestNormalizeOpencodeEventPreservesWhitespaceTextDeltas(t *testing.T) {
 	events := normalizeOpencodeEvent(opencodeStreamEvent{
 		Type: "session.next.text.delta",
@@ -197,6 +361,28 @@ func TestNormalizeOpencodeEventPreservesWhitespaceTextDeltas(t *testing.T) {
 	require.Len(t, events, 1)
 	require.Equal(t, EventDelta, events[0].Type)
 	require.Equal(t, "\n\n| Cột | Giá trị |\n", events[0].Text)
+}
+
+func TestNormalizeOpencodeEventMapsSessionError(t *testing.T) {
+	events := normalizeOpencodeEvent(opencodeStreamEvent{
+		Type: "session.error",
+		Properties: json.RawMessage(`{
+			"sessionID":"sess-1",
+			"error":{
+				"name":"APIError",
+				"data":{
+					"message":"The usage limit has been reached",
+					"statusCode":429,
+					"responseBody":"{\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached\"}}"
+				}
+			}
+		}`),
+	}, "sess-1", map[string]string{}, map[string]string{})
+
+	require.Len(t, events, 1)
+	require.Equal(t, EventError, events[0].Type)
+	require.Contains(t, events[0].Text, "usage limit")
+	require.Contains(t, events[0].Text, "429")
 }
 
 func collectEvents(t *testing.T, events <-chan Event) []Event {

@@ -2,78 +2,75 @@ package main
 
 import (
 	"context"
-	"log"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
-	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/urfave/cli/v3"
 
 	"tuvi/internal/analysis"
 	"tuvi/internal/apihttp"
+	"tuvi/internal/app"
 	"tuvi/internal/core/convention"
-	"tuvi/internal/knowledge"
-	"tuvi/internal/store"
+	"tuvi/pkg/config"
+	"tuvi/pkg/logger"
 )
 
 func main() {
-	addr := os.Getenv("TUVI_HTTP_ADDR")
-	if addr == "" {
-		port := os.Getenv("PORT")
-		if port == "" {
-			port = "8081"
-		}
-		addr = ":" + port
+	cmd := &cli.Command{
+		Name:  "tuvi-api",
+		Usage: "serve the TuVi HTTP backend",
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			return run(ctx, cmd)
+		},
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "addr", Usage: "HTTP listen address", Sources: cli.EnvVars("TUVI_HTTP_ADDR")},
+			&cli.StringFlag{Name: "web-dir", Usage: "frontend static directory", Sources: cli.EnvVars("TUVI_WEB_DIR")},
+			&cli.StringFlag{Name: "database-url", Usage: "Postgres connection URL", Sources: cli.EnvVars("DATABASE_URL")},
+			&cli.StringFlag{Name: "knowledge-root", Usage: "knowledge corpus root", Sources: cli.EnvVars("TUVI_KNOWLEDGE_ROOT")},
+			&cli.StringFlag{Name: "log-level", Usage: "zap log level", Sources: cli.EnvVars("TUVI_LOG_LEVEL")},
+			&cli.StringFlag{Name: "log-format", Usage: "zap log format: console or json", Sources: cli.EnvVars("TUVI_LOG_FORMAT")},
+		},
 	}
+	if err := cmd.Run(context.Background(), os.Args); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "tuvi-api: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, cmd *cli.Command) error {
+	settings, err := config.Load()
+	if err != nil {
+		return err
+	}
+	applyOverrides(&settings, cmd)
+
+	log, err := logger.New(settings.Logger)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = log.Sync() }()
+	logf := logger.Logf(log)
 
 	conv := convention.CohocVNReference()
-	chartRepo := store.ChartRepository(store.NewMemoryChartRepository())
-	analysisRepo := store.AnalysisRepository(store.NewMemoryAnalysisRepository())
-	runRepo := store.AnalysisRunRepository(store.NewMemoryAnalysisRunRepository())
-	conversationRepo := store.AnalysisConversationRepository(store.NewMemoryAnalysisConversationRepository())
-	var analyzer analysis.Analyzer
-	if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		pool, err := pgxpool.New(ctx, databaseURL)
-		if err != nil {
-			log.Fatalf("create postgres pool: %v", err)
-		}
-		if err := pool.Ping(ctx); err != nil {
-			log.Fatalf("ping postgres: %v", err)
-		}
-		if !autoMigrateDisabled() {
-			migrationsDir := postgresMigrationsDir()
-			if err := store.MigratePostgres(ctx, pool, migrationsDir); err != nil {
-				log.Fatalf("migrate postgres: %v", err)
-			}
-			log.Printf("tuvi-ai api applied postgres migrations from %s", migrationsDir)
-		}
-		if !knowledgeIndexOnStartDisabled() {
-			knowledgeRoot := postgresKnowledgeRoot()
-			indexCtx, indexCancel := context.WithTimeout(context.Background(), 2*time.Minute)
-			defer indexCancel()
-			indexed, err := knowledge.NewPostgresIndex(pool, knowledge.LocalEmbedder{}).IndexDirectory(indexCtx, knowledgeRoot)
-			if err != nil {
-				log.Fatalf("index knowledge vectors: %v", err)
-			}
-			log.Printf("tuvi-ai api indexed %d knowledge chunks from %s", indexed, knowledgeRoot)
-		}
-		defer pool.Close()
-		chartRepo = store.NewPostgresChartRepository(pool)
-		analysisRepo = store.NewPostgresAnalysisRepository(pool)
-		runRepo = store.NewPostgresAnalysisRunRepository(pool)
-		conversationRepo = store.NewPostgresAnalysisConversationRepository(pool)
-		log.Print("tuvi-ai api using postgres stores")
+	runtime, err := app.NewRuntime(ctx, settings.Runtime, logf)
+	if err != nil {
+		return err
 	}
-	opencodeProcess := startOpencodeIfRequested()
+	defer runtime.Close()
+
+	var analyzer analysis.Analyzer
+	opencodeProcess, err := startOpencodeIfRequested(logf)
+	if err != nil {
+		return err
+	}
 	if opencodeProcess != nil {
 		defer func() {
 			if err := opencodeProcess.Process.Kill(); err != nil {
-				log.Printf("stop opencode: %v", err)
+				logf("stop opencode: %v", err)
 			}
 		}()
 	}
@@ -84,21 +81,25 @@ func main() {
 			Username: os.Getenv("OPENCODE_SERVER_USERNAME"),
 			Password: os.Getenv("OPENCODE_SERVER_PASSWORD"),
 		})
-		log.Printf("tuvi-ai api analysis connected to opencode at %s", baseURL)
+		logf("tuvi-ai api analysis connected to opencode at %s", baseURL)
 	}
-	apiServer := apihttp.NewServerWithConversationStore(conv, chartRepo, nil, analysisRepo, runRepo, conversationRepo, analyzer)
+	apiServer := apihttp.NewServerWithConversationStore(
+		conv,
+		runtime.ChartRepo,
+		nil,
+		runtime.AnalysisRepo,
+		runtime.RunRepo,
+		runtime.ConversationRepo,
+		analyzer,
+	)
 	api := apiServer.Handler()
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", api)
 	mux.Handle("/metrics", api)
 	mux.Handle("/v1/", api)
 
-	webDir := os.Getenv("TUVI_WEB_DIR")
-	if webDir == "" {
-		webDir = "../web"
-	}
-	if _, err := os.Stat(webDir); err == nil {
-		mux.Handle("/", http.FileServer(http.Dir(webDir)))
+	if _, err := os.Stat(settings.HTTP.WebDir); err == nil {
+		mux.Handle("/", http.FileServer(http.Dir(settings.HTTP.WebDir)))
 	} else {
 		mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -107,21 +108,40 @@ func main() {
 		})
 	}
 
-	log.Printf("tuvi-ai server listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
-		log.Fatal(err)
+	logf("tuvi-ai server listening on %s", settings.HTTP.Addr)
+	return http.ListenAndServe(settings.HTTP.Addr, mux)
+}
+
+func applyOverrides(settings *config.Settings, cmd *cli.Command) {
+	if value := strings.TrimSpace(cmd.String("addr")); value != "" {
+		settings.HTTP.Addr = value
+	}
+	if value := strings.TrimSpace(cmd.String("web-dir")); value != "" {
+		settings.HTTP.WebDir = value
+	}
+	if value := strings.TrimSpace(cmd.String("database-url")); value != "" {
+		settings.Runtime.DatabaseURL = value
+	}
+	if value := strings.TrimSpace(cmd.String("knowledge-root")); value != "" {
+		settings.Runtime.KnowledgeRoot = value
+	}
+	if value := strings.TrimSpace(cmd.String("log-level")); value != "" {
+		settings.Logger.Level = value
+	}
+	if value := strings.TrimSpace(cmd.String("log-format")); value != "" {
+		settings.Logger.Format = value
 	}
 }
 
-func startOpencodeIfRequested() *exec.Cmd {
+func startOpencodeIfRequested(logf app.Logf) (*exec.Cmd, error) {
 	if !shouldAutostartOpencode() || strings.TrimSpace(os.Getenv("OPENCODE_BASE_URL")) != "" {
-		return nil
+		return nil, nil
 	}
 	port := 4096
 	if raw := strings.TrimSpace(os.Getenv("OPENCODE_PORT")); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed <= 0 {
-			log.Fatalf("invalid OPENCODE_PORT %q", raw)
+			return nil, fmt.Errorf("invalid OPENCODE_PORT %q", raw)
 		}
 		port = parsed
 	}
@@ -132,11 +152,11 @@ func startOpencodeIfRequested() *exec.Cmd {
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
-		log.Fatalf("start opencode serve: %v", err)
+		return nil, fmt.Errorf("start opencode serve: %w", err)
 	}
 	os.Setenv("OPENCODE_BASE_URL", "http://127.0.0.1:"+strconv.Itoa(port))
-	log.Printf("started opencode serve on 127.0.0.1:%d", port)
-	return cmd
+	logf("started opencode serve on 127.0.0.1:%d", port)
+	return cmd, nil
 }
 
 func shouldAutostartOpencode() bool {
@@ -148,39 +168,6 @@ func shouldAutostartOpencode() bool {
 		return true
 	}
 	return opencodeConfigDir() != ""
-}
-
-func autoMigrateDisabled() bool {
-	value := strings.TrimSpace(os.Getenv("TUVI_AUTO_MIGRATE"))
-	return value == "0" || strings.EqualFold(value, "false")
-}
-
-func postgresMigrationsDir() string {
-	if dir := strings.TrimSpace(os.Getenv("TUVI_MIGRATIONS_DIR")); dir != "" {
-		return dir
-	}
-	return "db/migrations"
-}
-
-func postgresKnowledgeRoot() string {
-	if root := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_ROOT")); root != "" {
-		return root
-	}
-	for _, candidate := range []string{
-		"/app/data/preprocessed/1",
-		"../data/preprocessed/1",
-		"data/preprocessed/1",
-	} {
-		if _, err := os.Stat(candidate); err == nil {
-			return candidate
-		}
-	}
-	return "../data/preprocessed/1"
-}
-
-func knowledgeIndexOnStartDisabled() bool {
-	value := strings.TrimSpace(os.Getenv("TUVI_KNOWLEDGE_INDEX_ON_START"))
-	return value == "0" || strings.EqualFold(value, "false")
 }
 
 func opencodeConfigDir() string {

@@ -70,7 +70,10 @@ SELECT
     encode(build_hash, 'hex') AS build_hash,
     created_at
 FROM charts
-ORDER BY created_at, id`
+WHERE ($1 = '' OR user_id = $1)
+  AND ($2::timestamptz IS NULL OR created_at > $2 OR (created_at = $2 AND id > $3::uuid))
+ORDER BY created_at, id
+LIMIT $4`
 
 	deleteChartSQL = `DELETE FROM charts WHERE build_hash = decode($1, 'hex')`
 )
@@ -123,8 +126,8 @@ func (r *PostgresChartRepository) UpsertChart(ctx context.Context, input ChartIn
 	return record, false, nil
 }
 
-// GetChart returns the first stored record for a public content-addressed id.
-func (r *PostgresChartRepository) GetChart(ctx context.Context, id string) (ChartRecord, bool, error) {
+// GetChart returns a stored record for a content-addressed id in a user scope.
+func (r *PostgresChartRepository) GetChart(ctx context.Context, id, userID string) (ChartRecord, bool, error) {
 	if err := r.ready(); err != nil {
 		return ChartRecord{}, false, err
 	}
@@ -132,7 +135,12 @@ func (r *PostgresChartRepository) GetChart(ctx context.Context, id string) (Char
 	if err != nil {
 		return ChartRecord{}, false, err
 	}
-	record, err := scanChartRecord(r.pool.QueryRow(ctx, getChartSQL, buildHash))
+	var record ChartRecord
+	if strings.TrimSpace(userID) != "" {
+		record, err = scanChartRecord(r.pool.QueryRow(ctx, getChartByUserHashSQL, userID, buildHash))
+	} else {
+		record, err = scanChartRecord(r.pool.QueryRow(ctx, getChartSQL, buildHash))
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ChartRecord{}, false, nil
 	}
@@ -142,29 +150,42 @@ func (r *PostgresChartRepository) GetChart(ctx context.Context, id string) (Char
 	return record, true, nil
 }
 
-// ListCharts returns stored chart inputs sorted by creation time, then id.
-func (r *PostgresChartRepository) ListCharts(ctx context.Context) ([]ChartRecord, error) {
+// ListCharts returns a page of stored chart inputs sorted by creation time, then repository key.
+func (r *PostgresChartRepository) ListCharts(ctx context.Context, query ChartListQuery) (ChartListPage, error) {
 	if err := r.ready(); err != nil {
-		return nil, err
+		return ChartListPage{}, err
 	}
-	rows, err := r.pool.Query(ctx, listChartsSQL)
+	limit := normalizeChartListLimit(query.Limit)
+	var afterCreatedAt any
+	var afterRepositoryKey any
+	if !query.AfterCreatedAt.IsZero() && strings.TrimSpace(query.AfterRepositoryKey) != "" {
+		afterCreatedAt = query.AfterCreatedAt
+		afterRepositoryKey = query.AfterRepositoryKey
+	}
+	rows, err := r.pool.Query(ctx, listChartsSQL, query.UserID, afterCreatedAt, afterRepositoryKey, limit+1)
 	if err != nil {
-		return nil, err
+		return ChartListPage{}, err
 	}
 	defer rows.Close()
 
-	records := []ChartRecord{}
+	records := make([]ChartRecord, 0, limit+1)
 	for rows.Next() {
 		record, err := scanChartRecord(rows)
 		if err != nil {
-			return nil, err
+			return ChartListPage{}, err
 		}
 		records = append(records, record)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return ChartListPage{}, err
 	}
-	return records, nil
+	page := ChartListPage{Records: records}
+	if len(records) > limit {
+		next := records[limit-1]
+		page.Records = records[:limit]
+		page.NextCursor = &ChartListCursor{CreatedAt: next.CreatedAt, RepositoryKey: next.RepositoryKey}
+	}
+	return page, nil
 }
 
 // DeleteChart removes every stored record for a public content-addressed id.
@@ -258,4 +279,14 @@ func normalizeBuildHash(buildHash string) (string, error) {
 		return "", fmt.Errorf("store: build_hash must be hex: %w", err)
 	}
 	return normalized, nil
+}
+
+func normalizeChartListLimit(limit int) int {
+	if limit <= 0 {
+		return 100
+	}
+	if limit > 500 {
+		return 500
+	}
+	return limit
 }

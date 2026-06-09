@@ -12,3 +12,4 @@ CREATE TABLE IF NOT EXISTS charts (
 );
 
 CREATE INDEX IF NOT EXISTS charts_created_at_idx ON charts (created_at, id);
+CREATE INDEX IF NOT EXISTS charts_build_hash_created_idx ON charts (build_hash, created_at, id);

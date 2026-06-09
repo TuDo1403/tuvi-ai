@@ -218,9 +218,7 @@ type IndexedPeriod struct {
 	Facts       []Fact
 	ByKind      map[FactKind][]int
 	ByStar      map[canon.StarID][]int
-	ByRole      map[canon.PalaceRole][]int
 	ByTransform map[canon.Transform][]int
-	ByLayer     map[canon.SourceLayer][]int
 }
 
 type CriterionStatus string

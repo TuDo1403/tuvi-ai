@@ -29,6 +29,7 @@ func TestToolsListIncludesM4ReadSurfaceAndGatesWrites(t *testing.T) {
 		"entity.search",
 		"placement.explain",
 		"knowledge.search",
+		"knowledge.card.get",
 		"calendar.resolve",
 		"overview.get",
 		"palace_context.get",
@@ -41,12 +42,14 @@ func TestToolsListIncludesM4ReadSurfaceAndGatesWrites(t *testing.T) {
 		"analysis.get",
 	}, toolNames(readOnly.Tools()))
 	require.NotContains(t, toolNames(readOnly.Tools()), "analysis.update")
+	require.NotContains(t, toolNames(readOnly.Tools()), "knowledge.card.update")
 
 	writable := NewWithOptions(convention.CohocVNReference(), Options{
 		AnalysisWritesEnabled: true,
 		AnalysisRepository:    store.NewMemoryAnalysisRepository(),
 	})
 	require.Contains(t, toolNames(writable.Tools()), "analysis.update")
+	require.Contains(t, toolNames(writable.Tools()), "knowledge.card.update")
 }
 
 func TestGraphGetReturnsPatternContractForStoredChart(t *testing.T) {

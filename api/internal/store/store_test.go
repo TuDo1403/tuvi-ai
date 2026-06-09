@@ -44,22 +44,38 @@ func TestMemoryChartRepositoryUpsertGetListDelete(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, isCreated)
 
-	fetched, ok, err := repo.GetChart(ctx, created.ID)
+	fetched, ok, err := repo.GetChart(ctx, created.ID, "")
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, created.ID, fetched.ID)
 	require.Equal(t, input.Subject, fetched.Subject)
 
-	list, err := repo.ListCharts(ctx)
+	list, err := repo.ListCharts(ctx, ChartListQuery{})
 	require.NoError(t, err)
-	require.Len(t, list, 2)
-	require.Equal(t, created.ID, list[0].ID)
-	require.Equal(t, second.ID, list[1].ID)
+	require.Len(t, list.Records, 2)
+	require.Nil(t, list.NextCursor)
+	require.Equal(t, created.ID, list.Records[0].ID)
+	require.Equal(t, second.ID, list.Records[1].ID)
+
+	firstPage, err := repo.ListCharts(ctx, ChartListQuery{Limit: 1})
+	require.NoError(t, err)
+	require.Len(t, firstPage.Records, 1)
+	require.NotNil(t, firstPage.NextCursor)
+	require.Equal(t, created.ID, firstPage.Records[0].ID)
+	secondPage, err := repo.ListCharts(ctx, ChartListQuery{
+		Limit:              1,
+		AfterCreatedAt:     firstPage.NextCursor.CreatedAt,
+		AfterRepositoryKey: firstPage.NextCursor.RepositoryKey,
+	})
+	require.NoError(t, err)
+	require.Len(t, secondPage.Records, 1)
+	require.Nil(t, secondPage.NextCursor)
+	require.Equal(t, second.ID, secondPage.Records[0].ID)
 
 	deleted, err := repo.DeleteChart(ctx, created.ID)
 	require.NoError(t, err)
 	require.True(t, deleted)
-	_, ok, err = repo.GetChart(ctx, created.ID)
+	_, ok, err = repo.GetChart(ctx, created.ID, "")
 	require.NoError(t, err)
 	require.False(t, ok)
 	deleted, err = repo.DeleteChart(ctx, created.ID)

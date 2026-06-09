@@ -1,0 +1,92 @@
+package store
+
+import (
+	"encoding/json"
+	"time"
+
+	"tuvi/internal/core/project"
+)
+
+const (
+	AnalysisRunQueued      = "queued"
+	AnalysisRunRunning     = "running"
+	AnalysisRunDone        = "done"
+	AnalysisRunError       = "error"
+	AnalysisRunCancelled   = "cancelled"
+	AnalysisRunInterrupted = "interrupted"
+)
+
+// AnalysisRun is one durable agent job decoupled from any browser connection.
+type AnalysisRun struct {
+	ID                 string            `json:"id"`
+	ChartID            string            `json:"chart_id"`
+	EntityAddr         string            `json:"entity_addr"`
+	Scope              string            `json:"scope"`
+	Time               project.TimeCoord `json:"time"`
+	Question           string            `json:"question"`
+	Topic              string            `json:"topic"`
+	RequestKey         string            `json:"request_key"`
+	Status             string            `json:"status"`
+	Error              string            `json:"error"`
+	FinalSignature     string            `json:"final_signature"`
+	ConversationID     string            `json:"conversation_id"`
+	AssistantMessageID string            `json:"assistant_message_id"`
+	CreatedAt          time.Time         `json:"created_at"`
+	UpdatedAt          time.Time         `json:"updated_at"`
+	CompletedAt        *time.Time        `json:"completed_at,omitempty"`
+}
+
+// AnalysisRunInput is the write shape for a new durable run.
+type AnalysisRunInput struct {
+	ID                 string
+	ChartID            string
+	EntityAddr         string
+	Scope              string
+	Time               project.TimeCoord
+	Question           string
+	Topic              string
+	RequestKey         string
+	Status             string
+	ConversationID     string
+	AssistantMessageID string
+}
+
+// AnalysisRunStatusInput updates terminal or active run status.
+type AnalysisRunStatusInput struct {
+	ID             string
+	Status         string
+	Error          string
+	FinalSignature string
+}
+
+// AnalysisRunEvent is one persisted SSE event for replay/resume.
+type AnalysisRunEvent struct {
+	RunID     string          `json:"run_id"`
+	Seq       int64           `json:"seq"`
+	EventType string          `json:"event_type"`
+	Payload   json.RawMessage `json:"payload"`
+	Text      string          `json:"text"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+// AnalysisRunEventInput appends one normalized event to a run.
+type AnalysisRunEventInput struct {
+	RunID     string
+	EventType string
+	Payload   json.RawMessage
+	Text      string
+}
+
+// AnalysisRunEventsQuery returns replay events with seq greater than AfterSeq.
+type AnalysisRunEventsQuery struct {
+	RunID    string
+	AfterSeq int64
+	Limit    int
+}
+
+// AnalysisRunsQuery returns recent runs for one chart.
+type AnalysisRunsQuery struct {
+	ChartID string
+	Status  string
+	Limit   int
+}

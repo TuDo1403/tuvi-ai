@@ -3,6 +3,8 @@ package project
 import (
 	"fmt"
 
+	"github.com/samber/lo"
+
 	"tuvi/internal/core/ansao"
 	"tuvi/internal/core/calendar"
 	"tuvi/internal/core/canon"
@@ -295,9 +297,7 @@ func mergeTransforms(groups ...[]chart.StarTransform) []chart.StarTransform {
 		}
 	}
 
-	out := make([]chart.StarTransform, 0, len(order))
-	for _, star := range order {
-		out = append(out, chart.StarTransform{Star: star, Bits: byStar[star]})
-	}
-	return out
+	return lo.Map(order, func(star canon.StarID, _ int) chart.StarTransform {
+		return chart.StarTransform{Star: star, Bits: byStar[star]}
+	})
 }

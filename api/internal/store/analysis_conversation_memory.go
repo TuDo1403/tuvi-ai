@@ -35,6 +35,7 @@ func (r *MemoryAnalysisConversationRepository) CreateConversation(_ context.Cont
 	now := time.Now().UTC()
 	conversation := AnalysisConversation{
 		ID:         normalized.ID,
+		UserID:     normalized.UserID,
 		ChartID:    normalized.ChartID,
 		EntityAddr: normalized.EntityAddr,
 		Target:     normalized.Target,
@@ -72,6 +73,9 @@ func (r *MemoryAnalysisConversationRepository) ListConversations(_ context.Conte
 	defer r.mu.RUnlock()
 	out := []AnalysisConversation{}
 	for _, conversation := range r.conversations {
+		if query.UserID != "" && conversation.UserID != query.UserID {
+			continue
+		}
 		if query.ChartID != "" && conversation.ChartID != query.ChartID {
 			continue
 		}

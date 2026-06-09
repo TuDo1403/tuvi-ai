@@ -31,10 +31,27 @@ type ChartRecord struct {
 	CreatedAt     time.Time
 }
 
+type ChartListQuery struct {
+	UserID             string
+	Limit              int
+	AfterCreatedAt     time.Time
+	AfterRepositoryKey string
+}
+
+type ChartListCursor struct {
+	CreatedAt     time.Time
+	RepositoryKey string
+}
+
+type ChartListPage struct {
+	Records    []ChartRecord
+	NextCursor *ChartListCursor
+}
+
 // ChartRepository stores chart inputs and deduplicates on user_id + build_hash.
 type ChartRepository interface {
 	UpsertChart(ctx context.Context, input ChartInput) (ChartRecord, bool, error)
-	GetChart(ctx context.Context, id string) (ChartRecord, bool, error)
-	ListCharts(ctx context.Context) ([]ChartRecord, error)
+	GetChart(ctx context.Context, id, userID string) (ChartRecord, bool, error)
+	ListCharts(ctx context.Context, query ChartListQuery) (ChartListPage, error)
 	DeleteChart(ctx context.Context, id string) (bool, error)
 }

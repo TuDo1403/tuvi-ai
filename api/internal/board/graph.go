@@ -3,6 +3,8 @@ package board
 import (
 	"strings"
 
+	"github.com/samber/lo"
+
 	"tuvi/internal/core/canon"
 	"tuvi/internal/core/convention"
 	coregraph "tuvi/internal/core/graph"
@@ -244,42 +246,32 @@ func patternExplanationDetailDTO(e GraphPatternExplanationDTO) string {
 }
 
 func branchNamesDTO(branches []GraphBranchRefDTO) string {
-	names := make([]string, 0, len(branches))
-	for _, branch := range branches {
-		if branch.Name != "" {
-			names = append(names, branch.Name)
-		}
-	}
+	names := lo.FilterMap(branches, func(branch GraphBranchRefDTO, _ int) (string, bool) {
+		return branch.Name, branch.Name != ""
+	})
 	return strings.Join(names, ", ")
 }
 
 func starNamesDTO(stars []GraphStarRefDTO) string {
-	names := make([]string, 0, len(stars))
-	for _, star := range stars {
-		if star.Name != "" {
-			names = append(names, star.Name)
-		}
-	}
+	names := lo.FilterMap(stars, func(star GraphStarRefDTO, _ int) (string, bool) {
+		return star.Name, star.Name != ""
+	})
 	return strings.Join(names, ", ")
 }
 
 func graphBranchRefsDTO(branches []canon.Branch, lex lexicon.Lexicon) []GraphBranchRefDTO {
-	out := make([]GraphBranchRefDTO, 0, len(branches))
-	for _, branch := range branches {
-		out = append(out, GraphBranchRefDTO{ID: uint8(branch), Name: lex.Branch(branch)})
-	}
-	return out
+	return lo.Map(branches, func(branch canon.Branch, _ int) GraphBranchRefDTO {
+		return GraphBranchRefDTO{ID: uint8(branch), Name: lex.Branch(branch)}
+	})
 }
 
 func graphStarRefsDTO(stars []canon.StarID, conv convention.Convention, lex lexicon.Lexicon) []GraphStarRefDTO {
-	out := make([]GraphStarRefDTO, 0, len(stars))
-	for _, star := range stars {
+	return lo.FilterMap(stars, func(star canon.StarID, _ int) (GraphStarRefDTO, bool) {
 		if star == canon.StarNone {
-			continue
+			return GraphStarRefDTO{}, false
 		}
-		out = append(out, GraphStarRefDTO{ID: uint16(star), Name: lex.Star(conv.Registry, star)})
-	}
-	return out
+		return GraphStarRefDTO{ID: uint16(star), Name: lex.Star(conv.Registry, star)}, true
+	})
 }
 
 func graphNodeLabel(node coregraph.Node, dto GraphNodeDTO) string {
@@ -408,12 +400,7 @@ func relationLabel(kind canon.RelationKind) string {
 }
 
 func patternLabel(id pattern.ID) string {
-	for _, def := range pattern.DefaultDefinitions() {
-		if def.ID == id {
-			return def.Name
-		}
-	}
-	return string(id)
+	return pattern.Name(id)
 }
 
 func patternRelationLabel(relation pattern.RelationMode) string {
