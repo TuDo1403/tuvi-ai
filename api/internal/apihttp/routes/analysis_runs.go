@@ -62,6 +62,7 @@ func (s *Server) createOrReuseAnalysisRunOnce(ctx context.Context, record store.
 		return store.AnalysisRun{}, err
 	}
 	logAnalysisRunTrace("analysis_run_queued", run.ID, record, req, map[string]any{"status": run.Status})
+	s.updateRunAssistantMessage(context.Background(), run.ID, req, "", store.AnalysisMessagePending)
 
 	if !req.HasQuestion {
 		if cached, ok, err := s.analysisRepo.GetAnalysisBySignature(ctx, requestKey); err != nil {

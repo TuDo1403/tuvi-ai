@@ -522,6 +522,77 @@ func TestAnalysisRunStreamRestartsStaleRunningRunWithoutLease(t *testing.T) {
 	require.Equal(t, 1, run.Attempts)
 }
 
+func TestCreateAnalysisRunLinksPendingAssistantMessageBeforeCompletion(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	conversationRepo := store.NewMemoryAnalysisConversationRepository()
+	fake := newBlockingCapacityAnalyzer()
+	t.Cleanup(func() { close(fake.release) })
+	srv := NewServerWithConversationStore(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, conversationRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	conversation, err := conversationRepo.CreateConversation(context.Background(), store.AnalysisConversationInput{
+		ID:         "conv-private-reconnect",
+		ChartID:    created.ID,
+		EntityAddr: "chart",
+		Target:     "chart",
+		Title:      "lá này có hạn ly hôn ko?",
+		Status:     store.AnalysisConversationActive,
+	})
+	require.NoError(t, err)
+	_, err = conversationRepo.CreateMessage(context.Background(), store.AnalysisMessageInput{
+		ID:             "msg-user-private-reconnect",
+		ConversationID: conversation.ID,
+		Role:           store.AnalysisMessageRoleUser,
+		Title:          "Bạn hỏi",
+		Markdown:       "lá này có hạn ly hôn ko?",
+		Status:         store.AnalysisMessageFinal,
+	})
+	require.NoError(t, err)
+	assistant, err := conversationRepo.CreateMessage(context.Background(), store.AnalysisMessageInput{
+		ID:             "msg-assistant-private-reconnect",
+		ConversationID: conversation.ID,
+		Role:           store.AnalysisMessageRoleAssistant,
+		Title:          "lá này có hạn ly hôn ko?",
+		Status:         store.AnalysisMessagePending,
+	})
+	require.NoError(t, err)
+
+	res, err := http.Post(ts.URL+"/v1/charts/"+created.ID+"/analysis-runs", "application/json", strings.NewReader(`{
+		"scope":"reading",
+		"entity":"chart",
+		"question":"lá này có hạn ly hôn ko?",
+		"topic":"custom",
+		"conversation_id":"conv-private-reconnect",
+		"assistant_message_id":"msg-assistant-private-reconnect"
+	}`))
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusCreated, res.StatusCode)
+	var createdRun struct {
+		Run store.AnalysisRun `json:"run"`
+	}
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&createdRun))
+	require.NotEmpty(t, createdRun.Run.ID)
+
+	messages, err := conversationRepo.ListMessages(context.Background(), store.AnalysisMessagesQuery{ConversationID: conversation.ID, Limit: 10})
+	require.NoError(t, err)
+	var persistedAssistant store.AnalysisMessage
+	for _, message := range messages {
+		if message.ID == assistant.ID {
+			persistedAssistant = message
+			break
+		}
+	}
+	require.Equal(t, assistant.ID, persistedAssistant.ID)
+	require.Equal(t, store.AnalysisMessagePending, persistedAssistant.Status)
+	require.Equal(t, createdRun.Run.ID, persistedAssistant.RunID)
+}
+
 func TestAnalysisRunStreamRestartsStalledRunningRunWithUnexpiredLease(t *testing.T) {
 	repo := store.NewMemoryChartRepository()
 	analysisRepo := store.NewMemoryAnalysisRepository()
