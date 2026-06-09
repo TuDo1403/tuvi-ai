@@ -93,3 +93,38 @@ func TestAnalysisRunStepsUpsertAndResumeIncompleteSections(t *testing.T) {
 	require.Equal(t, store.AnalysisRunStepDone, steps[0].Status)
 	require.Equal(t, store.AnalysisRunStepQueued, steps[1].Status)
 }
+
+func TestAnalysisUsageEventsPersistTokenAndRateLimitData(t *testing.T) {
+	repo := store.NewMemoryAnalysisRunRepository()
+	ctx := context.Background()
+	_, err := repo.CreateAnalysisRun(ctx, store.AnalysisRunInput{
+		ID:         "run-a",
+		ChartID:    "chart-a",
+		EntityAddr: "chart",
+		Scope:      "reading",
+		RequestKey: "key-a",
+		Status:     store.AnalysisRunRunning,
+	})
+	require.NoError(t, err)
+
+	_, err = repo.AppendLLMUsageEvent(ctx, store.LLMUsageEventInput{
+		RunID:                 "run-a",
+		ProviderID:            "openai",
+		ModelID:               "gpt-5.5",
+		Status:                "ok",
+		PromptTokens:          100,
+		CompletionTokens:      40,
+		ReasoningTokens:       10,
+		TotalTokens:           150,
+		Estimated:             false,
+		RateLimitRemaining:    900,
+		RateLimitResetSeconds: 60,
+	})
+	require.NoError(t, err)
+
+	events, err := repo.ListLLMUsageEvents(ctx, store.LLMUsageEventsQuery{RunID: "run-a"})
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	require.Equal(t, 150, events[0].TotalTokens)
+	require.Equal(t, 900, events[0].RateLimitRemaining)
+}

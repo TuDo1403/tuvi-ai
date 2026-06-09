@@ -29,3 +29,34 @@ CREATE TABLE IF NOT EXISTS analysis_run_steps (
 
 CREATE INDEX IF NOT EXISTS analysis_run_steps_status_idx
 ON analysis_run_steps (run_id, status, created_at, step_key);
+
+CREATE TABLE IF NOT EXISTS llm_usage_events (
+    id BIGSERIAL PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES analysis_runs(id) ON DELETE CASCADE,
+    provider_id TEXT NOT NULL DEFAULT '',
+    model_id TEXT NOT NULL DEFAULT '',
+    request_kind TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '',
+    http_status INT NOT NULL DEFAULT 0,
+    error_type TEXT NOT NULL DEFAULT '',
+    prompt_tokens INT NOT NULL DEFAULT 0,
+    completion_tokens INT NOT NULL DEFAULT 0,
+    reasoning_tokens INT NOT NULL DEFAULT 0,
+    cached_input_tokens INT NOT NULL DEFAULT 0,
+    total_tokens INT NOT NULL DEFAULT 0,
+    estimated BOOLEAN NOT NULL DEFAULT false,
+    prompt_chars INT NOT NULL DEFAULT 0,
+    completion_chars INT NOT NULL DEFAULT 0,
+    latency_ms BIGINT NOT NULL DEFAULT 0,
+    rate_limit_remaining INT NOT NULL DEFAULT 0,
+    rate_limit_reset_seconds INT NOT NULL DEFAULT 0,
+    raw_usage JSONB NOT NULL DEFAULT '{}'::jsonb,
+    raw_rate_limit JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS llm_usage_events_run_idx
+ON llm_usage_events (run_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS llm_usage_events_provider_model_idx
+ON llm_usage_events (provider_id, model_id, created_at DESC);

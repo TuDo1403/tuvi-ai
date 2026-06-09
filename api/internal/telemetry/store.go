@@ -154,6 +154,18 @@ func (r analysisRunRepository) ListAnalysisRunSteps(ctx context.Context, query s
 	return r.inner.ListAnalysisRunSteps(ctx, query)
 }
 
+func (r analysisRunRepository) AppendLLMUsageEvent(ctx context.Context, input store.LLMUsageEventInput) (event store.LLMUsageEvent, err error) {
+	started := time.Now()
+	defer func() { ObservePostgres("llm_usage.append", Status(err), Since(started)) }()
+	return r.inner.AppendLLMUsageEvent(ctx, input)
+}
+
+func (r analysisRunRepository) ListLLMUsageEvents(ctx context.Context, query store.LLMUsageEventsQuery) (events []store.LLMUsageEvent, err error) {
+	started := time.Now()
+	defer func() { ObservePostgres("llm_usage.list", Status(err), Since(started)) }()
+	return r.inner.ListLLMUsageEvents(ctx, query)
+}
+
 type analysisConversationRepository struct {
 	inner store.AnalysisConversationRepository
 }

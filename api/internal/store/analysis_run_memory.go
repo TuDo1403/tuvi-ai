@@ -14,7 +14,9 @@ type MemoryAnalysisRunRepository struct {
 	runs   map[string]AnalysisRun
 	events map[string][]AnalysisRunEvent
 	steps  map[string]map[string]AnalysisRunStep
+	usage  map[string][]LLMUsageEvent
 	next   map[string]int64
+	nextID int64
 }
 
 // NewMemoryAnalysisRunRepository creates an empty in-memory run repository.
@@ -23,7 +25,9 @@ func NewMemoryAnalysisRunRepository() *MemoryAnalysisRunRepository {
 		runs:   map[string]AnalysisRun{},
 		events: map[string][]AnalysisRunEvent{},
 		steps:  map[string]map[string]AnalysisRunStep{},
+		usage:  map[string][]LLMUsageEvent{},
 		next:   map[string]int64{},
+		nextID: 1,
 	}
 }
 
@@ -295,6 +299,66 @@ func (r *MemoryAnalysisRunRepository) ListAnalysisRunSteps(_ context.Context, qu
 	return out, nil
 }
 
+func (r *MemoryAnalysisRunRepository) AppendLLMUsageEvent(_ context.Context, input LLMUsageEventInput) (LLMUsageEvent, error) {
+	normalized, err := normalizeLLMUsageEventInput(input)
+	if err != nil {
+		return LLMUsageEvent{}, err
+	}
+	now := time.Now().UTC()
+	event := LLMUsageEvent{
+		RunID:                 normalized.RunID,
+		ProviderID:            normalized.ProviderID,
+		ModelID:               normalized.ModelID,
+		RequestKind:           normalized.RequestKind,
+		Status:                normalized.Status,
+		HTTPStatus:            normalized.HTTPStatus,
+		ErrorType:             normalized.ErrorType,
+		PromptTokens:          normalized.PromptTokens,
+		CompletionTokens:      normalized.CompletionTokens,
+		ReasoningTokens:       normalized.ReasoningTokens,
+		CachedInputTokens:     normalized.CachedInputTokens,
+		TotalTokens:           normalized.TotalTokens,
+		Estimated:             normalized.Estimated,
+		PromptChars:           normalized.PromptChars,
+		CompletionChars:       normalized.CompletionChars,
+		LatencyMS:             normalized.LatencyMS,
+		RateLimitRemaining:    normalized.RateLimitRemaining,
+		RateLimitResetSeconds: normalized.RateLimitResetSeconds,
+		RawUsage:              append([]byte(nil), normalized.RawUsage...),
+		RawRateLimit:          append([]byte(nil), normalized.RawRateLimit...),
+		CreatedAt:             now,
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	event.ID = r.nextID
+	r.nextID++
+	r.usage[event.RunID] = append(r.usage[event.RunID], event)
+	if run, ok := r.runs[event.RunID]; ok {
+		run.UpdatedAt = now
+		r.runs[event.RunID] = run
+	}
+	return cloneLLMUsageEvent(event), nil
+}
+
+func (r *MemoryAnalysisRunRepository) ListLLMUsageEvents(_ context.Context, query LLMUsageEventsQuery) ([]LLMUsageEvent, error) {
+	normalized, err := normalizeLLMUsageEventsQuery(query)
+	if err != nil {
+		return nil, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	events := r.usage[normalized.RunID]
+	out := make([]LLMUsageEvent, 0, len(events))
+	for i := len(events) - 1; i >= 0; i-- {
+		out = append(out, cloneLLMUsageEvent(events[i]))
+		if len(out) >= normalized.Limit {
+			break
+		}
+	}
+	return out, nil
+}
+
 func analysisRunTerminal(status string) bool {
 	switch status {
 	case AnalysisRunDone, AnalysisRunError, AnalysisRunCancelled, AnalysisRunInterrupted:
@@ -329,4 +393,10 @@ func cloneAnalysisRunStep(step AnalysisRunStep) AnalysisRunStep {
 	step.StartedAt = cloneTimePtr(step.StartedAt)
 	step.CompletedAt = cloneTimePtr(step.CompletedAt)
 	return step
+}
+
+func cloneLLMUsageEvent(event LLMUsageEvent) LLMUsageEvent {
+	event.RawUsage = append([]byte(nil), event.RawUsage...)
+	event.RawRateLimit = append([]byte(nil), event.RawRateLimit...)
+	return event
 }

@@ -33,6 +33,8 @@ type AnalysisRunRepository interface {
 	AnalysisRunQueueDepth(context.Context) (AnalysisRunQueueDepth, error)
 	UpsertAnalysisRunStep(context.Context, AnalysisRunStepInput) (AnalysisRunStep, error)
 	ListAnalysisRunSteps(context.Context, AnalysisRunStepsQuery) ([]AnalysisRunStep, error)
+	AppendLLMUsageEvent(context.Context, LLMUsageEventInput) (LLMUsageEvent, error)
+	ListLLMUsageEvents(context.Context, LLMUsageEventsQuery) ([]LLMUsageEvent, error)
 }
 
 // AnalysisConversationRepository stores persisted chat-style analysis threads.

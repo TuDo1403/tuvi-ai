@@ -1,3 +1,7 @@
+DROP INDEX IF EXISTS llm_usage_events_provider_model_idx;
+DROP INDEX IF EXISTS llm_usage_events_run_idx;
+DROP TABLE IF EXISTS llm_usage_events;
+
 DROP INDEX IF EXISTS analysis_run_steps_status_idx;
 DROP TABLE IF EXISTS analysis_run_steps;
 

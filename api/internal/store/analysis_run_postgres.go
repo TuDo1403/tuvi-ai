@@ -298,6 +298,83 @@ FROM analysis_run_steps
 WHERE run_id = $1
   AND ($2 = '' OR status = $2)
 ORDER BY created_at ASC, step_key ASC`
+
+	appendLLMUsageEventSQL = `
+INSERT INTO llm_usage_events (
+    run_id,
+    provider_id,
+    model_id,
+    request_kind,
+    status,
+    http_status,
+    error_type,
+    prompt_tokens,
+    completion_tokens,
+    reasoning_tokens,
+    cached_input_tokens,
+    total_tokens,
+    estimated,
+    prompt_chars,
+    completion_chars,
+    latency_ms,
+    rate_limit_remaining,
+    rate_limit_reset_seconds,
+    raw_usage,
+    raw_rate_limit
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+RETURNING
+    id,
+    run_id,
+    provider_id,
+    model_id,
+    request_kind,
+    status,
+    http_status,
+    error_type,
+    prompt_tokens,
+    completion_tokens,
+    reasoning_tokens,
+    cached_input_tokens,
+    total_tokens,
+    estimated,
+    prompt_chars,
+    completion_chars,
+    latency_ms,
+    rate_limit_remaining,
+    rate_limit_reset_seconds,
+    raw_usage,
+    raw_rate_limit,
+    created_at`
+
+	listLLMUsageEventsSQL = `
+SELECT
+    id,
+    run_id,
+    provider_id,
+    model_id,
+    request_kind,
+    status,
+    http_status,
+    error_type,
+    prompt_tokens,
+    completion_tokens,
+    reasoning_tokens,
+    cached_input_tokens,
+    total_tokens,
+    estimated,
+    prompt_chars,
+    completion_chars,
+    latency_ms,
+    rate_limit_remaining,
+    rate_limit_reset_seconds,
+    raw_usage,
+    raw_rate_limit,
+    created_at
+FROM llm_usage_events
+WHERE run_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT $2`
 )
 
 // PostgresAnalysisRunRepository stores durable analysis runs in Postgres.
@@ -519,6 +596,66 @@ func (r *PostgresAnalysisRunRepository) ListAnalysisRunSteps(ctx context.Context
 	return out, nil
 }
 
+func (r *PostgresAnalysisRunRepository) AppendLLMUsageEvent(ctx context.Context, input LLMUsageEventInput) (LLMUsageEvent, error) {
+	if err := r.ready(); err != nil {
+		return LLMUsageEvent{}, err
+	}
+	normalized, err := normalizeLLMUsageEventInput(input)
+	if err != nil {
+		return LLMUsageEvent{}, err
+	}
+	return scanLLMUsageEvent(r.pool.QueryRow(ctx,
+		appendLLMUsageEventSQL,
+		normalized.RunID,
+		normalized.ProviderID,
+		normalized.ModelID,
+		normalized.RequestKind,
+		normalized.Status,
+		normalized.HTTPStatus,
+		normalized.ErrorType,
+		normalized.PromptTokens,
+		normalized.CompletionTokens,
+		normalized.ReasoningTokens,
+		normalized.CachedInputTokens,
+		normalized.TotalTokens,
+		normalized.Estimated,
+		normalized.PromptChars,
+		normalized.CompletionChars,
+		normalized.LatencyMS,
+		normalized.RateLimitRemaining,
+		normalized.RateLimitResetSeconds,
+		normalized.RawUsage,
+		normalized.RawRateLimit,
+	))
+}
+
+func (r *PostgresAnalysisRunRepository) ListLLMUsageEvents(ctx context.Context, query LLMUsageEventsQuery) ([]LLMUsageEvent, error) {
+	if err := r.ready(); err != nil {
+		return nil, err
+	}
+	normalized, err := normalizeLLMUsageEventsQuery(query)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.pool.Query(ctx, listLLMUsageEventsSQL, normalized.RunID, normalized.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []LLMUsageEvent{}
+	for rows.Next() {
+		event, err := scanLLMUsageEvent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (r *PostgresAnalysisRunRepository) ready() error {
 	if r == nil || r.pool == nil {
 		return fmt.Errorf("store: nil postgres pool")
@@ -601,4 +738,37 @@ func scanAnalysisRunStep(row analysisRunRow) (AnalysisRunStep, error) {
 		return AnalysisRunStep{}, err
 	}
 	return step, nil
+}
+
+func scanLLMUsageEvent(row analysisRunRow) (LLMUsageEvent, error) {
+	var event LLMUsageEvent
+	if err := row.Scan(
+		&event.ID,
+		&event.RunID,
+		&event.ProviderID,
+		&event.ModelID,
+		&event.RequestKind,
+		&event.Status,
+		&event.HTTPStatus,
+		&event.ErrorType,
+		&event.PromptTokens,
+		&event.CompletionTokens,
+		&event.ReasoningTokens,
+		&event.CachedInputTokens,
+		&event.TotalTokens,
+		&event.Estimated,
+		&event.PromptChars,
+		&event.CompletionChars,
+		&event.LatencyMS,
+		&event.RateLimitRemaining,
+		&event.RateLimitResetSeconds,
+		&event.RawUsage,
+		&event.RawRateLimit,
+		&event.CreatedAt,
+	); err != nil {
+		return LLMUsageEvent{}, err
+	}
+	event.RawUsage = append([]byte(nil), event.RawUsage...)
+	event.RawRateLimit = append([]byte(nil), event.RawRateLimit...)
+	return event, nil
 }

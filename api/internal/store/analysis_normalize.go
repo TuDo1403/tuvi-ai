@@ -156,6 +156,62 @@ func normalizeAnalysisRunStepsQuery(query AnalysisRunStepsQuery) (AnalysisRunSte
 	return query, nil
 }
 
+func normalizeLLMUsageEventInput(input LLMUsageEventInput) (LLMUsageEventInput, error) {
+	input.RunID = strings.TrimSpace(sanitizeAnalysisString(input.RunID))
+	input.ProviderID = strings.TrimSpace(sanitizeAnalysisString(input.ProviderID))
+	input.ModelID = strings.TrimSpace(sanitizeAnalysisString(input.ModelID))
+	input.RequestKind = strings.TrimSpace(sanitizeAnalysisString(input.RequestKind))
+	input.Status = strings.TrimSpace(sanitizeAnalysisString(input.Status))
+	input.ErrorType = strings.TrimSpace(sanitizeAnalysisString(input.ErrorType))
+	if input.RunID == "" {
+		return LLMUsageEventInput{}, fmt.Errorf("store: run id is required")
+	}
+	if input.RequestKind == "" {
+		input.RequestKind = "analysis"
+	}
+	if input.Status == "" {
+		input.Status = "unknown"
+	}
+	input.HTTPStatus = nonNegativeInt(input.HTTPStatus)
+	input.PromptTokens = nonNegativeInt(input.PromptTokens)
+	input.CompletionTokens = nonNegativeInt(input.CompletionTokens)
+	input.ReasoningTokens = nonNegativeInt(input.ReasoningTokens)
+	input.CachedInputTokens = nonNegativeInt(input.CachedInputTokens)
+	input.TotalTokens = nonNegativeInt(input.TotalTokens)
+	input.PromptChars = nonNegativeInt(input.PromptChars)
+	input.CompletionChars = nonNegativeInt(input.CompletionChars)
+	input.RateLimitRemaining = nonNegativeInt(input.RateLimitRemaining)
+	input.RateLimitResetSeconds = nonNegativeInt(input.RateLimitResetSeconds)
+	if input.LatencyMS < 0 {
+		input.LatencyMS = 0
+	}
+	if input.TotalTokens == 0 {
+		input.TotalTokens = input.PromptTokens + input.CompletionTokens + input.ReasoningTokens + input.CachedInputTokens
+	}
+	if len(input.RawUsage) == 0 {
+		input.RawUsage = json.RawMessage(`{}`)
+	} else {
+		input.RawUsage = sanitizeAnalysisTrace(input.RawUsage)
+	}
+	if len(input.RawRateLimit) == 0 {
+		input.RawRateLimit = json.RawMessage(`{}`)
+	} else {
+		input.RawRateLimit = sanitizeAnalysisTrace(input.RawRateLimit)
+	}
+	return input, nil
+}
+
+func normalizeLLMUsageEventsQuery(query LLMUsageEventsQuery) (LLMUsageEventsQuery, error) {
+	query.RunID = strings.TrimSpace(sanitizeAnalysisString(query.RunID))
+	if query.RunID == "" {
+		return LLMUsageEventsQuery{}, fmt.Errorf("store: run id is required")
+	}
+	if query.Limit <= 0 || query.Limit > 500 {
+		query.Limit = 200
+	}
+	return query, nil
+}
+
 func normalizeAnalysisConversationInput(input AnalysisConversationInput) (AnalysisConversationInput, error) {
 	input.ID = strings.TrimSpace(sanitizeAnalysisString(input.ID))
 	input.UserID = strings.TrimSpace(sanitizeAnalysisString(input.UserID))
@@ -287,4 +343,11 @@ func validAnalysisMessageStatus(status string) bool {
 	default:
 		return false
 	}
+}
+
+func nonNegativeInt(value int) int {
+	if value < 0 {
+		return 0
+	}
+	return value
 }

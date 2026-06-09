@@ -118,6 +118,62 @@ type AnalysisRunStepsQuery struct {
 	Status string
 }
 
+// LLMUsageEvent records one provider/model usage observation for routing and cost analysis.
+type LLMUsageEvent struct {
+	ID                    int64           `json:"id"`
+	RunID                 string          `json:"run_id"`
+	ProviderID            string          `json:"provider_id"`
+	ModelID               string          `json:"model_id"`
+	RequestKind           string          `json:"request_kind"`
+	Status                string          `json:"status"`
+	HTTPStatus            int             `json:"http_status"`
+	ErrorType             string          `json:"error_type"`
+	PromptTokens          int             `json:"prompt_tokens"`
+	CompletionTokens      int             `json:"completion_tokens"`
+	ReasoningTokens       int             `json:"reasoning_tokens"`
+	CachedInputTokens     int             `json:"cached_input_tokens"`
+	TotalTokens           int             `json:"total_tokens"`
+	Estimated             bool            `json:"estimated"`
+	PromptChars           int             `json:"prompt_chars"`
+	CompletionChars       int             `json:"completion_chars"`
+	LatencyMS             int64           `json:"latency_ms"`
+	RateLimitRemaining    int             `json:"rate_limit_remaining"`
+	RateLimitResetSeconds int             `json:"rate_limit_reset_seconds"`
+	RawUsage              json.RawMessage `json:"raw_usage"`
+	RawRateLimit          json.RawMessage `json:"raw_rate_limit"`
+	CreatedAt             time.Time       `json:"created_at"`
+}
+
+// LLMUsageEventInput appends one provider usage observation.
+type LLMUsageEventInput struct {
+	RunID                 string
+	ProviderID            string
+	ModelID               string
+	RequestKind           string
+	Status                string
+	HTTPStatus            int
+	ErrorType             string
+	PromptTokens          int
+	CompletionTokens      int
+	ReasoningTokens       int
+	CachedInputTokens     int
+	TotalTokens           int
+	Estimated             bool
+	PromptChars           int
+	CompletionChars       int
+	LatencyMS             int64
+	RateLimitRemaining    int
+	RateLimitResetSeconds int
+	RawUsage              json.RawMessage
+	RawRateLimit          json.RawMessage
+}
+
+// LLMUsageEventsQuery filters usage observations.
+type LLMUsageEventsQuery struct {
+	RunID string
+	Limit int
+}
+
 // AnalysisRunEvent is one persisted SSE event for replay/resume.
 type AnalysisRunEvent struct {
 	RunID     string          `json:"run_id"`
