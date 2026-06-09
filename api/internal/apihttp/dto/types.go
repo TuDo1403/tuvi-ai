@@ -83,7 +83,8 @@ type AnalysisRunRequest struct {
 }
 
 type AnalysisRunResponse struct {
-	Run store.AnalysisRun `json:"run"`
+	Run   store.AnalysisRun            `json:"run"`
+	Queue *store.AnalysisRunQueueDepth `json:"queue,omitempty"`
 }
 
 type AnalysisConversationsResponse struct {

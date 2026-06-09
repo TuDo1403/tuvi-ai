@@ -103,6 +103,17 @@ func (s *Server) startAnalysisRunWorker(record store.ChartRecord, req analyzeQue
 	}()
 }
 
+func (s *Server) analysisRunQueueDepth(ctx context.Context) *store.AnalysisRunQueueDepth {
+	if s == nil || s.runRepo == nil {
+		return nil
+	}
+	depth, err := s.runRepo.AnalysisRunQueueDepth(ctx)
+	if err != nil {
+		return nil
+	}
+	return &depth
+}
+
 func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecord, req analyzeQuery, requestKey string, runID string) {
 	started := time.Now()
 	runStatus := "ok"
@@ -191,6 +202,11 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 		if event.Type == analysis.EventDelta && event.Text != "" {
 			final.WriteString(event.Text)
 		}
+		if event.Type == analysis.EventUsage {
+			s.recordAnalysisUsageEvent(ctx, runID, event.Usage)
+			appendEvent(event)
+			continue
+		}
 		normalized, err := s.normalizeAnalysisEvent(ctx, record, req, requestKey, event, trace)
 		if err != nil {
 			appendEvent(analysis.Event{Type: analysis.EventError, Text: err.Error()})
@@ -231,6 +247,47 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 	_, _ = s.runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunDone, FinalSignature: finalSignature})
 	_ = s.appendRunDone(context.Background(), runID, false)
 	logAnalysisRunTrace("analysis_run_done", runID, record, req, map[string]any{"final_signature": finalSignature, "output_chars": len([]rune(final.String()))})
+}
+
+func (s *Server) recordAnalysisUsageEvent(ctx context.Context, runID string, usage *analysis.UsageEvent) {
+	if usage == nil {
+		return
+	}
+	_, _ = s.runRepo.AppendLLMUsageEvent(ctx, store.LLMUsageEventInput{
+		RunID:                 runID,
+		ProviderID:            usage.ProviderID,
+		ModelID:               usage.ModelID,
+		RequestKind:           "analysis",
+		Status:                usage.Status,
+		HTTPStatus:            usage.HTTPStatus,
+		ErrorType:             usage.ErrorType,
+		PromptTokens:          usage.PromptTokens,
+		CompletionTokens:      usage.CompletionTokens,
+		ReasoningTokens:       usage.ReasoningTokens,
+		CachedInputTokens:     usage.CachedInputTokens,
+		TotalTokens:           usage.TotalTokens,
+		Estimated:             usage.Estimated,
+		PromptChars:           usage.PromptChars,
+		CompletionChars:       usage.CompletionChars,
+		LatencyMS:             usage.LatencyMS,
+		RateLimitRemaining:    usage.RateLimitRemaining,
+		RateLimitResetSeconds: usage.RateLimitResetSeconds,
+		RawUsage:              usage.RawUsage,
+		RawRateLimit:          usage.RawRateLimit,
+	})
+	telemetry.ObserveLLMUsage(telemetry.LLMUsageObservation{
+		ProviderID:            usage.ProviderID,
+		ModelID:               usage.ModelID,
+		Status:                usage.Status,
+		PromptTokens:          usage.PromptTokens,
+		CompletionTokens:      usage.CompletionTokens,
+		ReasoningTokens:       usage.ReasoningTokens,
+		CachedInputTokens:     usage.CachedInputTokens,
+		TotalTokens:           usage.TotalTokens,
+		Estimated:             usage.Estimated,
+		RateLimitRemaining:    usage.RateLimitRemaining,
+		RateLimitResetSeconds: usage.RateLimitResetSeconds,
+	})
 }
 
 func (s *Server) streamAnalysisRunEvents(w http.ResponseWriter, r *http.Request, runID string, afterSeq int64) {

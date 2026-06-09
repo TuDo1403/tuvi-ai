@@ -148,7 +148,7 @@ func (s *Server) handleCreateAnalysisRun(w http.ResponseWriter, r *http.Request,
 		writeError(w, http.StatusInternalServerError, "analysis_run_create_failed", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusCreated, analysisRunResponse{Run: run})
+	writeJSON(w, http.StatusCreated, analysisRunResponse{Run: run, Queue: s.analysisRunQueueDepth(r.Context())})
 }
 
 func (s *Server) handleAnalysisConversationByID(w http.ResponseWriter, r *http.Request) {
@@ -284,7 +284,7 @@ func (s *Server) handleAnalysisRunByID(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "analysis run not found")
 			return
 		}
-		writeJSON(w, http.StatusOK, analysisRunResponse{Run: run})
+		writeJSON(w, http.StatusOK, analysisRunResponse{Run: run, Queue: s.analysisRunQueueDepth(r.Context())})
 		return
 	}
 	if len(parts) == 2 && parts[1] == "stream" {

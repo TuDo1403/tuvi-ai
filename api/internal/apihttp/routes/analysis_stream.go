@@ -329,6 +329,12 @@ func runEventPayload(event analysis.Event) (string, json.RawMessage, string, err
 		} else {
 			data = event.Validation
 		}
+	case analysis.EventUsage:
+		if event.Usage == nil {
+			data = map[string]bool{"ok": true}
+		} else {
+			data = event.Usage
+		}
 	case analysis.EventSection:
 		if event.Section == nil {
 			data = map[string]bool{"ok": true}

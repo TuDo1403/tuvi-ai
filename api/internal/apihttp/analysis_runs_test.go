@@ -218,6 +218,49 @@ func TestAnalyzeQuestionReturnsAgentErrorWithoutPersistingEmptyFinal(t *testing.
 	require.Empty(t, history)
 }
 
+func TestAnalyzeQuestionPersistsUsageEvents(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{
+		{Type: analysis.EventUsage, Usage: &analysis.UsageEvent{
+			ProviderID:            "openai",
+			ModelID:               "gpt-5.5",
+			Status:                "ok",
+			PromptTokens:          100,
+			CompletionTokens:      40,
+			ReasoningTokens:       10,
+			TotalTokens:           150,
+			RateLimitRemaining:    900,
+			RateLimitResetSeconds: 60,
+		}},
+		{Type: analysis.EventDelta, Text: "Usage answer."},
+	}}
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&question=Usage%20test")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	require.Contains(t, string(body), "Usage answer.")
+	require.Contains(t, string(body), "event: done")
+
+	runs, err := runRepo.ListAnalysisRuns(context.Background(), store.AnalysisRunsQuery{ChartID: created.ID})
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
+	usageEvents, err := runRepo.ListLLMUsageEvents(context.Background(), store.LLMUsageEventsQuery{RunID: runs[0].ID})
+	require.NoError(t, err)
+	require.Len(t, usageEvents, 1)
+	require.Equal(t, 150, usageEvents[0].TotalTokens)
+	require.Equal(t, 900, usageEvents[0].RateLimitRemaining)
+}
+
 func TestAnalyzeQuestionFlushesBaselineBeforeAgentCompletes(t *testing.T) {
 	repo := store.NewMemoryChartRepository()
 	analysisRepo := store.NewMemoryAnalysisRepository()
