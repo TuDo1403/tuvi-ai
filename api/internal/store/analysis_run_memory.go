@@ -13,6 +13,7 @@ type MemoryAnalysisRunRepository struct {
 	mu     sync.RWMutex
 	runs   map[string]AnalysisRun
 	events map[string][]AnalysisRunEvent
+	steps  map[string]map[string]AnalysisRunStep
 	next   map[string]int64
 }
 
@@ -21,6 +22,7 @@ func NewMemoryAnalysisRunRepository() *MemoryAnalysisRunRepository {
 	return &MemoryAnalysisRunRepository{
 		runs:   map[string]AnalysisRun{},
 		events: map[string][]AnalysisRunEvent{},
+		steps:  map[string]map[string]AnalysisRunStep{},
 		next:   map[string]int64{},
 	}
 }
@@ -227,6 +229,72 @@ func (r *MemoryAnalysisRunRepository) AnalysisRunQueueDepth(_ context.Context) (
 	return depth, nil
 }
 
+func (r *MemoryAnalysisRunRepository) UpsertAnalysisRunStep(_ context.Context, input AnalysisRunStepInput) (AnalysisRunStep, error) {
+	normalized, err := normalizeAnalysisRunStepInput(input)
+	if err != nil {
+		return AnalysisRunStep{}, err
+	}
+	now := time.Now().UTC()
+	step := AnalysisRunStep{
+		RunID:       normalized.RunID,
+		StepKey:     normalized.StepKey,
+		Status:      normalized.Status,
+		Scope:       normalized.Scope,
+		CacheKey:    normalized.CacheKey,
+		Error:       normalized.Error,
+		Attempt:     normalized.Attempt,
+		StartedAt:   cloneTimePtr(normalized.StartedAt),
+		CompletedAt: cloneTimePtr(normalized.CompletedAt),
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	if analysisRunStepTerminal(step.Status) && step.CompletedAt == nil {
+		completedAt := now
+		step.CompletedAt = &completedAt
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.steps[step.RunID] == nil {
+		r.steps[step.RunID] = map[string]AnalysisRunStep{}
+	}
+	if existing, ok := r.steps[step.RunID][step.StepKey]; ok {
+		step.CreatedAt = existing.CreatedAt
+		if step.Attempt == 0 {
+			step.Attempt = existing.Attempt
+		}
+	}
+	r.steps[step.RunID][step.StepKey] = step
+	if run, ok := r.runs[step.RunID]; ok {
+		run.UpdatedAt = now
+		r.runs[step.RunID] = run
+	}
+	return cloneAnalysisRunStep(step), nil
+}
+
+func (r *MemoryAnalysisRunRepository) ListAnalysisRunSteps(_ context.Context, query AnalysisRunStepsQuery) ([]AnalysisRunStep, error) {
+	normalized, err := normalizeAnalysisRunStepsQuery(query)
+	if err != nil {
+		return nil, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := []AnalysisRunStep{}
+	for _, step := range r.steps[normalized.RunID] {
+		if normalized.Status != "" && step.Status != normalized.Status {
+			continue
+		}
+		out = append(out, cloneAnalysisRunStep(step))
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].StepKey < out[j].StepKey
+		}
+		return out[i].CreatedAt.Before(out[j].CreatedAt)
+	})
+	return out, nil
+}
+
 func analysisRunTerminal(status string) bool {
 	switch status {
 	case AnalysisRunDone, AnalysisRunError, AnalysisRunCancelled, AnalysisRunInterrupted:
@@ -236,23 +304,29 @@ func analysisRunTerminal(status string) bool {
 	}
 }
 
+func analysisRunStepTerminal(status string) bool {
+	switch status {
+	case AnalysisRunStepDone, AnalysisRunStepError, AnalysisRunStepSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 func cloneAnalysisRun(run AnalysisRun) AnalysisRun {
-	if run.CompletedAt != nil {
-		completedAt := *run.CompletedAt
-		run.CompletedAt = &completedAt
-	}
-	if run.LeaseUntil != nil {
-		leaseUntil := *run.LeaseUntil
-		run.LeaseUntil = &leaseUntil
-	}
-	if run.StartedAt != nil {
-		startedAt := *run.StartedAt
-		run.StartedAt = &startedAt
-	}
+	run.CompletedAt = cloneTimePtr(run.CompletedAt)
+	run.LeaseUntil = cloneTimePtr(run.LeaseUntil)
+	run.StartedAt = cloneTimePtr(run.StartedAt)
 	return run
 }
 
 func cloneAnalysisRunEvent(event AnalysisRunEvent) AnalysisRunEvent {
 	event.Payload = append([]byte(nil), event.Payload...)
 	return event
+}
+
+func cloneAnalysisRunStep(step AnalysisRunStep) AnalysisRunStep {
+	step.StartedAt = cloneTimePtr(step.StartedAt)
+	step.CompletedAt = cloneTimePtr(step.CompletedAt)
+	return step
 }

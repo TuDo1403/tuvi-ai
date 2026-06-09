@@ -56,3 +56,40 @@ func TestMemoryAnalysisRunRepositoryClaimsOldestQueuedRunWithLease(t *testing.T)
 	require.Equal(t, 0, depth.Queued)
 	require.Equal(t, 2, depth.Running)
 }
+
+func TestAnalysisRunStepsUpsertAndResumeIncompleteSections(t *testing.T) {
+	repo := store.NewMemoryAnalysisRunRepository()
+	ctx := context.Background()
+	_, err := repo.CreateAnalysisRun(ctx, store.AnalysisRunInput{
+		ID:         "run-a",
+		ChartID:    "chart-a",
+		EntityAddr: "chart",
+		Scope:      "reading",
+		RequestKey: "key-a",
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+
+	_, err = repo.UpsertAnalysisRunStep(ctx, store.AnalysisRunStepInput{
+		RunID:    "run-a",
+		StepKey:  "root_cycles",
+		Status:   store.AnalysisRunStepDone,
+		Scope:    "section_checkpoint.root_cycles",
+		CacheKey: "chart:v1:root",
+	})
+	require.NoError(t, err)
+	_, err = repo.UpsertAnalysisRunStep(ctx, store.AnalysisRunStepInput{
+		RunID:    "run-a",
+		StepKey:  "palaces",
+		Status:   store.AnalysisRunStepQueued,
+		Scope:    "section_checkpoint.palaces",
+		CacheKey: "chart:v1:palaces",
+	})
+	require.NoError(t, err)
+
+	steps, err := repo.ListAnalysisRunSteps(ctx, store.AnalysisRunStepsQuery{RunID: "run-a"})
+	require.NoError(t, err)
+	require.Len(t, steps, 2)
+	require.Equal(t, store.AnalysisRunStepDone, steps[0].Status)
+	require.Equal(t, store.AnalysisRunStepQueued, steps[1].Status)
+}

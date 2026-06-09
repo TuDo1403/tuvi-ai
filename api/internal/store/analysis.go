@@ -31,6 +31,8 @@ type AnalysisRunRepository interface {
 	ListAnalysisRuns(context.Context, AnalysisRunsQuery) ([]AnalysisRun, error)
 	ClaimQueuedAnalysisRun(context.Context, AnalysisRunClaimInput) (AnalysisRun, bool, error)
 	AnalysisRunQueueDepth(context.Context) (AnalysisRunQueueDepth, error)
+	UpsertAnalysisRunStep(context.Context, AnalysisRunStepInput) (AnalysisRunStep, error)
+	ListAnalysisRunSteps(context.Context, AnalysisRunStepsQuery) ([]AnalysisRunStep, error)
 }
 
 // AnalysisConversationRepository stores persisted chat-style analysis threads.

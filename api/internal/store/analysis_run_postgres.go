@@ -245,6 +245,59 @@ SELECT
     count(*) FILTER (WHERE status = 'running')::int AS running
 FROM analysis_runs
 WHERE status IN ('queued', 'running')`
+
+	upsertAnalysisRunStepSQL = `
+INSERT INTO analysis_run_steps (
+    run_id,
+    step_key,
+    status,
+    scope,
+    cache_key,
+    error,
+    attempt,
+    started_at,
+    completed_at
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (run_id, step_key) DO UPDATE
+SET status = EXCLUDED.status,
+    scope = EXCLUDED.scope,
+    cache_key = EXCLUDED.cache_key,
+    error = EXCLUDED.error,
+    attempt = CASE WHEN EXCLUDED.attempt = 0 THEN analysis_run_steps.attempt ELSE EXCLUDED.attempt END,
+    started_at = EXCLUDED.started_at,
+    completed_at = EXCLUDED.completed_at,
+    updated_at = now()
+RETURNING
+    run_id,
+    step_key,
+    status,
+    scope,
+    cache_key,
+    error,
+    attempt,
+    started_at,
+    completed_at,
+    created_at,
+    updated_at`
+
+	listAnalysisRunStepsSQL = `
+SELECT
+    run_id,
+    step_key,
+    status,
+    scope,
+    cache_key,
+    error,
+    attempt,
+    started_at,
+    completed_at,
+    created_at,
+    updated_at
+FROM analysis_run_steps
+WHERE run_id = $1
+  AND ($2 = '' OR status = $2)
+ORDER BY created_at ASC, step_key ASC`
 )
 
 // PostgresAnalysisRunRepository stores durable analysis runs in Postgres.
@@ -417,6 +470,55 @@ func (r *PostgresAnalysisRunRepository) AnalysisRunQueueDepth(ctx context.Contex
 	return depth, nil
 }
 
+func (r *PostgresAnalysisRunRepository) UpsertAnalysisRunStep(ctx context.Context, input AnalysisRunStepInput) (AnalysisRunStep, error) {
+	if err := r.ready(); err != nil {
+		return AnalysisRunStep{}, err
+	}
+	normalized, err := normalizeAnalysisRunStepInput(input)
+	if err != nil {
+		return AnalysisRunStep{}, err
+	}
+	return scanAnalysisRunStep(r.pool.QueryRow(ctx,
+		upsertAnalysisRunStepSQL,
+		normalized.RunID,
+		normalized.StepKey,
+		normalized.Status,
+		normalized.Scope,
+		normalized.CacheKey,
+		normalized.Error,
+		normalized.Attempt,
+		normalized.StartedAt,
+		normalized.CompletedAt,
+	))
+}
+
+func (r *PostgresAnalysisRunRepository) ListAnalysisRunSteps(ctx context.Context, query AnalysisRunStepsQuery) ([]AnalysisRunStep, error) {
+	if err := r.ready(); err != nil {
+		return nil, err
+	}
+	normalized, err := normalizeAnalysisRunStepsQuery(query)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.pool.Query(ctx, listAnalysisRunStepsSQL, normalized.RunID, normalized.Status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AnalysisRunStep{}
+	for rows.Next() {
+		step, err := scanAnalysisRunStep(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, step)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (r *PostgresAnalysisRunRepository) ready() error {
 	if r == nil || r.pool == nil {
 		return fmt.Errorf("store: nil postgres pool")
@@ -479,4 +581,24 @@ func scanAnalysisRunEvent(row analysisRunRow) (AnalysisRunEvent, error) {
 	}
 	event.Payload = append([]byte(nil), event.Payload...)
 	return event, nil
+}
+
+func scanAnalysisRunStep(row analysisRunRow) (AnalysisRunStep, error) {
+	var step AnalysisRunStep
+	if err := row.Scan(
+		&step.RunID,
+		&step.StepKey,
+		&step.Status,
+		&step.Scope,
+		&step.CacheKey,
+		&step.Error,
+		&step.Attempt,
+		&step.StartedAt,
+		&step.CompletedAt,
+		&step.CreatedAt,
+		&step.UpdatedAt,
+	); err != nil {
+		return AnalysisRunStep{}, err
+	}
+	return step, nil
 }

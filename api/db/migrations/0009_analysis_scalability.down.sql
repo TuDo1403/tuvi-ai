@@ -1,3 +1,6 @@
+DROP INDEX IF EXISTS analysis_run_steps_status_idx;
+DROP TABLE IF EXISTS analysis_run_steps;
+
 DROP INDEX IF EXISTS analysis_runs_running_lease_idx;
 DROP INDEX IF EXISTS analysis_runs_queue_claim_idx;
 

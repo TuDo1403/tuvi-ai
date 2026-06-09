@@ -16,6 +16,14 @@ const (
 	AnalysisRunInterrupted = "interrupted"
 )
 
+const (
+	AnalysisRunStepQueued  = "queued"
+	AnalysisRunStepRunning = "running"
+	AnalysisRunStepDone    = "done"
+	AnalysisRunStepError   = "error"
+	AnalysisRunStepSkipped = "skipped"
+)
+
 // AnalysisRun is one durable agent job decoupled from any browser connection.
 type AnalysisRun struct {
 	ID                 string            `json:"id"`
@@ -74,6 +82,40 @@ type AnalysisRunClaimInput struct {
 type AnalysisRunQueueDepth struct {
 	Queued  int `json:"queued"`
 	Running int `json:"running"`
+}
+
+// AnalysisRunStep is one durable section checkpoint inside a full-chart run.
+type AnalysisRunStep struct {
+	RunID       string     `json:"run_id"`
+	StepKey     string     `json:"step_key"`
+	Status      string     `json:"status"`
+	Scope       string     `json:"scope"`
+	CacheKey    string     `json:"cache_key"`
+	Error       string     `json:"error"`
+	Attempt     int        `json:"attempt"`
+	StartedAt   *time.Time `json:"started_at,omitempty"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// AnalysisRunStepInput creates or updates a durable section checkpoint.
+type AnalysisRunStepInput struct {
+	RunID       string
+	StepKey     string
+	Status      string
+	Scope       string
+	CacheKey    string
+	Error       string
+	Attempt     int
+	StartedAt   *time.Time
+	CompletedAt *time.Time
+}
+
+// AnalysisRunStepsQuery filters section checkpoints for a run.
+type AnalysisRunStepsQuery struct {
+	RunID  string
+	Status string
 }
 
 // AnalysisRunEvent is one persisted SSE event for replay/resume.

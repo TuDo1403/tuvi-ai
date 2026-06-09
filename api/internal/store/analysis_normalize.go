@@ -107,6 +107,55 @@ func normalizeAnalysisRunClaimInput(input AnalysisRunClaimInput) (AnalysisRunCla
 	return input, nil
 }
 
+func normalizeAnalysisRunStepInput(input AnalysisRunStepInput) (AnalysisRunStepInput, error) {
+	input.RunID = strings.TrimSpace(sanitizeAnalysisString(input.RunID))
+	input.StepKey = strings.TrimSpace(sanitizeAnalysisString(input.StepKey))
+	input.Status = strings.TrimSpace(sanitizeAnalysisString(input.Status))
+	input.Scope = strings.TrimSpace(sanitizeAnalysisString(input.Scope))
+	input.CacheKey = strings.TrimSpace(sanitizeAnalysisString(input.CacheKey))
+	input.Error = sanitizeAnalysisString(input.Error)
+	if input.RunID == "" {
+		return AnalysisRunStepInput{}, fmt.Errorf("store: run id is required")
+	}
+	if input.StepKey == "" {
+		return AnalysisRunStepInput{}, fmt.Errorf("store: step_key is required")
+	}
+	if input.Status == "" {
+		input.Status = AnalysisRunStepQueued
+	}
+	if !validAnalysisRunStepStatus(input.Status) {
+		return AnalysisRunStepInput{}, fmt.Errorf("store: unsupported analysis run step status %q", input.Status)
+	}
+	if input.Attempt < 0 {
+		input.Attempt = 0
+	}
+	if input.StartedAt != nil {
+		startedAt := input.StartedAt.UTC()
+		input.StartedAt = &startedAt
+	}
+	if input.CompletedAt != nil {
+		completedAt := input.CompletedAt.UTC()
+		input.CompletedAt = &completedAt
+	}
+	if analysisRunStepTerminal(input.Status) && input.CompletedAt == nil {
+		completedAt := time.Now().UTC()
+		input.CompletedAt = &completedAt
+	}
+	return input, nil
+}
+
+func normalizeAnalysisRunStepsQuery(query AnalysisRunStepsQuery) (AnalysisRunStepsQuery, error) {
+	query.RunID = strings.TrimSpace(sanitizeAnalysisString(query.RunID))
+	query.Status = strings.TrimSpace(sanitizeAnalysisString(query.Status))
+	if query.RunID == "" {
+		return AnalysisRunStepsQuery{}, fmt.Errorf("store: run id is required")
+	}
+	if query.Status != "" && !validAnalysisRunStepStatus(query.Status) {
+		return AnalysisRunStepsQuery{}, fmt.Errorf("store: unsupported analysis run step status %q", query.Status)
+	}
+	return query, nil
+}
+
 func normalizeAnalysisConversationInput(input AnalysisConversationInput) (AnalysisConversationInput, error) {
 	input.ID = strings.TrimSpace(sanitizeAnalysisString(input.ID))
 	input.UserID = strings.TrimSpace(sanitizeAnalysisString(input.UserID))
@@ -216,6 +265,15 @@ func normalizeAnalysisRunEventInput(input AnalysisRunEventInput) (AnalysisRunEve
 func validAnalysisRunStatus(status string) bool {
 	switch status {
 	case AnalysisRunQueued, AnalysisRunRunning, AnalysisRunDone, AnalysisRunError, AnalysisRunCancelled, AnalysisRunInterrupted:
+		return true
+	default:
+		return false
+	}
+}
+
+func validAnalysisRunStepStatus(status string) bool {
+	switch status {
+	case AnalysisRunStepQueued, AnalysisRunStepRunning, AnalysisRunStepDone, AnalysisRunStepError, AnalysisRunStepSkipped:
 		return true
 	default:
 		return false

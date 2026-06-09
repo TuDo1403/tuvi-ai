@@ -118,8 +118,12 @@ func TestAnalysisScalabilityMigrationAddsRunLeasing(t *testing.T) {
 	require.Contains(t, up, "WHERE status = 'queued'")
 	require.Contains(t, up, "analysis_runs_running_lease_idx")
 	require.Contains(t, up, "WHERE status = 'running'")
+	require.Contains(t, up, "CREATE TABLE IF NOT EXISTS analysis_run_steps")
+	require.Contains(t, up, "PRIMARY KEY (run_id, step_key)")
+	require.Contains(t, up, "analysis_run_steps_status_idx")
 
 	down := readDBFile(t, "migrations/0009_analysis_scalability.down.sql")
+	require.Contains(t, down, "DROP TABLE IF EXISTS analysis_run_steps")
 	require.Contains(t, down, "DROP INDEX IF EXISTS analysis_runs_running_lease_idx")
 	require.Contains(t, down, "DROP COLUMN IF EXISTS worker_id")
 }
