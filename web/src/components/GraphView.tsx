@@ -238,7 +238,7 @@ function nodeBoundaryOffset(node: GraphNodeDTO | undefined, ux: number, uy: numb
 function edgeClass(kind: string): string {
   if (kind === "triad") return "trine";
   if (kind === "opposes") return "opp";
-  if (kind === "forms_pattern") return "pattern";
+  if (kind === "forms_pattern" || kind === "supports_pattern") return "pattern";
   if (kind === "activated_by_cycle") return "cycle";
   if (kind === "affected_by_marker") return "marker";
   if (kind === "transforms") return "transform";

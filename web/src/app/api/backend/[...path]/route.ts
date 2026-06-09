@@ -1,4 +1,7 @@
 import { NextRequest } from "next/server";
+import { auth } from "@clerk/nextjs/server";
+
+import { isClerkConfigured } from "@/lib/clerk-config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -51,6 +54,13 @@ async function proxyAPI(request: NextRequest, context: RouteContext): Promise<Re
   if (path.length === 0) {
     return new Response("missing backend path", { status: 404 });
   }
+  const userId = await authenticatedUserID(request.method);
+  if (userId === null) {
+    return Response.json(
+      { error: { code: "unauthorized", message: "sign in to use the TuVi API" } },
+      { status: 401 },
+    );
+  }
 
   const requestURL = new URL(request.url);
   const upstreamBase = (process.env.TUVI_API_INTERNAL_URL ?? DEFAULT_INTERNAL_API_URL).replace(
@@ -67,6 +77,10 @@ async function proxyAPI(request: NextRequest, context: RouteContext): Promise<Re
   if (token) {
     headers.set("X-Tuvi-Internal-Token", token);
   }
+  headers.delete("X-Tuvi-User-ID");
+  if (userId) {
+    headers.set("X-Tuvi-User-ID", userId);
+  }
 
   const body = await requestBody(request);
   const upstream = await fetch(upstreamURL, {
@@ -82,6 +96,12 @@ async function proxyAPI(request: NextRequest, context: RouteContext): Promise<Re
     statusText: upstream.statusText,
     headers: responseHeaders(upstream.headers),
   });
+}
+
+async function authenticatedUserID(method: string): Promise<string | null> {
+  if (!isClerkConfigured || method === "OPTIONS") return "";
+  const { isAuthenticated, userId } = await auth();
+  return isAuthenticated && userId ? userId : null;
 }
 
 function forwardedHeaders(source: Headers): Headers {

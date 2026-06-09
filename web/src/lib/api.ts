@@ -114,13 +114,13 @@ export async function createAnalysisRun(
   return readJSON<AnalysisRunResponse>(res, "createAnalysisRun");
 }
 
-// GET /v1/charts/{id}/analysis-conversations — list durable chat threads.
+// GET /v1/analysis-conversations — list user-scoped durable chat threads for a chart.
 export async function getAnalysisConversations(
   id: string,
   limit = 50,
 ): Promise<AnalysisConversationsResponse> {
-  const params = new URLSearchParams({ limit: String(limit) });
-  const res = await fetch(`${API_BASE}/v1/charts/${id}/analysis-conversations?${params}`, {
+  const params = new URLSearchParams({ chart_id: id, limit: String(limit) });
+  const res = await fetch(`${API_BASE}/v1/analysis-conversations?${params}`, {
     headers: JSON_HEADERS,
     cache: "no-store",
   });

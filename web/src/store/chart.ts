@@ -61,7 +61,7 @@ export const useChartStore = create<ChartState>()(
 
       setChart: (id, board, offline = false, birthInput) =>
         set((state) => ({ chartId: id, board, isOffline: offline, birthInput: birthInput ?? state.birthInput })),
-      setViewYear: (year) => set({ viewYear: year, viewMonth: 0 }),
+      setViewYear: (year) => set({ viewYear: year }),
       setViewMonth: (month) => set({ viewMonth: month }),
       setBoard: (board) => set({ board }),
       setFocusedRoleId: (roleId) => set({ focusedRoleId: roleId }),

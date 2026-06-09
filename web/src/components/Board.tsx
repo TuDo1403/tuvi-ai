@@ -13,6 +13,7 @@ interface BoardProps {
   // hoveredBranchId not used for dim/lit (Observatory handles hover → aspect overlay);
   // kept in props for future animation hooks.
   hoveredBranchId?: number | null;
+  viewMonth: number;
   onCellHover: (branchId: number | null) => void;
   onCellClick: (roleId: number) => void;
   onStarClick: (star: StarDTO, cell: CellDTO) => void;
@@ -64,6 +65,7 @@ export function Board({
   board,
   focusedRoleId,
   dimmed,
+  viewMonth,
   onCellHover,
   onCellClick,
   onStarClick,
@@ -78,6 +80,9 @@ export function Board({
 
   // Mệnh palace is the one at role_id 0
   const menhBranchId = cells.find((c) => c.role_id === 0)?.branch_id ?? -1;
+  const monthlyPalaceBranchId = cells.find((c) => (
+    c.cycles.some((cycle) => cycle.kind === "monthly")
+  ))?.branch_id ?? null;
 
   // Render all 16 grid positions explicitly so CSS grid auto-placement
   // never mis-orders items. Each element gets explicit grid-column/grid-row.
@@ -126,6 +131,8 @@ export function Board({
           isMenhPalace={cell.branch_id === menhBranchId}
           isLit={lit.has(cell.branch_id)}
           isDim={dim.has(cell.branch_id)}
+          viewMonth={viewMonth}
+          monthlyPalaceBranchId={monthlyPalaceBranchId}
           onHover={onCellHover}
           onClick={onCellClick}
           onStarClick={onStarClick}

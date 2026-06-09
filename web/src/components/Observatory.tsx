@@ -60,6 +60,9 @@ export function Observatory() {
   const [formLoading, setFormLoading] = useState(false);
   const [toast, setToast] = useState<{ msg: string; on: boolean }>({ msg: "", on: false });
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewRequestSeqRef = useRef(0);
+  const viewYearRef = useRef(viewYear);
+  const viewMonthRef = useRef(viewMonth);
   const [selectedStar, setSelectedStar] = useState<SelectedStarContext | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
 
@@ -69,6 +72,28 @@ export function Observatory() {
     setToast({ msg, on: true });
     toastTimerRef.current = setTimeout(() => setToast((t) => ({ ...t, on: false })), 3200);
   }, []);
+
+  useEffect(() => {
+    viewYearRef.current = viewYear;
+    viewMonthRef.current = viewMonth;
+  }, [viewYear, viewMonth]);
+
+  useEffect(() => {
+    if (!chartId || chartId === SAMPLE_CHART_ID) return;
+    const requestSeq = ++viewRequestSeqRef.current;
+    const timer = setTimeout(async () => {
+      const b = await fetchView(chartId, viewYear, viewMonth);
+      if (requestSeq !== viewRequestSeqRef.current) return;
+      if (b) {
+        setBoard(b);
+        qc.invalidateQueries({ queryKey: ["view", chartId] });
+      }
+    }, 120);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [chartId, viewYear, viewMonth, setBoard, qc]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -195,25 +220,23 @@ export function Observatory() {
 
   // When year/month scrubber changes, fetch new view
   const handleYearChange = useCallback(
-    async (year: number) => {
+    (year: number) => {
+      const month = viewMonthRef.current;
+      viewYearRef.current = year;
       setViewYear(year);
-      showToast(`Timeline hiển thị: ${timelineToastLabel(year, 0, birthInput.year)} · agent chỉ luận vận khi câu hỏi có thời gian`);
-      if (!chartId || chartId === SAMPLE_CHART_ID) return;
-      const b = await fetchView(chartId, year, 0);
-      if (b) { setBoard(b); qc.invalidateQueries({ queryKey: ["view", chartId] }); }
+      showToast(`Timeline hiển thị: ${timelineToastLabel(year, month, birthInput.year)} · agent chỉ luận vận khi câu hỏi có thời gian`);
     },
-    [birthInput.year, chartId, setViewYear, setBoard, qc, showToast],
+    [birthInput.year, setViewYear, showToast],
   );
 
   const handleMonthChange = useCallback(
-    async (month: number) => {
+    (month: number) => {
+      const year = viewYearRef.current;
+      viewMonthRef.current = month;
       setViewMonth(month);
-      showToast(`Timeline hiển thị: ${timelineToastLabel(viewYear, month, birthInput.year)} · tháng chỉ dùng cho câu hỏi vận hạn`);
-      if (!chartId || chartId === SAMPLE_CHART_ID) return;
-      const b = await fetchView(chartId, viewYear, month);
-      if (b) setBoard(b);
+      showToast(`Timeline hiển thị: ${timelineToastLabel(year, month, birthInput.year)} · tháng chỉ dùng cho câu hỏi vận hạn`);
     },
-    [birthInput.year, chartId, viewYear, setViewMonth, setBoard, showToast],
+    [birthInput.year, setViewMonth, showToast],
   );
 
   // Birth form submit
@@ -353,6 +376,7 @@ export function Observatory() {
                 focusedRoleId={focusedRoleId}
                 dimmed={dimmed}
                 hoveredBranchId={hoveredBranchId}
+                viewMonth={viewMonth}
                 onCellHover={handleCellHover}
                 onCellClick={handleCellClick}
                 onStarClick={handleStarClick}

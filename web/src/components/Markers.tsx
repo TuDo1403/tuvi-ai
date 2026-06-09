@@ -57,17 +57,22 @@ export function Markers({ cells }: MarkersProps) {
     const [rB, cB] = b;
     let edge: Edge, x: number, y: number;
     if (rA === rB) {
-      // Horizontal neighbours share a vertical divider. Anchor the label on the
-      // actual shared edge, centered within that row's palace band.
+      // Same-row neighbours share a vertical divider. Place the label on that
+      // divider's inner row edge instead of in the middle of the palace band.
       x = (Math.max(cA, cB) / 4) * 100;
-      y = ((rA + 0.5) / 4) * 100;
-      edge = rA === 0 ? "top" : "bottom";
+      if (rA === 0) {
+        y = 25;
+        edge = "bottom";
+      } else {
+        y = 75;
+        edge = "top";
+      }
     } else {
-      // Vertical neighbours share a horizontal divider. Anchor the label on the
-      // actual shared edge, centered within that side column's palace band.
+      // Same-column neighbours share a horizontal divider. Keep the label
+      // centered in that palace column, matching the reference chart.
       y = (Math.max(rA, rB) / 4) * 100;
       x = ((cA + 0.5) / 4) * 100;
-      edge = cA === 0 ? "left" : "right";
+      edge = rA === 0 || rB === 0 ? "bottom" : "top";
     }
     rawLabels.push({
       text: `${span.prefix}${span.kind}`,
@@ -116,13 +121,12 @@ export function Markers({ cells }: MarkersProps) {
   );
 }
 
-// placement keeps the label directly on the shared palace edge. `spread` only
-// moves co-located labels along that same edge, preserving the anchor structure.
+// placement keeps the label inside the board on the selected palace edge.
+// `spread` moves co-located labels along that same edge.
 function placement(edge: Edge, x: number, y: number, spread: number): React.CSSProperties {
-  const transform = edge === "top" || edge === "bottom"
-    ? `translate(-50%, calc(-50% + ${spread}px))`
-    : `translate(calc(-50% + ${spread}px), -50%)`;
-  return { left: `${x}%`, top: `${y}%`, transform };
+  const left = edge === "top" || edge === "bottom" ? `calc(${x}% + ${spread}px)` : `${x}%`;
+  const top = edge === "left" || edge === "right" ? `calc(${y}% + ${spread}px)` : `${y}%`;
+  return { left, top, transform: "translate(-50%, -50%)" };
 }
 
 function markerPair(

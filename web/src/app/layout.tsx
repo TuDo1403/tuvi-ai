@@ -4,6 +4,9 @@ import {
   Be_Vietnam_Pro,
   IBM_Plex_Mono,
 } from "next/font/google";
+import { ClerkProvider } from "@clerk/nextjs";
+import { AuthControls } from "@/components/AuthControls";
+import { isClerkConfigured } from "@/lib/clerk-config";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -39,13 +42,20 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const content = (
+    <Providers>
+      <AuthControls enabled={isClerkConfigured} />
+      {children}
+    </Providers>
+  );
+
   return (
     <html
       lang="vi"
       className={`h-full ${cormorant.variable} ${beVietnam.variable} ${ibmMono.variable}`}
     >
       <body className="h-full antialiased">
-        <Providers>{children}</Providers>
+        {isClerkConfigured ? <ClerkProvider>{content}</ClerkProvider> : content}
       </body>
     </html>
   );

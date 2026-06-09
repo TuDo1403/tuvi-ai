@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysis, getAnalysisConversations, getAnalysisMessages, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
+import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysisConversations, getAnalysisMessages, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
 import { useGraph } from "@/lib/hooks";
 import { elementColor, transformClass, transformShortLabel } from "@/lib/elements";
+import { normalizeStreamedMarkdown } from "@/lib/markdown";
 import type { AnalysisConversationDTO, AnalysisEvent, AnalysisMessageDTO, AnalysisRunStatus, AnalysisSectionDTO, BoardDTO, CellDTO, CreateAnalysisRunInput, GraphNodeDTO, PhiHoaDTO, StarDTO } from "@/lib/types";
 
 export interface SelectedStarContext {
@@ -229,6 +230,43 @@ function sectionFromMessage(message: AnalysisMessageDTO, fallbackTitle: string):
   if (message.role === "user") return userSection(markdown, message.id);
   if (message.role !== "assistant") return null;
   return assistantSection(message.title || fallbackTitle || "Agent", message.markdown, message.id, messageStatus(message.status));
+}
+
+async function getUserHistorySections(chartId: string): Promise<AnalysisSectionDTO[]> {
+  const conversations = await getAnalysisConversations(chartId, MAX_STORED_AGENT_THREADS);
+  const sections = await Promise.all(conversations.conversations.map(async (conversation) => {
+    const messages = await getAnalysisMessages(conversation.id, MAX_HYDRATED_MESSAGES);
+    return historySectionFromConversation(conversation, messages.messages);
+  }));
+  return sections
+    .filter((section): section is AnalysisSectionDTO => section !== null)
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+}
+
+function historySectionFromConversation(conversation: AnalysisConversationDTO, messages: AnalysisMessageDTO[]): AnalysisSectionDTO | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role !== "assistant") continue;
+    const markdown = message.markdown.trim();
+    if (!markdown) continue;
+    return {
+      signature: message.id || conversation.id,
+      chart_id: conversation.chart_id,
+      entity_addr: conversation.entity_addr || "chart",
+      scope: "history.reading",
+      time: {},
+      locale: "",
+      model: "",
+      title: message.title || conversation.title || "Agent conversation",
+      markdown,
+      refs: [],
+      trace: {},
+      status: message.status === "final" ? "final" : "draft",
+      created_at: message.created_at || conversation.created_at,
+      updated_at: message.updated_at || conversation.updated_at,
+    };
+  }
+  return null;
 }
 
 function mergeHydratedThreads(localThreads: AgentThread[], hydratedThreads: AgentThread[]): AgentThread[] {
@@ -462,15 +500,13 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     setHistoryLoading(true);
     setHistoryError(null);
     try {
-      const res = await getAnalysis(chartId, "history.reading");
-      setHistorySections([...res.sections].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)));
+      setHistorySections(await getUserHistorySections(chartId));
     } catch (err) {
       const message = err instanceof Error ? err.message : "Không tải được lịch sử luận giải.";
       if (isRecoverableChartError(message) && onRecoverChart) {
         try {
           const recoveredID = await onRecoverChart();
-          const res = await getAnalysis(recoveredID, "history.reading");
-          setHistorySections([...res.sections].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)));
+          setHistorySections(await getUserHistorySections(recoveredID));
           setHistoryError(null);
           return;
         } catch (recoverErr) {
@@ -692,9 +728,9 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
       const sections = normalizeThreadSections(thread.sections.length === 0 ? [assistantSection("")] : thread.sections);
       const last = sections[sections.length - 1];
       const nextSections = last.role === "user"
-        ? [...sections, assistantSection(thread.title, entry.text)]
+        ? [...sections, assistantSection(thread.title, normalizeStreamedMarkdown(entry.text))]
         : entry.text
-          ? [...sections.slice(0, -1), { ...last, markdown: last.markdown + entry.text, role: "assistant" as const }]
+          ? [...sections.slice(0, -1), { ...last, markdown: normalizeStreamedMarkdown(last.markdown + entry.text), role: "assistant" as const }]
           : sections;
       return {
         ...thread,
@@ -877,8 +913,8 @@ export function FocusDrawer({ cell, board, selectedStar, chartId, viewYear, view
     const title = isPalace && activeCell ? `Luận giải cung ${activeCell.role}` : "Luận giải toàn lá số";
     const entity = isPalace && activeCell ? `palace:${roleSlug(activeCell.role_id)}` : "chart";
     const question = isPalace && activeCell
-      ? `Luận giải cung ${activeCell.role} tổng quát theo nguyên cục, chỉ dùng cấu trúc gốc của lá số.`
-      : "Luận giải toàn lá số tổng quát theo nguyên cục, chỉ dùng cấu trúc gốc của lá số và không gắn vào cung đang chọn.";
+      ? `Luận giải cung ${activeCell.role}.`
+      : "Luận giải toàn lá số.";
     const subtitle = isPalace && activeCell ? `${activeCell.role} · Nguyên cục` : "Toàn lá số · Nguyên cục";
 
     if (isPalace && !hasPersistedChartSummary) {
@@ -1499,7 +1535,8 @@ function MarkdownView({ markdown, headingPrefix, onRefClick }: {
   headingPrefix?: string;
   onRefClick?: (roleName: string) => void;
 }) {
-  const headingIDsByLine = headingPrefix ? markdownHeadingIDsByLine(markdown, headingPrefix) : null;
+  const normalizedMarkdown = normalizeStreamedMarkdown(markdown);
+  const headingIDsByLine = headingPrefix ? markdownHeadingIDsByLine(normalizedMarkdown, headingPrefix) : null;
   const renderHeading = (level: ArticleHeading["level"], children: ReactNode, id?: string) => {
     const Tag = `h${level}` as "h1" | "h2" | "h3";
     return <Tag id={id} data-heading-id={id}>{children}</Tag>;
@@ -1528,7 +1565,7 @@ function MarkdownView({ markdown, headingPrefix, onRefClick }: {
         ),
       }}
     >
-      {markdown}
+      {normalizedMarkdown}
     </ReactMarkdown>
   );
 }
@@ -1770,7 +1807,7 @@ function HistoryPanel({ sections, loading, error, onRefresh, onOpenSection }: {
       <div className="history-head">
         <div>
           <span>Lịch sử luận giải</span>
-          <small>Lưu từ API storage theo lá số và năm đang xem.</small>
+      <small>Lưu từ API storage theo tài khoản và lá số đang xem.</small>
         </div>
         <button type="button" onClick={() => void onRefresh()} disabled={loading}>{loading ? "Đang tải" : "Tải lại"}</button>
       </div>

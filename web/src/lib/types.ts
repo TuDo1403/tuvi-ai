@@ -249,6 +249,7 @@ export interface CreateAnalysisRunInput {
 
 export interface AnalysisConversationDTO {
   id: string;
+  user_id: string;
   chart_id: string;
   entity_addr: string;
   target: string;
