@@ -3125,3 +3125,20 @@ body {
     font-size: 11px;
   }
 }
+
+/* ─── Shell nav components ──────────────────────────────────────────────────── */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; padding-bottom: var(--safe-bottom);
+  background: var(--surface-2); border-top: 1px solid var(--hairline); z-index: 40; }
+.tabbar-item { flex: 1; min-height: var(--tap-min); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 8px 2px; color: var(--text-faint); text-decoration: none; font-size: 10px; }
+.tabbar-item.on { color: var(--accent); }
+.tabbar-glyph { font-size: 16px; }
+.navrail { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px 8px; border-right: 1px solid var(--hairline); }
+.navrail-item { width: var(--tap-min); height: var(--tap-min); display: flex; align-items: center; justify-content: center; color: var(--text-faint); text-decoration: none; border-radius: var(--radius-sm); }
+.navrail-item.on { color: var(--accent); background: var(--surface); }
+.navrail-spacer, .sidenav-spacer { flex: 1; }
+.sidenav { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-right: 1px solid var(--hairline); min-width: 220px; }
+.sidenav-new { background: linear-gradient(180deg, var(--brass), var(--brass-dim)); color: #1a1206; text-align: center; padding: 10px; border-radius: var(--radius-sm); text-decoration: none; font-weight: 600; }
+.sidenav-item { display: block; padding: 10px 12px; border-radius: var(--radius-sm); color: var(--text-muted); text-decoration: none; }
+.sidenav-item.on { color: var(--accent); background: var(--surface); }
+.credit-badge { color: var(--accent); font-weight: 600; font-size: 13px; }
