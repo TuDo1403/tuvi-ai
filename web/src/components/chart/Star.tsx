@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import type { StarDTO } from "@/lib/types";
 import {
   BRIGHTNESS_LUM,
@@ -15,7 +16,11 @@ interface StarProps {
   onStarClick?: (star: StarDTO) => void;
 }
 
-export function Star({ star, isFlow = false, onStarClick }: StarProps) {
+// Default shallow comparison is correct: star is a stable reference from
+// board.cells[n].stars (same object unless the board is re-fetched), isFlow is
+// a boolean literal, and onStarClick is a stable closure within a memoized
+// Cell (only recreated when Cell's own props change).
+export const Star = memo(function Star({ star, isFlow = false, onStarClick }: StarProps) {
   // "major" is the API class for chính tinh; order < 100 is the secondary check
   const isMajor = star.class === "major";
   const isSat = isMaleficStar(star.name);
@@ -52,4 +57,4 @@ export function Star({ star, isFlow = false, onStarClick }: StarProps) {
       )}
     </div>
   );
-}
+});

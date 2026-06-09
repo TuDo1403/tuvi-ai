@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useChartStore } from "@/store/chart";
 import { useIsDesktop } from "@/lib/useMediaQuery";
 import { t } from "@/i18n/t";
@@ -11,11 +12,21 @@ import { Board } from "./Board";
 import { AspectOverlay } from "./AspectOverlay";
 import { Markers } from "./Markers";
 import { PhiHoaOverlay } from "./PhiHoaOverlay";
-import { GraphView } from "./GraphView";
 import { Scrubber } from "./Scrubber";
+
 import { BottomSheet } from "@/components/overlay/BottomSheet";
 import { SlideOver } from "@/components/overlay/SlideOver";
 import { EntityInspector } from "@/components/overlay/EntityInspector";
+
+// GraphView (Tinh Đồ) is only shown in "graph" mode. Lazy-load it so its
+// SVG layout and graph-data hooks are excluded from the initial bundle.
+const GraphView = dynamic(
+  () => import("./GraphView").then((m) => m.GraphView),
+  {
+    ssr: false,
+    loading: () => <div className="skeleton" style={{ height: 480 }} />,
+  },
+);
 
 const MOBILE_BOARD_SIZE = 700;
 

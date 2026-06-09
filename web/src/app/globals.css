@@ -1160,6 +1160,10 @@ body {
 .agent-message {
   width: 100%;
   margin: 0 0 18px;
+  /* Cheap layout/paint skip for off-screen markdown sections (no JS needed).
+     contain-intrinsic-size prevents scroll-jump on first paint. */
+  content-visibility: auto;
+  contain-intrinsic-size: 0 200px;
 }
 .agent-message-label {
   margin-bottom: 6px;

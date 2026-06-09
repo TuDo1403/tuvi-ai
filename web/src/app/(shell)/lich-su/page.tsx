@@ -27,7 +27,6 @@ function reducer(_prev: State, action: Action): State {
   }
 }
 
-// virtualize in T16
 export default function LichSuPage() {
   const chartId = useChartStore((s) => s.chartId);
   const router = useRouter();
@@ -96,6 +95,8 @@ export default function LichSuPage() {
       )}
 
       {state.status === "ok" && state.conversations.length > 0 && (
+        // List is capped at 50 items by the API call above; virtualization
+        // would add complexity for negligible gain. Revisit if cap exceeds ~200.
         <ul className="history-row-list">
           {state.conversations.map((conv) => {
             const label = conv.title || conv.subtitle || conv.entity_addr || conv.target;

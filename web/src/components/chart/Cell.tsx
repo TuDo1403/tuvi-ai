@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import type { CellDTO, StarDTO } from "@/lib/types";
 import { elementColor, isMaleficStar } from "@/lib/elements";
 import { Star } from "./Star";
@@ -80,7 +81,11 @@ interface CellProps {
   onStarClick: (star: StarDTO, cell: CellDTO) => void;
 }
 
-export function Cell({
+// Default shallow comparison is correct here: all primitive props are compared
+// by value, and object props (cell, onHover, onClick, onStarClick) are stable
+// references — cell comes from board.cells (same reference unless board
+// changes), and the handlers are useCallback-stabilized in ChartPane.
+export const Cell = memo(function Cell({
   cell,
   isMenhPalace,
   isLit,
@@ -186,4 +191,4 @@ export function Cell({
       </div>
     </div>
   );
-}
+});
