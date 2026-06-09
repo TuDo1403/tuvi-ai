@@ -4,7 +4,7 @@
 
 **Goal:** Make heavy full-chart analysis scalable by adding durable section jobs, queue leasing/backpressure, and provider usage accounting foundations.
 
-**Architecture:** Keep chart calculation synchronous and deterministic, but move heavy agent work into durable, resumable run steps. The API keeps `analysis_runs` as the parent job, adds `analysis_run_steps` for section checkpoints, and records provider usage in `llm_usage_events` so a future load rebalancer can make routing decisions from real capacity data.
+**Architecture:** Keep chart calculation synchronous and deterministic, but move heavy agent work into durable, resumable run steps. Reuse the proven `rise-bridge` pattern conceptually: a jittered exclusive heartbeat drives a leader, the leader claims queued work only when a worker pool has capacity, and workers process claimed jobs while refreshing leases. The API keeps `analysis_runs` as the parent job, adds `analysis_run_steps` for section checkpoints, and records provider usage in `llm_usage_events` so a future load rebalancer can make routing decisions from real capacity data.
 
 **Tech Stack:** Go, Postgres migrations, existing `store` repositories, existing `analysis` OpenCode client, existing Prometheus telemetry.
 
@@ -16,6 +16,9 @@
 - Modify `api/internal/store/analysis_run_memory.go`: in-memory implementations for tests and local mode.
 - Modify `api/internal/store/analysis_run_postgres.go`: Postgres queries for queued run leasing, run-step upsert/list, and usage-event insert/list.
 - Modify `api/internal/store/analysis_normalize.go`: input validation for run steps and usage events.
+- Create `api/internal/analysisworker/heartbeat.go`: local port of the `rise-bridge` heartbeat pattern with jitter, exclusive ticks, panic recovery, and error backoff.
+- Create `api/internal/analysisworker/pool.go`: local generic worker pool pattern with `CanReceive` gating for model/provider health.
+- Create `api/internal/analysisworker/leader.go`: local leader pattern that checks active worker capacity before claiming durable analysis runs.
 - Add `api/db/migrations/0009_analysis_scalability.up.sql`: columns/indexes for leasing plus new step/usage tables.
 - Add `api/db/migrations/0009_analysis_scalability.down.sql`: rollback.
 - Modify `api/internal/analysis/types.go`: add `UsageEvent` normalized stream event shape.
@@ -25,22 +28,29 @@
 - Modify `api/internal/apihttp/routes/analysis_runs.go`: append usage events to DB and emit queue-depth/backpressure metadata.
 - Tests:
   - `api/internal/store/analysis_run_scaling_test.go`
+  - `api/internal/analysisworker/heartbeat_test.go`
+  - `api/internal/analysisworker/leader_test.go`
   - `api/internal/analysis/opencode_usage_test.go`
   - `api/internal/apihttp/analysis_runs_test.go`
   - `api/internal/telemetry/metrics_test.go`
 
 ---
 
-### Task 1: Queue Lease and Backpressure Metadata
+### Task 1: Queue Lease, Heartbeat Leader, and Backpressure Metadata
 
 **Files:**
 - Modify: `api/internal/store/analysis_runs.go`
 - Modify: `api/internal/store/analysis_run_memory.go`
 - Modify: `api/internal/store/analysis_run_postgres.go`
 - Modify: `api/internal/store/analysis_normalize.go`
+- Create: `api/internal/analysisworker/heartbeat.go`
+- Create: `api/internal/analysisworker/pool.go`
+- Create: `api/internal/analysisworker/leader.go`
 - Add: `api/db/migrations/0009_analysis_scalability.up.sql`
 - Add: `api/db/migrations/0009_analysis_scalability.down.sql`
 - Test: `api/internal/store/analysis_run_scaling_test.go`
+- Test: `api/internal/analysisworker/heartbeat_test.go`
+- Test: `api/internal/analysisworker/leader_test.go`
 
 - [ ] **Step 1: Write the failing memory repository test**
 
@@ -197,6 +207,117 @@ Commit:
 ```bash
 git add api/internal/store api/db/migrations
 git commit -m "feat(api): add analysis run queue leasing"
+```
+
+---
+
+### Task 1b: Port the Rise Bridge Heartbeat Leader Pattern
+
+**Files:**
+- Create: `api/internal/analysisworker/heartbeat.go`
+- Create: `api/internal/analysisworker/pool.go`
+- Create: `api/internal/analysisworker/leader.go`
+- Test: `api/internal/analysisworker/heartbeat_test.go`
+- Test: `api/internal/analysisworker/leader_test.go`
+
+- [ ] **Step 1: Write the failing heartbeat exclusive tick test**
+
+```go
+func TestHeartbeatExclusiveSkipsOverlappingTicks(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	var calls atomic.Int64
+
+	go analysisworker.RunHeartbeat(ctx, analysisworker.HeartbeatOptions{
+		Name:      "test-heartbeat",
+		Interval: 5 * time.Millisecond,
+		Jitter:    0,
+		Exclusive: true,
+	}, func(ctx context.Context) error {
+		calls.Add(1)
+		started <- struct{}{}
+		<-release
+		return nil
+	})
+
+	<-started
+	time.Sleep(25 * time.Millisecond)
+	require.Equal(t, int64(1), calls.Load())
+	close(release)
+	require.Eventually(t, func() bool { return calls.Load() >= 2 }, time.Second, 5*time.Millisecond)
+}
+```
+
+- [ ] **Step 2: Run test to verify RED**
+
+Run: `rtk go test ./internal/analysisworker -run TestHeartbeatExclusiveSkipsOverlappingTicks -count=1`
+
+Expected: compile failure because `analysisworker` does not exist.
+
+- [ ] **Step 3: Implement local heartbeat**
+
+Create `api/internal/analysisworker/heartbeat.go` by porting the `rise-bridge/pkg/heartbeat` behavior locally. Keep package name `analysisworker`, function name `RunHeartbeat`, and options `HeartbeatOptions`. Use standard library logging or no-op logging; do not import `rise-bridge`.
+
+- [ ] **Step 4: Verify heartbeat test passes**
+
+Run: `rtk go test ./internal/analysisworker -run TestHeartbeatExclusiveSkipsOverlappingTicks -count=1`
+
+Expected: PASS.
+
+- [ ] **Step 5: Write failing leader capacity test**
+
+```go
+func TestLeaderDoesNotClaimWhenNoWorkersCanReceive(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var fetches atomic.Int64
+	pool := analysisworker.NewPool[int](analysisworker.PoolConfig{
+		Name:          "test-pool",
+		ChannelBuffer: 1,
+		CanReceive: func(ctx context.Context, workerID int) bool {
+			return false
+		},
+	}, []analysisworker.ProcessFunc[int]{
+		func(ctx context.Context, job int) {},
+	})
+	leader := analysisworker.NewLeader[int](analysisworker.LeaderConfig{
+		Name:     "test-leader",
+		Interval: 5 * time.Millisecond,
+	}, func(ctx context.Context) ([]int, error) {
+		fetches.Add(1)
+		return []int{1}, nil
+	}, pool)
+
+	go leader.Run(ctx)
+	time.Sleep(25 * time.Millisecond)
+	require.Equal(t, int64(0), fetches.Load())
+}
+```
+
+- [ ] **Step 6: Implement local pool and leader**
+
+Port the `rise-bridge/pkg/worker` shape locally:
+
+```go
+type ProcessFunc[T any] func(ctx context.Context, job T)
+type FetchFunc[T any] func(ctx context.Context) ([]T, error)
+type PoolConfig struct { Name string; ChannelBuffer int; ShutdownTimeout time.Duration; CanReceive func(context.Context, int) bool }
+type LeaderConfig struct { Name string; Interval time.Duration }
+```
+
+Keep `Leader.tick` behavior: if `pool.ActiveWorkerCount(ctx) == 0`, do not fetch/claim durable work.
+
+- [ ] **Step 7: Verify analysisworker tests and commit**
+
+Run: `rtk go test ./internal/analysisworker -count=1`
+
+Commit:
+
+```bash
+git add api/internal/analysisworker
+git commit -m "feat(api): add analysis worker heartbeat leader"
 ```
 
 ---
