@@ -291,6 +291,12 @@ func normalizeAnalysisRunStatusInput(input AnalysisRunStatusInput) (AnalysisRunS
 	input.Status = strings.TrimSpace(sanitizeAnalysisString(input.Status))
 	input.Error = sanitizeAnalysisString(input.Error)
 	input.FinalSignature = strings.TrimSpace(sanitizeAnalysisString(input.FinalSignature))
+	input.WorkerID = strings.TrimSpace(sanitizeAnalysisString(input.WorkerID))
+	if input.Now.IsZero() {
+		input.Now = time.Now().UTC()
+	} else {
+		input.Now = input.Now.UTC()
+	}
 	if input.ID == "" {
 		return AnalysisRunStatusInput{}, fmt.Errorf("store: run id is required")
 	}

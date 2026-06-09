@@ -69,6 +69,9 @@ type AnalysisRunStatusInput struct {
 	Status         string
 	Error          string
 	FinalSignature string
+	WorkerID       string
+	LeaseFor       time.Duration
+	Now            time.Time
 }
 
 // AnalysisRunClaimInput claims queued work for one worker lease.

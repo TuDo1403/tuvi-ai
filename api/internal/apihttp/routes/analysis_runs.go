@@ -13,6 +13,8 @@ import (
 	"tuvi/internal/telemetry"
 )
 
+const analysisRunWorkerLeaseDuration = 2 * time.Hour
+
 func (s *Server) createOrReuseAnalysisRun(ctx context.Context, record store.ChartRecord, req analyzeQuery, requestKey string) (store.AnalysisRun, error) {
 	key := record.ID + "\x00" + requestKey
 	value, err, _ := s.analysisRuns.Do(key, func() (any, error) {
@@ -32,9 +34,10 @@ func (s *Server) createOrReuseAnalysisRunOnce(ctx context.Context, record store.
 	if active, ok, err := s.runRepo.GetActiveAnalysisRun(ctx, record.ID, requestKey); err != nil {
 		return store.AnalysisRun{}, err
 	} else if ok {
-		if active.Status == store.AnalysisRunQueued || s.isRunActive(active.ID) {
+		expired := analysisRunLeaseExpired(active, time.Now().UTC())
+		if active.Status == store.AnalysisRunQueued || s.isRunActive(active.ID) || expired {
 			logAnalysisRunTrace("analysis_run_reused", active.ID, record, req, map[string]any{"status": active.Status})
-			if active.Status == store.AnalysisRunQueued {
+			if active.Status == store.AnalysisRunQueued || expired {
 				s.startAnalysisRunWorker(record, req, requestKey, active)
 			}
 			return active, nil
@@ -120,7 +123,12 @@ func (s *Server) executeAnalysisRun(ctx context.Context, record store.ChartRecor
 	defer func() {
 		telemetry.ObserveAlgorithm("api.analysis_run.execute", runStatus, telemetry.Since(started))
 	}()
-	if _, err := s.runRepo.UpdateAnalysisRunStatus(ctx, store.AnalysisRunStatusInput{ID: runID, Status: store.AnalysisRunRunning}); err != nil {
+	if _, err := s.runRepo.UpdateAnalysisRunStatus(ctx, store.AnalysisRunStatusInput{
+		ID:       runID,
+		Status:   store.AnalysisRunRunning,
+		WorkerID: "api:" + runID,
+		LeaseFor: analysisRunWorkerLeaseDuration,
+	}); err != nil {
 		runStatus = "error"
 		return
 	}
@@ -419,4 +427,8 @@ func (s *Server) isRunActive(runID string) bool {
 	defer s.runMu.Unlock()
 	_, ok := s.activeRuns[runID]
 	return ok
+}
+
+func analysisRunLeaseExpired(run store.AnalysisRun, now time.Time) bool {
+	return run.Status == store.AnalysisRunRunning && run.LeaseUntil != nil && !run.LeaseUntil.After(now)
 }

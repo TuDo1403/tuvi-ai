@@ -118,8 +118,26 @@ UPDATE analysis_runs
 SET status = $2,
     error = $3,
     final_signature = $4,
-    updated_at = now(),
-    completed_at = CASE WHEN $2 IN ('done', 'error', 'cancelled', 'interrupted') THEN now() ELSE completed_at END
+    worker_id = CASE
+        WHEN $2 = 'running' AND $5 <> '' THEN $5
+        WHEN $2 IN ('done', 'error', 'cancelled', 'interrupted') THEN ''
+        ELSE worker_id
+    END,
+    lease_until = CASE
+        WHEN $2 = 'running' AND $6 > 0 THEN $7::timestamptz + ($6::bigint * interval '1 millisecond')
+        WHEN $2 IN ('done', 'error', 'cancelled', 'interrupted') THEN NULL
+        ELSE lease_until
+    END,
+    started_at = CASE
+        WHEN $2 = 'running' THEN COALESCE(started_at, $7::timestamptz)
+        ELSE started_at
+    END,
+    attempts = CASE
+        WHEN $2 = 'running' AND $6 > 0 THEN attempts + 1
+        ELSE attempts
+    END,
+    updated_at = $7::timestamptz,
+    completed_at = CASE WHEN $2 IN ('done', 'error', 'cancelled', 'interrupted') THEN $7::timestamptz ELSE completed_at END
 WHERE id = $1
 RETURNING
     id,
@@ -151,6 +169,7 @@ WITH picked AS (
     SELECT id
     FROM analysis_runs
     WHERE status = 'queued'
+       OR (status = 'running' AND lease_until IS NOT NULL AND lease_until <= $3::timestamptz)
     ORDER BY created_at ASC
     LIMIT 1
     FOR UPDATE SKIP LOCKED
@@ -158,10 +177,10 @@ WITH picked AS (
 UPDATE analysis_runs
 SET status = 'running',
     worker_id = $1,
-    started_at = COALESCE(started_at, now()),
-    lease_until = now() + ($2::bigint * interval '1 millisecond'),
+    started_at = COALESCE(started_at, $3::timestamptz),
+    lease_until = $3::timestamptz + ($2::bigint * interval '1 millisecond'),
     attempts = attempts + 1,
-    updated_at = now()
+    updated_at = $3::timestamptz
 FROM picked
 WHERE analysis_runs.id = picked.id
 RETURNING
@@ -450,7 +469,16 @@ func (r *PostgresAnalysisRunRepository) UpdateAnalysisRunStatus(ctx context.Cont
 	if err != nil {
 		return AnalysisRun{}, err
 	}
-	return scanAnalysisRun(r.pool.QueryRow(ctx, updateAnalysisRunStatusSQL, normalized.ID, normalized.Status, normalized.Error, normalized.FinalSignature))
+	return scanAnalysisRun(r.pool.QueryRow(ctx,
+		updateAnalysisRunStatusSQL,
+		normalized.ID,
+		normalized.Status,
+		normalized.Error,
+		normalized.FinalSignature,
+		normalized.WorkerID,
+		normalized.LeaseFor.Milliseconds(),
+		normalized.Now,
+	))
 }
 
 func (r *PostgresAnalysisRunRepository) AppendAnalysisRunEvent(ctx context.Context, input AnalysisRunEventInput) (AnalysisRunEvent, error) {
@@ -526,7 +554,7 @@ func (r *PostgresAnalysisRunRepository) ClaimQueuedAnalysisRun(ctx context.Conte
 	if err != nil {
 		return AnalysisRun{}, false, err
 	}
-	run, err := scanAnalysisRun(r.pool.QueryRow(ctx, claimQueuedAnalysisRunSQL, normalized.WorkerID, normalized.LeaseFor.Milliseconds()))
+	run, err := scanAnalysisRun(r.pool.QueryRow(ctx, claimQueuedAnalysisRunSQL, normalized.WorkerID, normalized.LeaseFor.Milliseconds(), normalized.Now))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AnalysisRun{}, false, nil
 	}

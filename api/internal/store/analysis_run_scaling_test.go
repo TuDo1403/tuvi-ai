@@ -57,6 +57,108 @@ func TestMemoryAnalysisRunRepositoryClaimsOldestQueuedRunWithLease(t *testing.T)
 	require.Equal(t, 2, depth.Running)
 }
 
+func TestMemoryAnalysisRunRepositoryReclaimsExpiredRunningLease(t *testing.T) {
+	repo := store.NewMemoryAnalysisRunRepository()
+	ctx := context.Background()
+	base := time.Date(2026, 6, 9, 8, 0, 0, 0, time.UTC)
+	_, err := repo.CreateAnalysisRun(ctx, store.AnalysisRunInput{
+		ID:         "run-a",
+		ChartID:    "chart-a",
+		EntityAddr: "chart",
+		Scope:      "reading",
+		RequestKey: "key-a",
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+
+	first, ok, err := repo.ClaimQueuedAnalysisRun(ctx, store.AnalysisRunClaimInput{
+		WorkerID: "worker-1",
+		LeaseFor: time.Minute,
+		Now:      base,
+	})
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, store.AnalysisRunRunning, first.Status)
+	require.Equal(t, "worker-1", first.WorkerID)
+	require.Equal(t, 1, first.Attempts)
+
+	reclaimed, ok, err := repo.ClaimQueuedAnalysisRun(ctx, store.AnalysisRunClaimInput{
+		WorkerID: "worker-2",
+		LeaseFor: time.Minute,
+		Now:      base.Add(2 * time.Minute),
+	})
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, first.ID, reclaimed.ID)
+	require.Equal(t, store.AnalysisRunRunning, reclaimed.Status)
+	require.Equal(t, "worker-2", reclaimed.WorkerID)
+	require.Equal(t, 2, reclaimed.Attempts)
+	require.NotNil(t, reclaimed.LeaseUntil)
+	require.True(t, reclaimed.LeaseUntil.After(base.Add(2*time.Minute)))
+}
+
+func TestMemoryAnalysisRunRepositoryDoesNotReclaimFreshRunningLease(t *testing.T) {
+	repo := store.NewMemoryAnalysisRunRepository()
+	ctx := context.Background()
+	base := time.Date(2026, 6, 9, 8, 0, 0, 0, time.UTC)
+	_, err := repo.CreateAnalysisRun(ctx, store.AnalysisRunInput{
+		ID:         "run-a",
+		ChartID:    "chart-a",
+		EntityAddr: "chart",
+		Scope:      "reading",
+		RequestKey: "key-a",
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+
+	_, ok, err := repo.ClaimQueuedAnalysisRun(ctx, store.AnalysisRunClaimInput{
+		WorkerID: "worker-1",
+		LeaseFor: time.Minute,
+		Now:      base,
+	})
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	_, ok, err = repo.ClaimQueuedAnalysisRun(ctx, store.AnalysisRunClaimInput{
+		WorkerID: "worker-2",
+		LeaseFor: time.Minute,
+		Now:      base.Add(30 * time.Second),
+	})
+	require.NoError(t, err)
+	require.False(t, ok)
+}
+
+func TestMemoryAnalysisRunRepositoryRunningStatusCanSetLease(t *testing.T) {
+	repo := store.NewMemoryAnalysisRunRepository()
+	ctx := context.Background()
+	base := time.Date(2026, 6, 9, 8, 0, 0, 0, time.UTC)
+	_, err := repo.CreateAnalysisRun(ctx, store.AnalysisRunInput{
+		ID:         "run-a",
+		ChartID:    "chart-a",
+		EntityAddr: "chart",
+		Scope:      "reading",
+		RequestKey: "key-a",
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+
+	updated, err := repo.UpdateAnalysisRunStatus(ctx, store.AnalysisRunStatusInput{
+		ID:       "run-a",
+		Status:   store.AnalysisRunRunning,
+		WorkerID: "api-worker",
+		LeaseFor: time.Minute,
+		Now:      base,
+	})
+	require.NoError(t, err)
+	require.Equal(t, store.AnalysisRunRunning, updated.Status)
+	require.Equal(t, "api-worker", updated.WorkerID)
+	require.NotNil(t, updated.LeaseUntil)
+	require.Equal(t, base.Add(time.Minute), *updated.LeaseUntil)
+	require.NotNil(t, updated.StartedAt)
+	require.Equal(t, base, *updated.StartedAt)
+	require.Equal(t, 1, updated.Attempts)
+}
+
 func TestAnalysisRunStepsUpsertAndResumeIncompleteSections(t *testing.T) {
 	repo := store.NewMemoryAnalysisRunRepository()
 	ctx := context.Background()

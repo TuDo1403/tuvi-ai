@@ -71,6 +71,8 @@ func TestAnalysisRunMigrationAndQueriesDefineDurableStreamStore(t *testing.T) {
 	require.Contains(t, queries, "-- name: GetAnalysisRun :one")
 	require.Contains(t, queries, "-- name: GetActiveAnalysisRun :one")
 	require.Contains(t, queries, "-- name: UpdateAnalysisRunStatus :one")
+	require.Contains(t, queries, "-- name: ClaimQueuedAnalysisRun :one")
+	require.Contains(t, queries, "lease_until <= $3::timestamptz")
 	require.Contains(t, queries, "-- name: AppendAnalysisRunEvent :one")
 	require.Contains(t, queries, "-- name: ListAnalysisRunEvents :many")
 	require.Contains(t, queries, "-- name: ListAnalysisRunsForChart :many")

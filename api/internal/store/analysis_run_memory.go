@@ -101,9 +101,24 @@ func (r *MemoryAnalysisRunRepository) UpdateAnalysisRunStatus(_ context.Context,
 	run.Status = normalized.Status
 	run.Error = normalized.Error
 	run.FinalSignature = normalized.FinalSignature
-	now := time.Now().UTC()
+	now := normalized.Now
+	if normalized.Status == AnalysisRunRunning {
+		if normalized.WorkerID != "" {
+			run.WorkerID = normalized.WorkerID
+		}
+		if normalized.LeaseFor > 0 {
+			leaseUntil := now.Add(normalized.LeaseFor)
+			run.LeaseUntil = &leaseUntil
+			if run.StartedAt == nil {
+				startedAt := now
+				run.StartedAt = &startedAt
+			}
+			run.Attempts++
+		}
+	}
 	run.UpdatedAt = now
 	if analysisRunTerminal(normalized.Status) {
+		run.LeaseUntil = nil
 		run.CompletedAt = &now
 	}
 	r.runs[normalized.ID] = run
@@ -192,7 +207,7 @@ func (r *MemoryAnalysisRunRepository) ClaimQueuedAnalysisRun(_ context.Context, 
 
 	var best AnalysisRun
 	for _, run := range r.runs {
-		if run.Status != AnalysisRunQueued {
+		if run.Status != AnalysisRunQueued && !analysisRunLeaseExpired(run, normalized.Now) {
 			continue
 		}
 		if best.ID == "" || run.CreatedAt.Before(best.CreatedAt) {
@@ -216,6 +231,10 @@ func (r *MemoryAnalysisRunRepository) ClaimQueuedAnalysisRun(_ context.Context, 
 	best.UpdatedAt = now
 	r.runs[best.ID] = best
 	return cloneAnalysisRun(best), true, nil
+}
+
+func analysisRunLeaseExpired(run AnalysisRun, now time.Time) bool {
+	return run.Status == AnalysisRunRunning && run.LeaseUntil != nil && !run.LeaseUntil.After(now)
 }
 
 func (r *MemoryAnalysisRunRepository) AnalysisRunQueueDepth(_ context.Context) (AnalysisRunQueueDepth, error) {

@@ -3,6 +3,8 @@ package apihttp
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -358,4 +360,68 @@ func TestAnalysisRunReplaysAfterOriginalConnectionIsGone(t *testing.T) {
 	replayedBody, err := io.ReadAll(replayed.Body)
 	require.NoError(t, err)
 	require.NotContains(t, string(replayedBody), `"seq":1`)
+}
+
+func TestAnalyzeQuestionReusesExpiredRunningRunAfterRestart(t *testing.T) {
+	repo := store.NewMemoryChartRepository()
+	analysisRepo := store.NewMemoryAnalysisRepository()
+	runRepo := store.NewMemoryAnalysisRunRepository()
+	fake := &fakeAnalyzer{events: []analysis.Event{{Type: analysis.EventDelta, Text: "Recovered answer."}}}
+	srv := NewServerWithAnalysisRuns(convention.CohocVNReference(), repo, store.NewNatalCache(2), analysisRepo, runRepo, fake)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	created, status := postChart(t, ts.URL, []byte(`{"calendar":"solar","day":3,"month":12,"year":2004,"hour":2,"minute":30,"male":false}`))
+	require.Equal(t, http.StatusCreated, status)
+
+	record, ok, err := repo.GetChart(context.Background(), created.ID, "")
+	require.NoError(t, err)
+	require.True(t, ok)
+	question := "Restart recovery"
+	questionHash := sha256.Sum256([]byte(question))
+	requestKey := store.AnalysisSignature(store.AnalysisSignatureInput{
+		ChartID:       record.ID,
+		EntityAddr:    "chart",
+		Scope:         "reading",
+		Locale:        "vi",
+		ConventionRev: string(record.Convention),
+		EngineVersion: "m4",
+		PromptVersion: analysis.SystemPromptVersion,
+		GraphHash:     record.BuildHash,
+		Extra:         map[string]string{"question": hex.EncodeToString(questionHash[:8])},
+	})
+	stale, err := runRepo.CreateAnalysisRun(context.Background(), store.AnalysisRunInput{
+		ID:         "stale-run",
+		ChartID:    created.ID,
+		EntityAddr: "chart",
+		Scope:      "reading",
+		Question:   question,
+		Topic:      "general",
+		RequestKey: requestKey,
+		Status:     store.AnalysisRunQueued,
+	})
+	require.NoError(t, err)
+	_, err = runRepo.UpdateAnalysisRunStatus(context.Background(), store.AnalysisRunStatusInput{
+		ID:       stale.ID,
+		Status:   store.AnalysisRunRunning,
+		WorkerID: "dead-worker",
+		LeaseFor: time.Minute,
+		Now:      time.Now().UTC().Add(-2 * time.Minute),
+	})
+	require.NoError(t, err)
+
+	res, err := http.Get(ts.URL + "/v1/charts/" + created.ID + "/analyze?scope=reading&entity=chart&topic=general&question=Restart%20recovery")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	require.Contains(t, string(body), "Recovered answer.")
+	require.Contains(t, string(body), "event: done")
+
+	runs, err := runRepo.ListAnalysisRuns(context.Background(), store.AnalysisRunsQuery{ChartID: created.ID})
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
+	require.Equal(t, stale.ID, runs[0].ID)
+	require.Equal(t, store.AnalysisRunDone, runs[0].Status)
+	require.Equal(t, 2, runs[0].Attempts)
 }
