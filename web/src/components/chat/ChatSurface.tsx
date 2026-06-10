@@ -4,11 +4,12 @@ import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, typ
 import { useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysisConversations, getAnalysisMessages, getAnalysisRun, openAnalysisRunStream } from "@/lib/api";
+import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysisConversations, getAnalysisMessages, getAnalysisRunEvents } from "@/lib/api";
 import { normalizeStreamedMarkdown } from "@/lib/markdown";
+import { progressMemoryLabel, progressStateLabel, progressToolLabel, progressValidationLabel } from "@/lib/progress";
 import { useChartStore } from "@/store/chart";
 import { useChartContext } from "@/components/shell/ChartProvider";
-import type { AnalysisConversationDTO, AnalysisEvent, AnalysisMessageDTO, AnalysisRunStatus, AnalysisSectionDTO, BoardDTO, CellDTO, CreateAnalysisRunInput, GraphNodeDTO } from "@/lib/types";
+import type { AnalysisConversationDTO, AnalysisMessageDTO, AnalysisRunEventDTO, AnalysisRunStatus, AnalysisSectionDTO, BoardDTO, CellDTO, CreateAnalysisRunInput, GraphNodeDTO } from "@/lib/types";
 
 interface AnalysisSection {
   title: string;
@@ -83,11 +84,13 @@ interface StoredAgentWorkspace {
 const AGENT_WORKSPACE_STORAGE_PREFIX = "tuvi.agent.workspace";
 const MAX_STORED_AGENT_THREADS = 12;
 const MAX_HYDRATED_MESSAGES = 80;
+const RUN_EVENT_PAGE_LIMIT = 200;
+const RUN_EVENT_FAST_POLL_MS = 120;
+const RUN_EVENT_VISIBLE_POLL_MS = 2500;
+const RUN_EVENT_HIDDEN_POLL_MS = 6000;
 const STREAM_DELTA_FLUSH_MS = 80;
 const INTERRUPTED_STEP = "Phiên live bị ngắt do refresh. Nếu agent đã kịp lưu kết quả, tab này sẽ tự đồng bộ từ lịch sử.";
 const RECONNECT_STEP = "Đang nối lại phiên agent đã lưu sau refresh.";
-
-type Sequenced<T> = T & { seq?: number };
 
 interface StreamDeltaBuffer {
   text: string;
@@ -421,7 +424,8 @@ function ChatSurfaceInner() {
   // the page; the focus effect now only re-runs on tab change. Keep a stable
   // token so the AgentWorkspace focus effect signature stays unchanged.
   const askFocusToken = 0;
-  const esRef = useRef<EventSource | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
+  const pollTokenRef = useRef(0);
   const streamThreadRef = useRef<string | null>(null);
   const threadSeqRef = useRef(0);
   const [askInput, setAskInput] = useState("");
@@ -432,10 +436,11 @@ function ChatSurfaceInner() {
   const deltaBuffersRef = useRef<Map<string, StreamDeltaBuffer>>(new Map());
   const threadDraftsRef = useRef<Map<string, AgentThread>>(new Map());
 
-  // Close any live stream and pending delta timers when the component unmounts
-  // (e.g. navigating away from /luan-giai mid-stream). The chartId-change
-  // effect below handles teardown on chart switch, but it does NOT run when
-  // the component fully unmounts — this empty-dep effect fills that gap.
+  // Stop the live poll loop and pending delta timers when the component
+  // unmounts (e.g. navigating away from /luan-giai mid-stream). The
+  // chartId-change effect below handles teardown on chart switch, but it does
+  // NOT run when the component fully unmounts — this empty-dep effect fills
+  // that gap.
   //
   // We capture the ref's .current map into a local variable so that the
   // cleanup closure sees the same Map instance as was live at mount time;
@@ -443,8 +448,11 @@ function ChatSurfaceInner() {
   useEffect(() => {
     const deltaBuffers = deltaBuffersRef.current;
     return () => {
-      esRef.current?.close();
-      esRef.current = null;
+      pollTokenRef.current += 1;
+      if (pollTimerRef.current !== null) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
       streamThreadRef.current = null;
       for (const entry of deltaBuffers.values()) {
         if (entry.timer !== null) window.clearTimeout(entry.timer);
@@ -456,8 +464,11 @@ function ChatSurfaceInner() {
   // Restore analysis workspace only when the chart changes. Navigating
   // palaces/stars should not wipe the current agent conversation.
   useEffect(() => {
-    const es = esRef.current;
-    if (es) { es.close(); esRef.current = null; }
+    pollTokenRef.current += 1;
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
     for (const entry of deltaBuffersRef.current.values()) {
       if (entry.timer !== null) window.clearTimeout(entry.timer);
     }
@@ -718,8 +729,7 @@ function ChatSurfaceInner() {
     };
   }, [chartId, threads, updateThread]);
 
-  const recordEventSeq = useCallback((threadID: string, event: MessageEvent, data?: { seq?: number }) => {
-    const seq = sequenceFromEvent(event, data);
+  const recordRunSeq = useCallback((threadID: string, seq: number) => {
     if (seq <= 0) return;
     updateThread(threadID, (thread) => ({
       ...thread,
@@ -727,41 +737,15 @@ function ChatSurfaceInner() {
     }));
   }, [updateThread]);
 
-  const clearLiveStream = useCallback((threadID: string, es?: EventSource) => {
-    if (es) es.close();
+  const clearLiveRun = useCallback((threadID: string) => {
+    pollTokenRef.current += 1;
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
     if (streamThreadRef.current === threadID) streamThreadRef.current = null;
     setStreamThreadID((current) => (current === threadID ? null : current));
-    if (esRef.current === es) esRef.current = null;
   }, []);
-
-  const applyRunStatus = useCallback((threadID: string, runID: string, status: AnalysisRunStatus, error?: string, es?: EventSource) => {
-    if (status === "queued" || status === "running") return;
-    clearLiveStream(threadID, es);
-    if (status === "done") {
-      updateThread(threadID, (thread) => ({ ...thread, status: "done" }));
-      void refreshHistory();
-      return;
-    }
-    const message = error?.trim() || `Phiên agent đã dừng: ${status}`;
-    appendProgress(threadID, message);
-    updateThread(threadID, (thread) => ({
-      ...thread,
-      status: status === "interrupted" ? "interrupted" : "error",
-      progressOpen: true,
-      runId: runID,
-    }));
-  }, [appendProgress, clearLiveStream, refreshHistory, updateThread]);
-
-  const checkRunAfterStreamError = useCallback(async (threadID: string, runID: string, es: EventSource) => {
-    try {
-      const res = await getAnalysisRun(runID);
-      applyRunStatus(threadID, runID, res.run.status, res.run.error, es);
-    } catch (err) {
-      appendProgress(threadID, err instanceof Error ? err.message : "Không kiểm tra được trạng thái phiên agent.");
-      updateThread(threadID, (thread) => ({ ...thread, status: "interrupted", progressOpen: true }));
-      clearLiveStream(threadID, es);
-    }
-  }, [appendProgress, applyRunStatus, clearLiveStream, updateThread]);
 
   const handleArticleScroll = useCallback(() => {
     const article = articleRef.current;
@@ -813,59 +797,81 @@ function ChatSurfaceInner() {
     deltaBuffersRef.current.set(threadID, entry);
   }, [flushStreamDelta]);
 
-  const attachStreamListeners = useCallback((es: EventSource, threadID: string, runID?: string) => {
-    es.addEventListener("state", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<NonNullable<AnalysisEvent["state"]>>>(e);
-      recordEventSeq(threadID, e, data ?? undefined);
-      if (data?.label) appendProgress(threadID, data.label);
-    });
+  const applyRunStatus = useCallback((threadID: string, runID: string, status: AnalysisRunStatus, error?: string) => {
+    if (status === "queued" || status === "running") return;
+    clearLiveRun(threadID);
+    if (status === "done") {
+      flushStreamDelta(threadID);
+      updateThread(threadID, (thread) => ({ ...thread, status: "done", sections: markLastAssistantStatus(thread.sections, "final") }));
+      void refreshHistory();
+      return;
+    }
+    const message = error?.trim() || `Phiên agent đã dừng: ${status}`;
+    appendProgress(threadID, message);
+    updateThread(threadID, (thread) => ({
+      ...thread,
+      status: status === "interrupted" ? "interrupted" : "error",
+      progressOpen: true,
+      runId: runID,
+    }));
+  }, [appendProgress, clearLiveRun, flushStreamDelta, refreshHistory, updateThread]);
 
-    es.addEventListener("thinking", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<{ text?: string }>>(e);
-      recordEventSeq(threadID, e, data ?? undefined);
+  // Process ONE durable run event from a poll page. This is the poll-model
+  // replacement for the SSE listeners: each branch mirrors the matching
+  // EventSource handler, but reads from the AnalysisRunEventDTO shape (seq +
+  // typed payload) instead of MessageEvent/SSE frames. Sequence bookkeeping is
+  // skipped for `delta` events — those are batched through the delta buffer and
+  // flushed under their own accumulated seq.
+  const applyRunEvent = useCallback((threadID: string, event: AnalysisRunEventDTO) => {
+    const seq = event.seq;
+    const payload = (event.payload ?? {}) as Record<string, unknown>;
+    if (event.event_type !== "delta") recordRunSeq(threadID, seq);
+    switch (event.event_type) {
+    case "state": {
+      const label = typeof payload.label === "string" ? payload.label : "";
+      if (label) appendProgress(threadID, progressStateLabel(label));
+      return;
+    }
+    case "thinking":
       // Raw model reasoning is intentionally not rendered. Keep only a safe
-      // progress marker if a backend ever emits a thinking event.
-      if (e.data) appendProgress(threadID, "Agent đang suy luận…");
-    });
-
-    es.addEventListener("tool_call", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<NonNullable<AnalysisEvent["tool"]>>>(e);
-      recordEventSeq(threadID, e, data ?? undefined);
-      if (data?.name && data.state !== "pending") appendProgress(threadID, `Đang gọi ${toolLabel(data.name)}`);
-    });
-
-    es.addEventListener("tool_result", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<NonNullable<AnalysisEvent["tool"]>>>(e);
-      recordEventSeq(threadID, e, data ?? undefined);
-      if (data?.name) appendProgress(threadID, `${data.state === "error" ? "Lỗi" : "Xong"} ${toolLabel(data.name)}`);
-    });
-
-    es.addEventListener("memory_update", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<NonNullable<AnalysisEvent["memory_update"]>>>(e);
-      recordEventSeq(threadID, e, data ?? undefined);
-      if (!data?.scope) return;
+      // progress marker.
+      appendProgress(threadID, "Agent đang suy luận…");
+      return;
+    case "tool_call": {
+      const name = typeof payload.name === "string" ? payload.name : "";
+      const state = typeof payload.state === "string" ? payload.state : "";
+      if (name && state !== "pending") appendProgress(threadID, progressToolLabel(name, state || "running"));
+      return;
+    }
+    case "tool_result": {
+      const name = typeof payload.name === "string" ? payload.name : "";
+      const state = typeof payload.state === "string" ? payload.state : "";
+      if (name) appendProgress(threadID, progressToolLabel(name, state || "completed"));
+      return;
+    }
+    case "memory_update": {
+      const scope = typeof payload.scope === "string" ? payload.scope : "";
+      const status = typeof payload.status === "string" ? payload.status : "";
+      if (!scope) return;
       updateThread(threadID, (thread) => ({
         ...thread,
         memoryProgress: {
-          reused: thread.memoryProgress.reused + (data.status === "reused" ? 1 : 0),
-          updated: thread.memoryProgress.updated + (data.status === "updated" ? 1 : 0),
-          error: thread.memoryProgress.error + (data.status === "error" ? 1 : 0),
+          reused: thread.memoryProgress.reused + (status === "reused" ? 1 : 0),
+          updated: thread.memoryProgress.updated + (status === "updated" ? 1 : 0),
+          error: thread.memoryProgress.error + (status === "error" ? 1 : 0),
         },
       }));
-      if (data.scope.startsWith("baseline.")) appendProgress(threadID, `Đã nạp ${scopeLabel(data.scope)}`);
-    });
-
-    es.addEventListener("validation", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<NonNullable<AnalysisEvent["validation"]>>>(e);
-      recordEventSeq(threadID, e, data ?? undefined);
-      if (data?.status) appendProgress(threadID, `Kiểm chứng: ${data.status}`);
-    });
-
-    es.addEventListener("section", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<AnalysisSection>>(e);
+      if (scope.startsWith("baseline.")) appendProgress(threadID, progressMemoryLabel(scope));
+      return;
+    }
+    case "validation": {
+      const status = typeof payload.status === "string" ? payload.status : "";
+      if (status) appendProgress(threadID, progressValidationLabel(status));
+      return;
+    }
+    case "section": {
       flushStreamDelta(threadID);
-      recordEventSeq(threadID, e, data ?? undefined);
-      if (!data) return;
+      const data = payload as unknown as AnalysisSection;
       updateThread(threadID, (thread) => {
         const sections = normalizeThreadSections(thread.sections);
         const last = sections[sections.length - 1];
@@ -876,45 +882,47 @@ function ChatSurfaceInner() {
         return { ...thread, sections: [...sections, incoming] };
       });
       scrollArticleToBottom();
-    });
-
-    es.addEventListener("delta", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<{ text?: string }>>(e);
-      queueStreamDelta(threadID, data?.text ?? "", sequenceFromEvent(e, data ?? undefined));
-    });
-
-    es.addEventListener("done", (e: MessageEvent) => {
-      const data = parseSSE<Sequenced<{ ok?: boolean; cached?: boolean }>>(e);
+      return;
+    }
+    case "delta": {
+      const text = event.text || (typeof payload.text === "string" ? payload.text : "");
+      queueStreamDelta(threadID, text, seq);
+      return;
+    }
+    case "done": {
       flushStreamDelta(threadID);
-      recordEventSeq(threadID, e, data ?? undefined);
       updateThread(threadID, (thread) => ({ ...thread, status: "done", sections: markLastAssistantStatus(thread.sections, "final") }));
-      clearLiveStream(threadID, es);
+      clearLiveRun(threadID);
       void refreshHistory();
-    });
-
-    es.addEventListener("error", (event: Event) => {
-      const e = event as MessageEvent;
-      if (typeof e.data !== "string" || e.data === "") {
-        if (runID) void checkRunAfterStreamError(threadID, runID, es);
-        return;
-      }
-      const data = parseSSE<Sequenced<{ error?: string; text?: string }>>(e);
+      return;
+    }
+    case "error": {
       flushStreamDelta(threadID);
-      recordEventSeq(threadID, e, data ?? undefined);
-      const message = data?.error ?? data?.text ?? "Analysis stream error";
+      const message = typeof payload.error === "string"
+        ? payload.error
+        : event.text || (typeof payload.text === "string" ? payload.text : "Analysis run error");
       appendProgress(threadID, message);
       updateThread(threadID, (thread) => ({ ...thread, status: "error", sections: markLastAssistantStatus(thread.sections, "error") }));
-      clearLiveStream(threadID, es);
+      clearLiveRun(threadID);
       if (isRecoverableChartError(message) && recoverChart) {
         void recoverChart()
           .then(() => appendProgress(threadID, "Đã khôi phục lá số. Bấm lại nút luận giải để chạy lại agent."))
           .catch(() => appendProgress(threadID, "Không khôi phục được lá số. Kiểm tra API hoặc refresh trang."));
       }
-    });
-  }, [appendProgress, checkRunAfterStreamError, clearLiveStream, flushStreamDelta, recoverChart, queueStreamDelta, recordEventSeq, refreshHistory, scrollArticleToBottom, updateThread]);
+      return;
+    }
+    default:
+      return;
+    }
+  }, [appendProgress, clearLiveRun, flushStreamDelta, recoverChart, queueStreamDelta, recordRunSeq, refreshHistory, scrollArticleToBottom, updateThread]);
 
-  const openRunStreamForThread = useCallback((threadID: string, runID: string, afterSeq = 0) => {
-    esRef.current?.close();
+  const openRunPollForThread = useCallback((threadID: string, runID: string, afterSeq = 0) => {
+    pollTokenRef.current += 1;
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    const token = pollTokenRef.current;
     streamThreadRef.current = threadID;
     setStreamThreadID(threadID);
     updateThread(threadID, (thread) => ({
@@ -923,10 +931,38 @@ function ChatSurfaceInner() {
       lastSeq: thread.runId === runID ? Math.max(thread.lastSeq ?? 0, afterSeq) : afterSeq,
       status: "running",
     }));
-    const es = openAnalysisRunStream(runID, afterSeq);
-    esRef.current = es;
-    attachStreamListeners(es, threadID, runID);
-  }, [attachStreamListeners, updateThread]);
+    const poll = async (cursor: number) => {
+      if (pollTokenRef.current !== token || streamThreadRef.current !== threadID) return;
+      try {
+        let nextSeq = cursor;
+        let lastStatus: AnalysisRunStatus = "running";
+        let lastError = "";
+        let hasMore = false;
+        do {
+          const page = await getAnalysisRunEvents(runID, nextSeq, RUN_EVENT_PAGE_LIMIT);
+          if (pollTokenRef.current !== token || streamThreadRef.current !== threadID) return;
+          for (const event of page.events) {
+            applyRunEvent(threadID, event);
+            if (pollTokenRef.current !== token || streamThreadRef.current !== threadID) return;
+          }
+          nextSeq = Math.max(nextSeq, page.next_seq);
+          lastStatus = page.run.status;
+          lastError = page.run.error;
+          hasMore = page.has_more && page.events.length > 0;
+        } while (hasMore);
+        applyRunStatus(threadID, runID, lastStatus, lastError);
+        if (pollTokenRef.current !== token || streamThreadRef.current !== threadID) return;
+        const delay = hasMore ? RUN_EVENT_FAST_POLL_MS : document.hidden ? RUN_EVENT_HIDDEN_POLL_MS : RUN_EVENT_VISIBLE_POLL_MS;
+        pollTimerRef.current = window.setTimeout(() => { void poll(nextSeq); }, delay);
+      } catch (err) {
+        if (pollTokenRef.current !== token || streamThreadRef.current !== threadID) return;
+        appendProgress(threadID, err instanceof Error ? err.message : "Không tải được tiến trình luận giải.");
+        updateThread(threadID, (thread) => ({ ...thread, status: "interrupted", progressOpen: true }));
+        clearLiveRun(threadID);
+      }
+    };
+    void poll(afterSeq);
+  }, [appendProgress, applyRunEvent, applyRunStatus, clearLiveRun, updateThread]);
 
   const startDurableAnalysis = useCallback((threadID: string, input: CreateAnalysisRunInput) => {
     if (!chartId || chartId === "sample" || streamThreadRef.current) return;
@@ -937,21 +973,21 @@ function ChatSurfaceInner() {
       .then((durableInput) => createAnalysisRun(chartId, durableInput))
       .then((res) => {
         if (streamThreadRef.current !== threadID) return;
-        appendProgress(threadID, res.run.status === "done" ? "Đang phát lại kết quả đã lưu…" : "Đã tạo phiên agent; đang mở stream…");
+        appendProgress(threadID, res.run.status === "done" ? "Đang phát lại kết quả đã lưu…" : "Đã tạo phiên agent; đang tải tiến trình…");
         updateThread(threadID, (thread) => ({
           ...attachAssistantMessage(thread, res.run.assistant_message_id),
           conversationID: res.run.conversation_id || thread.conversationID,
         }));
-        openRunStreamForThread(threadID, res.run.id, 0);
+        openRunPollForThread(threadID, res.run.id, 0);
       })
       .catch((err) => {
         if (streamThreadRef.current !== threadID) return;
-        clearLiveStream(threadID);
+        clearLiveRun(threadID);
         const message = err instanceof Error ? err.message : "Không tạo được phiên agent.";
         appendProgress(threadID, message);
         updateThread(threadID, (thread) => ({ ...thread, status: "error", progressOpen: true }));
       });
-  }, [appendProgress, chartId, clearLiveStream, ensureDurableRunInput, openRunStreamForThread, updateThread]);
+  }, [appendProgress, chartId, clearLiveRun, ensureDurableRunInput, openRunPollForThread, updateThread]);
 
   useEffect(() => {
     if (!chartId || chartId === "sample" || workspaceHydratedRef.current !== chartId || streamThreadRef.current) return;
@@ -960,11 +996,11 @@ function ChatSurfaceInner() {
     const runID = reconnectable.runId;
     const id = setTimeout(() => {
       if (streamThreadRef.current) return;
-      appendProgress(reconnectable.id, "Đang nối lại stream từ sự kiện đã lưu…");
-      openRunStreamForThread(reconnectable.id, runID, reconnectable.lastSeq ?? 0);
+      appendProgress(reconnectable.id, "Đang nối lại phiên luận giải từ tiến trình đã lưu…");
+      openRunPollForThread(reconnectable.id, runID, reconnectable.lastSeq ?? 0);
     }, 0);
     return () => clearTimeout(id);
-  }, [appendProgress, chartId, openRunStreamForThread, threads]);
+  }, [appendProgress, chartId, openRunPollForThread, threads]);
 
   const startAnalysis = useCallback((target: AnalysisTarget) => {
     if (isAnalyzing || streamThreadRef.current) return;
@@ -1099,15 +1135,12 @@ function ChatSurfaceInner() {
 
   const closeThread = useCallback((threadID: string) => {
     if (streamThreadRef.current === threadID) {
-      esRef.current?.close();
-      esRef.current = null;
-      streamThreadRef.current = null;
-      setStreamThreadID(null);
+      clearLiveRun(threadID);
     }
     const nextActive = threads.find((thread) => thread.id !== threadID)?.id ?? null;
     setThreads((prev) => prev.filter((thread) => thread.id !== threadID));
     setActiveThreadID((current) => (current === threadID ? nextActive : current));
-  }, [threads]);
+  }, [clearLiveRun, threads]);
 
   const currentAnalysisCell = activeThread?.target === "chart"
     ? null
@@ -1709,34 +1742,8 @@ function slugify(value: string): string {
     .replace(/^_+|_+$/g, "") || "pattern";
 }
 
-function parseSSE<T>(event: MessageEvent): T | null {
-  try {
-    return JSON.parse(event.data) as T;
-  } catch {
-    return null;
-  }
-}
-
-function sequenceFromEvent(event: MessageEvent, data?: { seq?: number }): number {
-  const eventSeq = Number(event.lastEventId);
-  const payloadSeq = typeof data?.seq === "number" ? data.seq : 0;
-  return Math.max(Number.isFinite(eventSeq) ? eventSeq : 0, payloadSeq);
-}
-
 function isRecoverableChartError(message: string): boolean {
   return /chart not found|invalid byte sequence/i.test(message);
-}
-
-function toolLabel(name: string): string {
-  return name
-    .replace(/^tuvi_chart_/, "")
-    .replace(/_/g, ".");
-}
-
-function scopeLabel(scope: string): string {
-  return scope
-    .replace(/^baseline\./, "baseline ")
-    .replace(/\./g, " ");
 }
 
 function roleTopic(roleId: number): string {
