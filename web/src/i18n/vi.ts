@@ -77,6 +77,9 @@ export const vi = {
     title: "Tài khoản",
     credits: "{count} lượt",
     comingSoon: "Nạp lượt và quản lý tài khoản sẽ có ở bản tới.",
+    birthSection: "Dữ liệu ngày sinh",
+    relapseError: "Lỗi lập lại lá số — kiểm tra kết nối server",
+    relapseSuccess: "Đã lập lại lá số",
   },
   toast: {
     restored: "Đã khôi phục lá số · lưu niên {year}",

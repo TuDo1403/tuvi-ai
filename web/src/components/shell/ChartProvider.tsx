@@ -6,7 +6,7 @@ import { createChart, getView } from "@/lib/api";
 import { DEFAULT_BIRTH } from "@/lib/hooks";
 import { SAMPLE_BOARD, SAMPLE_CHART_ID } from "@/lib/sample";
 import { useChartStore } from "@/store/chart";
-import type { BoardDTO } from "@/lib/types";
+import type { BirthInput, BoardDTO } from "@/lib/types";
 
 async function fetchView(id: string, year: number, month: number): Promise<BoardDTO | null> {
   try {
@@ -19,6 +19,7 @@ async function fetchView(id: string, year: number, month: number): Promise<Board
 
 interface ChartContextValue {
   recoverChart: () => Promise<string>;
+  relapseChart: (input: BirthInput) => Promise<void>;
 }
 
 const ChartContext = createContext<ChartContextValue | null>(null);
@@ -103,5 +104,14 @@ export function ChartProvider({ children }: { children: React.ReactNode }) {
     return res.id;
   }, [birthInput, viewYear, viewMonth, setChart, setFocusedRoleId, qc]);
 
-  return <ChartContext.Provider value={{ recoverChart }}>{children}</ChartContext.Provider>;
+  // Create a fresh chart with new birth data, then load its view and update the store.
+  const relapseChart = useCallback(async (input: BirthInput): Promise<void> => {
+    const res = await createChart(input);
+    const viewRes = await getView(res.id, viewYear, viewMonth > 0 ? viewMonth : undefined);
+    setChart(res.id, viewRes.board, false, input);
+    setFocusedRoleId(0);
+    qc.invalidateQueries();
+  }, [viewYear, viewMonth, setChart, setFocusedRoleId, qc]);
+
+  return <ChartContext.Provider value={{ recoverChart, relapseChart }}>{children}</ChartContext.Provider>;
 }
