@@ -93,4 +93,13 @@ export const vi = {
     historyLoad: "Không tải được lịch sử luận giải.",
     chartRecover: "Không khôi phục được lá số.",
   },
+  chat: {
+    preparing: "Thầy Tử Vi đang chuẩn bị…",
+    thinking: "Thầy Tử Vi đang luận…",
+    activityToggle: "Tiến trình · {count} bước",
+    activityDone: "Đã hoàn tất · {count} bước",
+    activityError: "Phiên luận giải gặp lỗi",
+    artifactTitle: "Lá số của bạn",
+    artifactOpen: "Mở lá số",
+  },
 } as const;
