@@ -1316,7 +1316,7 @@ function AgentWorkspace({
                   </div>
                 ) : (
                   activeThread.sections.map((section, i) => (
-                    <AgentMarkdown key={i} section={section} sectionIndex={i} running={running} onRefClick={onRefClick} />
+                    <AgentMarkdown key={i} section={section} sectionIndex={i} streaming={running && i === activeThread.sections.length - 1} onRefClick={onRefClick} />
                   ))
                 )}
               </div>
@@ -1375,22 +1375,22 @@ function ArticleSectionNav({ headings, onSelect }: {
   );
 }
 
-function AgentMarkdown({ section, sectionIndex, running, onRefClick }: {
+function AgentMarkdown({ section, sectionIndex, streaming, onRefClick }: {
   section: AnalysisSection;
   sectionIndex: number;
-  running: boolean;
+  streaming: boolean;
   onRefClick?: (roleName: string) => void;
 }) {
   const role = section.role === "user" ? "user" : "assistant";
-  const markdown = section.markdown || (running ? "_Đang nhận dữ liệu từ agent…_" : section.title);
+  const markdown = section.markdown || (streaming ? "_Đang nhận dữ liệu từ agent…_" : section.title);
   return (
     <section className={`agent-message ${role}`}>
       <div className="agent-message-label">{role === "user" ? "Bạn" : "Agent"}</div>
       <div className="agent-message-body">
-        {running ? (
+        {streaming && role === "assistant" ? (
           <SmoothStreamText
             markdown={markdown}
-            active={running}
+            active={streaming}
             headingPrefix={role === "assistant" ? articleHeadingPrefix(sectionIndex) : undefined}
             onRefClick={onRefClick}
           />
