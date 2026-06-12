@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysisConversations, getAnalysisMessages, getAnalysisRunEvents } from "@/lib/api";
 import { normalizeStreamedMarkdown } from "@/lib/markdown";
+import { SmoothStreamText } from "./SmoothStreamText";
 import { progressMemoryLabel, progressStateLabel, progressToolLabel, progressValidationLabel } from "@/lib/progress";
 import { useChartStore } from "@/store/chart";
 import { useChartContext } from "@/components/shell/ChartProvider";
@@ -1359,17 +1360,26 @@ function AgentMarkdown({ section, sectionIndex, running, onRefClick }: {
     <section className={`agent-message ${role}`}>
       <div className="agent-message-label">{role === "user" ? "Bạn" : "Agent"}</div>
       <div className="agent-message-body">
-        <MarkdownView
-          markdown={markdown}
-          headingPrefix={role === "assistant" ? articleHeadingPrefix(sectionIndex) : undefined}
-          onRefClick={onRefClick}
-        />
+        {running ? (
+          <SmoothStreamText
+            markdown={markdown}
+            active={running}
+            headingPrefix={role === "assistant" ? articleHeadingPrefix(sectionIndex) : undefined}
+            onRefClick={onRefClick}
+          />
+        ) : (
+          <MarkdownView
+            markdown={markdown}
+            headingPrefix={role === "assistant" ? articleHeadingPrefix(sectionIndex) : undefined}
+            onRefClick={onRefClick}
+          />
+        )}
       </div>
     </section>
   );
 }
 
-function MarkdownView({ markdown, headingPrefix, onRefClick }: {
+export function MarkdownView({ markdown, headingPrefix, onRefClick }: {
   markdown: string;
   headingPrefix?: string;
   onRefClick?: (roleName: string) => void;
