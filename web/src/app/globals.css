@@ -3294,3 +3294,19 @@ body {
 .activity-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 3px; flex-shrink: 0; background: rgba(103,210,143,.3); }
 .activity-step.current .activity-dot { background: none; border: 1.5px solid var(--accent); border-top-color: transparent; animation: orbit-spin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .orbit, .activity-step.current .activity-dot { animation: none; } }
+
+/* ─── Chart artifact card ────────────────────────────────────────────────────── */
+.artifact-card { display: flex; flex-direction: column; gap: 7px; align-items: stretch; width: 100%; max-width: 320px; margin: 4px 0 12px; padding: 10px; background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); cursor: pointer; text-align: left; }
+.artifact-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--accent); }
+/* 120×120px clipping frame for the mini board */
+.artifact-board { display: block; width: 120px; height: 120px; margin: 0 auto; overflow: hidden; pointer-events: none; position: relative; }
+.artifact-sub { font-size: 11.5px; color: var(--text-faint); text-align: center; }
+/* Override .board's position:absolute so it sizes naturally within the frame.
+   Real board renders at 760×760px (--mobile-board-size); scale it to fill 120px.
+   scale(120/760) ≈ 0.158. transform-origin top-left so it doesn't bleed right/down. */
+.artifact-board-inner { position: relative !important; width: 760px; height: 760px; transform: scale(0.158); transform-origin: top left; }
+
+/* ─── Agent skeleton (cosmic loading state) ──────────────────────────────────── */
+.agent-skeleton { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+.skel-line { height: 12px; border-radius: 6px; }
+.skel-line.short { width: 60%; }

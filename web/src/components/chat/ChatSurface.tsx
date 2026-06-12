@@ -1,11 +1,13 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysisConversations, getAnalysisMessages, getAnalysisRunEvents } from "@/lib/api";
 import { normalizeStreamedMarkdown } from "@/lib/markdown";
+import { ChartArtifactCard } from "./ChartArtifactCard";
 import { SmoothStreamText } from "./SmoothStreamText";
 import { StatusLine } from "./StatusLine";
 import { ActivityLog } from "./ActivityLog";
@@ -394,6 +396,7 @@ export function ChatSurface() {
 function ChatSurfaceInner() {
   const { chartId, board, viewYear, viewMonth, setFocusedRoleId, setDimmed } = useChartStore();
   const { recoverChart } = useChartContext();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const entityParam = searchParams.get("entity");
   const conversationParam = searchParams.get("conversation");
@@ -1161,6 +1164,7 @@ function ChatSurfaceInner() {
         askFocusToken={askFocusToken}
         askInput={askInput}
         agentBusy={agentBusy}
+        board={board ?? null}
         hasPersistedChartSummary={hasPersistedChartSummary}
         historyError={historyError}
         historyLoading={historyLoading}
@@ -1169,6 +1173,7 @@ function ChatSurfaceInner() {
         onAnalyzeChart={() => startAnalysis("chart")}
         onCloseThread={closeThread}
         onArticleScroll={handleArticleScroll}
+        onOpenChart={() => router.push("/la-so")}
         onOpenHistory={openHistoryThread}
         onRefClick={onRefClick}
         onRefreshHistory={refreshHistory}
@@ -1195,6 +1200,7 @@ function AgentWorkspace({
   askFocusToken,
   askInput,
   agentBusy,
+  board,
   hasPersistedChartSummary,
   historyError,
   historyLoading,
@@ -1203,6 +1209,7 @@ function AgentWorkspace({
   onAnalyzeChart,
   onCloseThread,
   onArticleScroll,
+  onOpenChart,
   onOpenHistory,
   onRefClick,
   onRefreshHistory,
@@ -1221,6 +1228,7 @@ function AgentWorkspace({
   askFocusToken: number;
   askInput: string;
   agentBusy: boolean;
+  board: BoardDTO | null;
   hasPersistedChartSummary: boolean;
   historyError: string | null;
   historyLoading: boolean;
@@ -1229,6 +1237,7 @@ function AgentWorkspace({
   onAnalyzeChart: () => void;
   onCloseThread: (threadID: string) => void;
   onArticleScroll: () => void;
+  onOpenChart: () => void;
   onOpenHistory: (section: AnalysisSectionDTO) => void;
   onRefClick?: (roleName: string) => void;
   onRefreshHistory: () => void | Promise<void>;
@@ -1284,6 +1293,10 @@ function AgentWorkspace({
           ) : activeThread ? (
             <div className="agent-reading-shell">
               <AgentThreadTabs threads={threads} activeThreadID={activeThreadID} onSelect={onSelectThread} onClose={onCloseThread} />
+              {/* Chart artifact card — shown for chart/palace readings when board data is available */}
+              {board && (activeThread.target === "chart" || activeThread.target === "palace") && (
+                <ChartArtifactCard board={board} subtitle={activeThread.subtitle} onOpen={onOpenChart} />
+              )}
               <StatusLine
                 status={activeThread.status}
                 activity={currentActivity(activeThread.progressSteps)}
@@ -1294,9 +1307,18 @@ function AgentWorkspace({
               />
               <ActivityLog steps={activeThread.progressSteps} open={activeThread.progressOpen} />
               <div className="agent-article" ref={articleRef} onScroll={onArticleScroll}>
-                {activeThread.sections.map((section, i) => (
-                  <AgentMarkdown key={i} section={section} sectionIndex={i} running={running} onRefClick={onRefClick} />
-                ))}
+                {/* Cosmic skeleton: shown only while running with no streamed text yet */}
+                {running && !activeThread.sections.some((s) => s.role !== "user" && s.markdown.trim()) ? (
+                  <div className="agent-skeleton" aria-hidden="true">
+                    <span className="skeleton skel-line" />
+                    <span className="skeleton skel-line short" />
+                    <span className="skeleton skel-line" />
+                  </div>
+                ) : (
+                  activeThread.sections.map((section, i) => (
+                    <AgentMarkdown key={i} section={section} sectionIndex={i} running={running} onRefClick={onRefClick} />
+                  ))
+                )}
               </div>
             </div>
           ) : (
