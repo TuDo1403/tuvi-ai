@@ -7,6 +7,9 @@ import remarkGfm from "remark-gfm";
 import { createAnalysisConversation, createAnalysisMessage, createAnalysisRun, getAnalysisConversations, getAnalysisMessages, getAnalysisRunEvents } from "@/lib/api";
 import { normalizeStreamedMarkdown } from "@/lib/markdown";
 import { SmoothStreamText } from "./SmoothStreamText";
+import { StatusLine } from "./StatusLine";
+import { ActivityLog } from "./ActivityLog";
+import { currentActivity } from "./activity";
 import { progressMemoryLabel, progressStateLabel, progressToolLabel, progressValidationLabel } from "@/lib/progress";
 import { useChartStore } from "@/store/chart";
 import { useChartContext } from "@/components/shell/ChartProvider";
@@ -1281,13 +1284,15 @@ function AgentWorkspace({
           ) : activeThread ? (
             <div className="agent-reading-shell">
               <AgentThreadTabs threads={threads} activeThreadID={activeThreadID} onSelect={onSelectThread} onClose={onCloseThread} />
-              <AgentProgress
+              <StatusLine
                 status={activeThread.status}
-                steps={activeThread.progressSteps}
-                memory={activeThread.memoryProgress}
-                open={activeThread.progressOpen}
-                onToggle={() => onToggleProgress(activeThread.id)}
+                activity={currentActivity(activeThread.progressSteps)}
+                stepCount={activeThread.progressSteps.length}
+                errorText={activeThread.progressSteps[activeThread.progressSteps.length - 1]}
+                logOpen={activeThread.progressOpen}
+                onToggleLog={() => onToggleProgress(activeThread.id)}
               />
+              <ActivityLog steps={activeThread.progressSteps} open={activeThread.progressOpen} />
               <div className="agent-article" ref={articleRef} onScroll={onArticleScroll}>
                 {activeThread.sections.map((section, i) => (
                   <AgentMarkdown key={i} section={section} sectionIndex={i} running={running} onRefClick={onRefClick} />
@@ -1510,60 +1515,6 @@ function AgentThreadTabs({ threads, activeThreadID, onSelect, onClose }: {
   );
 }
 
-function AgentProgress({ status, steps, memory, open, onToggle }: {
-  status: AgentThreadStatus;
-  steps: string[];
-  memory: MemoryProgress;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const isAnalyzing = status === "running";
-  const stepLines = progressDisplayLines(steps);
-  const latest = stepLines[stepLines.length - 1] ?? statusLabel(status).detail;
-  const memoryTotal = memory.reused + memory.updated + memory.error;
-  const visibleSteps = stepLines.slice(-40);
-  const label = statusLabel(status).title;
-
-  return (
-    <div className="agent-progress">
-      <button className="agent-progress-head" type="button" onClick={onToggle} aria-expanded={open}>
-        <span className={`agent-dot${isAnalyzing ? " on" : ""}`} />
-        <span className="agent-progress-main">
-          <b>{label}</b>
-          <small>{latest}</small>
-        </span>
-        <span className="agent-progress-toggle">{open ? "Ẩn" : "Chi tiết"}</span>
-      </button>
-
-      <div className="agent-progress-stats">
-        {memoryTotal > 0 && <span>Memory {memoryTotal}</span>}
-        {memory.reused > 0 && <span>{memory.reused} reused</span>}
-        {memory.updated > 0 && <span>{memory.updated} updated</span>}
-        {memory.error > 0 && <span className="bad">{memory.error} lỗi</span>}
-        {steps.length > 0 && <span>{steps.length} bước</span>}
-      </div>
-
-      {open && (
-        <div className="agent-progress-detail">
-          {visibleSteps.map((step, i) => (
-            <div key={`${step}-${i}`} className="thinking-row">
-              <span className="tk" />
-              <span>{step}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function progressDisplayLines(steps: string[]): string[] {
-  return steps.flatMap((step) => step
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean));
-}
-
 function attachAssistantMessage(thread: AgentThread, messageId: string): AgentThread {
   if (!messageId) return thread;
   const sections = normalizeThreadSections(thread.sections);
@@ -1627,21 +1578,6 @@ function truncateForPrompt(value: string, maxChars: number): string {
   const text = value.replace(/\s+/g, " ").trim();
   if (text.length <= maxChars) return text;
   return `${text.slice(0, maxChars).trim()}…`;
-}
-
-function statusLabel(status: AgentThreadStatus): { title: string; detail: string } {
-  switch (status) {
-    case "running":
-      return { title: "Agent đang phân tích", detail: "Đang nhận dữ liệu từ agent…" };
-    case "error":
-      return { title: "Agent gặp lỗi", detail: "Phiên này đã dừng." };
-    case "interrupted":
-      return { title: "Phiên bị ngắt khi refresh", detail: "Đang chờ đồng bộ từ lịch sử nếu backend đã lưu." };
-    case "saved":
-      return { title: "Bản luận giải đã lưu", detail: "Mở lại từ lịch sử." };
-    default:
-      return { title: "Agent đã hoàn tất", detail: "Hoàn tất" };
-  }
 }
 
 function HistoryPanel({ sections, loading, error, onRefresh, onOpenSection }: {
