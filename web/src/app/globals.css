@@ -1115,9 +1115,9 @@ body {
   max-width: 900px;
   margin: 0 auto;
   padding: 2px 8px 22px;
-  color: var(--paper);
-  font-size: 14.5px;
-  line-height: 1.82;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.7;
 }
 .agent-article h1,
 .agent-article h2,
@@ -1127,22 +1127,22 @@ body {
 }
 .agent-article h1,
 .agent-article h2 {
-  margin: 24px 0 10px;
-  color: var(--brass);
+  margin: 1.4em 0 0.5em;
+  color: var(--accent);
   font-family: var(--font-cormorant, "Cormorant Garamond", serif);
-  font-size: 29px;
+  font-size: 1.45rem;
   font-weight: 650;
 }
 .agent-article h3 {
-  margin: 18px 0 8px;
+  margin: 1.1em 0 0.4em;
   color: var(--amethyst-2);
-  font-size: 16px;
+  font-size: 1.05rem;
   font-weight: 650;
 }
-.agent-article p { margin: 0 0 12px; }
+.agent-article p { margin: 0 0 0.85em; }
 .agent-article ul,
-.agent-article ol { margin: 8px 0 14px 22px; padding: 0; }
-.agent-article li { margin: 5px 0; }
+.agent-article ol { margin: 0 0 0.85em; padding-left: 1.3em; }
+.agent-article li { margin: 0.2em 0; }
 .agent-article strong { color: #fff4d6; font-weight: 650; }
 .agent-article blockquote {
   margin: 14px 0;
