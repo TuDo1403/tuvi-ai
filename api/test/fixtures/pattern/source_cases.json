@@ -1,0 +1,68 @@
+[
+  {
+    "id": "star_triad_sat_pha_tham",
+    "relation": "trine",
+    "main": ["ThatSat"],
+    "supporting": ["PhaQuan", "ThamLang"],
+    "opposing": [],
+    "expected_source_names": ["Sát Phá Tham"],
+    "expected_pattern_ids": ["sat_pha_tham"]
+  },
+  {
+    "id": "transform_song_loc",
+    "relation": "trine",
+    "main": ["LocTon", "HoaLoc"],
+    "supporting": [],
+    "opposing": [],
+    "expected_source_names": ["Song Lộc Triều Viên"],
+    "expected_pattern_ids": ["song_loc_trieu_vien"]
+  },
+  {
+    "id": "marker_tu_vi_triet",
+    "relation": "conjunction",
+    "main": ["TuVi", "Triet"],
+    "supporting": [],
+    "opposing": [],
+    "expected_source_names": ["Tử Vi Gặp Triệt"],
+    "expected_pattern_ids": ["tu_vi_gap_triet"]
+  },
+  {
+    "id": "vcd_dia_khong_exalted_self_element",
+    "relation": "conjunction",
+    "self_element": "Fire",
+    "main": ["Vcd", "DiaKhong"],
+    "status": {"DiaKhong": "Đ"},
+    "supporting": [],
+    "opposing": [],
+    "expected_source_names": ["VCD Địa không Đắc Địa hợp hành với mệnh"],
+    "expected_pattern_ids": ["vcd_dia_khong_dac_dia_hop_hanh_voi_menh"]
+  },
+  {
+    "id": "life_stage_ma_ngo_lam_quan",
+    "relation": "conjunction",
+    "main": ["ThienMa", "LamQuan"],
+    "supporting": [],
+    "opposing": [],
+    "expected_source_names": ["Mã Ngộ Lâm Quan"],
+    "expected_pattern_ids": ["ma_ngo_lam_quan"]
+  },
+  {
+    "id": "clone_thien_tuong_triet",
+    "relation": "conjunction",
+    "main": ["ThienTuong", "Triet"],
+    "supporting": [],
+    "opposing": [],
+    "expected_source_names": ["Tướng Triệt"],
+    "expected_pattern_ids": ["thien_tuong_triet"]
+  },
+  {
+    "id": "corrected_pha_khong_kiep",
+    "relation": "trine",
+    "main": ["PhaQuan"],
+    "supporting": ["DiaKhong", "DiaKiep"],
+    "opposing": [],
+    "expected_source_names": [],
+    "expected_pattern_ids": ["pha_khong_kiep"],
+    "accepted_diff": "source row duplicates DiaKhong; new catalog corrects it to DiaKhong + DiaKiep"
+  }
+]

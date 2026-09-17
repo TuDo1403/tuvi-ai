@@ -1,0 +1,9 @@
+.git
+bin/
+coverage.out
+coverage.html
+*.test
+*.log
+tmp/
+data/
+.DS_Store

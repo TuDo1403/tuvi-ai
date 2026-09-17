@@ -1,0 +1,1268 @@
+{
+ "input": {
+  "year": 1988,
+  "month": 11,
+  "day": 30,
+  "hour": 12,
+  "minute": 0,
+  "male": true,
+  "solar": true,
+  "namHan": 2026
+ },
+ "cohoc": {
+  "Info": {
+   "AmDuong": "Dương Nam",
+   "VTMenh": 9,
+   "CanNam": 8,
+   "ChiNam": 8,
+   "SoCuc": 0,
+   "GioCC": "Canh Ngọ",
+   "GioCCNH": 5,
+   "NgayCC": "Kỷ Sửu",
+   "NgayCCNH": 6,
+   "ThangCC": "Quý Hợi",
+   "ThangCCNH": 2,
+   "Gio": "Ngọ",
+   "Ngay": 22,
+   "Thang": 10,
+   "Nam": "Mậu Thìn",
+   "NguyetHan": "1",
+   "Cuc2": 5,
+   "Tuoi": 39,
+   "Tuoi2": 38,
+   "NamHan": "Bính Ngọ",
+   "NguHanhHan": 2,
+   "Cuc": "Thổ ngũ cục",
+   "CucNH": 5,
+   "MenhCuc": "ĐẠI LÂM MỘC",
+   "MenhCuc2": 3,
+   "ChuMenh": "Liêm trinh",
+   "ChuThan": "Văn xương",
+   "SaoChuCuc": "Cự môn",
+   "DiemHuyenKhi": "10.16",
+   "DiemCungKhi": "7",
+   "LaiNhanCung": "Phụ mẫu",
+   "NguyenThan": "Điền trạch, Quan lộc",
+   "csrfToken": "",
+   "Note": "",
+   "Slug": null
+  },
+  "Cac_cung": [
+   {
+    "Name": "Điền trạch",
+    "Than": 0,
+    "SoCuc": 35,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 0,
+    "ChinhTinh": [],
+    "nSaoTot": 5,
+    "Saotot": [
+     {
+      "Name": "Long trì",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Phong cáo",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Văn tinh",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Thiên mã",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Văn xương",
+      "NguHanh": 4,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 4,
+    "Saoxau": [
+     {
+      "Name": "Quan phù",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Tiểu hao",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Hỏa tinh",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "H"
+     },
+     {
+      "Name": "L.Tang môn",
+      "NguHanh": 3,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Trường sinh",
+    "TrangSinhNH": 2,
+    "ThangHan": 12,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Mệnh",
+    "LuuTieuHanTen": "TV. Tài",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Dần",
+    "CanCung": 0,
+    "ChiCung": 0,
+    "NguHanhCung": 3
+   },
+   {
+    "Name": "Quan lộc",
+    "Than": 0,
+    "SoCuc": 45,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 0,
+    "ChinhTinh": [],
+    "nSaoTot": 7,
+    "Saotot": [
+     {
+      "Name": "Tướng quân",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Nguyệt đức",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Đào hoa",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên tài",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên thọ",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Thiên việt",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Hồng loan",
+      "NguHanh": 2,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 1,
+    "Saoxau": [
+     {
+      "Name": "Tử phù",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Mộc dục",
+    "TrangSinhNH": 2,
+    "ThangHan": 1,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. P.Mẫu",
+    "LuuTieuHanTen": "TV. Tử",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Mão",
+    "CanCung": 1,
+    "ChiCung": 1,
+    "NguHanhCung": 3
+   },
+   {
+    "Name": "Nô bộc",
+    "Than": 0,
+    "SoCuc": 55,
+    "Tuan": 1,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 1,
+    "ChinhTinh": [
+     {
+      "Name": "Thiên đồng",
+      "Status": "H",
+      "NguHanh": 2
+     }
+    ],
+    "nSaoTot": 6,
+    "Saotot": [
+     {
+      "Name": "Tấu thư",
+      "NguHanh": 4,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Văn khúc",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Tam thai",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên y",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Đường phù",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Hóa lộc",
+      "NguHanh": 3,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 5,
+    "Saoxau": [
+     {
+      "Name": "Tuế phá",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên hư",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên riêu",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Thiên thương",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Địa võng",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Quan đới",
+    "TrangSinhNH": 4,
+    "ThangHan": 2,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Phúc",
+    "LuuTieuHanTen": "TV. Thê",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Thìn",
+    "CanCung": 2,
+    "ChiCung": 2,
+    "NguHanhCung": 2
+   },
+   {
+    "Name": "Thiên di",
+    "Than": 0,
+    "SoCuc": 65,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 2,
+    "ChinhTinh": [
+     {
+      "Name": "Vũ khúc",
+      "Status": "H",
+      "NguHanh": 4
+     },
+     {
+      "Name": "Phá quân",
+      "Status": "H",
+      "NguHanh": 2
+     }
+    ],
+    "nSaoTot": 4,
+    "Saotot": [
+     {
+      "Name": "Long đức",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Hồng loan",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Thiên khôi",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Nguyệt đức",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 2,
+    "Saoxau": [
+     {
+      "Name": "Phi liêm",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Kiếp sát",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Lâm quan",
+    "TrangSinhNH": 4,
+    "ThangHan": 3,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Điền",
+    "LuuTieuHanTen": "TV. Bào",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Tị",
+    "CanCung": 3,
+    "ChiCung": 3,
+    "NguHanhCung": 2
+   },
+   {
+    "Name": "Tật ách",
+    "Than": 0,
+    "SoCuc": 75,
+    "Tuan": 0,
+    "Triet": 1,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 1,
+    "ChinhTinh": [
+     {
+      "Name": "Thái dương",
+      "Status": "H",
+      "NguHanh": 6
+     }
+    ],
+    "nSaoTot": 3,
+    "Saotot": [
+     {
+      "Name": "Hỉ thần",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Ân quang",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thai phụ",
+      "NguHanh": 4,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 5,
+    "Saoxau": [
+     {
+      "Name": "Bạch hổ",
+      "NguHanh": 4,
+      "Type": 3,
+      "Highline": 0,
+      "Status": "H"
+     },
+     {
+      "Name": "Thiên sứ",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Hỉ thần",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Thiên khốc",
+      "NguHanh": 2,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Thiên hư",
+      "NguHanh": 2,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Đế vượng",
+    "TrangSinhNH": 4,
+    "ThangHan": 4,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Quan",
+    "LuuTieuHanTen": "TV. Mệnh",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Ngọ",
+    "CanCung": 4,
+    "ChiCung": 4,
+    "NguHanhCung": 4
+   },
+   {
+    "Name": "Tài bạch",
+    "Than": 0,
+    "SoCuc": 85,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 1,
+    "ChinhTinh": [
+     {
+      "Name": "Thiên phủ",
+      "Status": "B",
+      "NguHanh": 5
+     }
+    ],
+    "nSaoTot": 9,
+    "Saotot": [
+     {
+      "Name": "Phúc đức",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên khôi",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "Tả phù",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "Hữu bật",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên đức",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Quốc ấn",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Hóa khoa",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "Đẩu quân",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Long đức",
+      "NguHanh": 2,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 3,
+    "Saoxau": [
+     {
+      "Name": "Bệnh phù",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Quả tú",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Phá toái",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Suy",
+    "TrangSinhNH": 2,
+    "ThangHan": 5,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Nô",
+    "LuuTieuHanTen": "TV. P.Mẫu",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Mùi",
+    "CanCung": 5,
+    "ChiCung": 5,
+    "NguHanhCung": 4
+   },
+   {
+    "Name": "Tử tức",
+    "Than": 0,
+    "SoCuc": 95,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 2,
+    "ChinhTinh": [
+     {
+      "Name": "Thiên cơ",
+      "Status": "H",
+      "NguHanh": 3
+     },
+     {
+      "Name": "Thái âm",
+      "Status": "H",
+      "NguHanh": 2
+     }
+    ],
+    "nSaoTot": 4,
+    "Saotot": [
+     {
+      "Name": "Thiên quý",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Hóa quyền",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên mã",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "Đ"
+     },
+     {
+      "Name": "L.Hóa quyền",
+      "NguHanh": 3,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 5,
+    "Saoxau": [
+     {
+      "Name": "Điếu khách",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Đại hao",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Thiên khốc",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Hóa kỵ",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Bạch hổ",
+      "NguHanh": 4,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Bệnh",
+    "TrangSinhNH": 6,
+    "ThangHan": 6,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Di",
+    "LuuTieuHanTen": "TV. Phúc",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Thân",
+    "CanCung": 4,
+    "ChiCung": 6,
+    "NguHanhCung": 2
+   },
+   {
+    "Name": "Phu thê",
+    "Than": 0,
+    "SoCuc": 105,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 2,
+    "ChinhTinh": [
+     {
+      "Name": "Tử vi",
+      "Status": "B",
+      "NguHanh": 5
+     },
+     {
+      "Name": "Tham lang",
+      "Status": "H",
+      "NguHanh": 2
+     }
+    ],
+    "nSaoTot": 6,
+    "Saotot": [
+     {
+      "Name": "Trực phù",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Hóa lộc",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên quan",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên phúc",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Phúc đức",
+      "NguHanh": 5,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Thiên đức",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 3,
+    "Saoxau": [
+     {
+      "Name": "Phục binh",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Đào hoa",
+      "NguHanh": 3,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Đẩu quân",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Tử",
+    "TrangSinhNH": 2,
+    "ThangHan": 7,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Tật",
+    "LuuTieuHanTen": "TV. Điền",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Dậu",
+    "CanCung": 5,
+    "ChiCung": 7,
+    "NguHanhCung": 2
+   },
+   {
+    "Name": "Huynh đệ",
+    "Than": 0,
+    "SoCuc": 115,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 1,
+    "ChinhTinh": [
+     {
+      "Name": "Cự môn",
+      "Status": "H",
+      "NguHanh": 2
+     }
+    ],
+    "nSaoTot": 5,
+    "Saotot": [
+     {
+      "Name": "Văn xương",
+      "NguHanh": 4,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Bát tọa",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Địa giải",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Hoa cái",
+      "NguHanh": 4,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Hóa khoa",
+      "NguHanh": 3,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 6,
+    "Saoxau": [
+     {
+      "Name": "Thái tuế",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Quan phủ",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Đà la",
+      "NguHanh": 4,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Linh tinh",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Thiên la",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Đà la",
+      "NguHanh": 4,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Mộ",
+    "TrangSinhNH": 5,
+    "ThangHan": 8,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Tài",
+    "LuuTieuHanTen": "TV. Quan",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Tuất",
+    "CanCung": 6,
+    "ChiCung": 8,
+    "NguHanhCung": 5
+   },
+   {
+    "Name": "Mệnh",
+    "Than": 1,
+    "SoCuc": 5,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 1,
+    "ChinhTinh": [
+     {
+      "Name": "Thiên tướng",
+      "Status": "Đ",
+      "NguHanh": 2
+     }
+    ],
+    "nSaoTot": 6,
+    "Saotot": [
+     {
+      "Name": "Thiếu dương",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Lộc tồn",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "Bác sĩ",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên hỉ",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên giải",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Lộc tồn",
+      "NguHanh": 5,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 6,
+    "Saoxau": [
+     {
+      "Name": "Địa kiếp",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Địa không",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "Đ"
+     },
+     {
+      "Name": "Cô thần",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Lưu hà",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Kiếp sát",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên không",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Tuyệt",
+    "TrangSinhNH": 5,
+    "ThangHan": 9,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Tử",
+    "LuuTieuHanTen": "TV. Nô",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Hợi",
+    "CanCung": 7,
+    "ChiCung": 9,
+    "NguHanhCung": 5
+   },
+   {
+    "Name": "Phụ mẫu",
+    "Than": 0,
+    "SoCuc": 15,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 1,
+    "ChinhTinh": [
+     {
+      "Name": "Thiên lương",
+      "Status": "M",
+      "NguHanh": 3
+     }
+    ],
+    "nSaoTot": 5,
+    "Saotot": [
+     {
+      "Name": "Lực sĩ",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Phượng các",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Giải thần",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên trù",
+      "NguHanh": 5,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "L.Văn khúc",
+      "NguHanh": 2,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 5,
+    "Saoxau": [
+     {
+      "Name": "Tang môn",
+      "NguHanh": 3,
+      "Type": 3,
+      "Highline": 0,
+      "Status": "H"
+     },
+     {
+      "Name": "Kình dương",
+      "NguHanh": 4,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "H"
+     },
+     {
+      "Name": "Thiên hình",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 1,
+      "Status": "H"
+     },
+     {
+      "Name": "L.Kình dương",
+      "NguHanh": 4,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     },
+     {
+      "Name": "L.Thái tuế",
+      "NguHanh": 6,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Thai",
+    "TrangSinhNH": 5,
+    "ThangHan": 10,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Thê",
+    "LuuTieuHanTen": "TV. Di",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Tí",
+    "CanCung": 8,
+    "ChiCung": 10,
+    "NguHanhCung": 6
+   },
+   {
+    "Name": "Phúc đức",
+    "Than": 0,
+    "SoCuc": 25,
+    "Tuan": 0,
+    "Triet": 0,
+    "LuuTuan": 0,
+    "LuuTriet": 0,
+    "nChinhTinh": 2,
+    "ChinhTinh": [
+     {
+      "Name": "Liêm trinh",
+      "Status": "Đ",
+      "NguHanh": 6
+     },
+     {
+      "Name": "Thất sát",
+      "Status": "Đ",
+      "NguHanh": 4
+     }
+    ],
+    "nSaoTot": 3,
+    "Saotot": [
+     {
+      "Name": "Thiếu âm",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": "H"
+     },
+     {
+      "Name": "Thanh long",
+      "NguHanh": 2,
+      "Type": 3,
+      "Highline": 0,
+      "Status": ""
+     },
+     {
+      "Name": "Thiên việt",
+      "NguHanh": 6,
+      "Type": 3,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "nSaoXau": 1,
+    "Saoxau": [
+     {
+      "Name": "L.Hóa kỵ",
+      "NguHanh": 2,
+      "Type": 6,
+      "Highline": 1,
+      "Status": ""
+     }
+    ],
+    "TrangSinh": "Dưỡng",
+    "TrangSinhNH": 3,
+    "ThangHan": 11,
+    "LuuDaiHan": 1,
+    "LuuDaiHanTen": "ĐV. Bào",
+    "LuuTieuHanTen": "TV. Tật",
+    "LocNhap": null,
+    "KyNhap": null,
+    "QuyenNhap": null,
+    "KhoaNhap": null,
+    "TieuHan": "Sửu",
+    "CanCung": 9,
+    "ChiCung": 11,
+    "NguHanhCung": 6
+   }
+  ]
+ }
+}
